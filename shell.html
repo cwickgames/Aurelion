@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04050d">
+<title>Aurelion: After the Sundering</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/exo-2@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/exo-2@5/700.css">
+<style>/*CSS*/</style>
+</head><body>
+<div id="title" class="scr">
+  <canvas id="titleCanvas"></canvas>
+  <div class="logo"><h1>AURELION</h1><div class="sub">AFTER THE SUNDERING</div></div>
+  <div class="menu">
+    <button class="btn gold" id="btnNew">New Game</button>
+    <button class="btn" id="btnContinue">Continue</button>
+    <button class="btn" id="btnJoin">Join LAN Game</button>
+    <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.0</div>
+  </div>
+</div>
+<div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
+  <div style="padding:10px 14px calc(14px + var(--sab));background:#070a18;border-top:1px solid var(--line)"><button class="btn gold" id="btnStart" style="width:100%">Begin conquest</button></div></div>
+<div id="lobby" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>LAN Lobby (Host)</h2></div><div class="body" id="lobbyBody"></div></div>
+<div id="join" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>Join LAN Game</h2></div><div class="body" id="joinBody"></div></div>
+<div id="codexScr" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>Codex</h2></div><div class="body" id="codexBody"></div></div>
+<div id="game" class="scr">
+  <canvas id="map"></canvas>
+  <div id="map3d" style="position:absolute;inset:0;display:none;z-index:0;isolation:isolate"></div>
+  <div id="hud"></div>
+  <div id="ctl3d" class="ctl3d"><button data-c="rl" title="Rotate left">⟲</button><button data-c="rr" title="Rotate right">⟳</button><button data-c="tu" title="Tilt up">⤒</button><button data-c="td" title="Tilt down">⤓</button><button data-c="zi" title="Zoom in">＋</button><button data-c="zo" title="Zoom out">－</button></div>
+  <button class="btn sm ghost" id="btnRecenter" style="position:absolute;right:8px;top:calc(60px + var(--sat));z-index:5;background:#0008">⌖</button>
+  <div id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+  <div id="page"></div>
+  <div id="tabs"></div>
+</div>
+<div class="toastwrap" id="toasts"></div>
+<script>/*JS*/</script>
+</body></html>
