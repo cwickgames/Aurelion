@@ -284,7 +284,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.8 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.9 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1143,6 +1143,18 @@ function movableShips(s,p,target){
   return s.units.filter(u=>u.o===p && !u.pl && u.hex!==target && isShip(s,u) && !isFighter(s,u) && !s.hexes[u.hex].tokens.includes(p)
     && dist[u.hex] && dist[u.hex].d<=moveOf(s,u) && moveOf(s,u)>0);
 }
+// cargo that a move would leave stranded (no transport) in each origin system: {hex: n}
+function strandedBy(s,p,ids){ const set=new Set(ids); const out={}; const hexes=new Set(s.units.filter(u=>set.has(u.id)).map(u=>u.hex));
+  for(const k of hexes){ const left=s.units.filter(u=>u.o===p&&u.hex===k&&!u.pl&&!set.has(u.id)&&(isFighter(s,u)||isGround(s,u)));
+    const leftF=left.filter(u=>isFighter(s,u)).length, leftG=left.length-leftF; const over=leftG+Math.max(0,leftF-yardFighterBonus(s,p,k))-capacityIn(s,p,k,set); if(over>0) out[k]=over; }
+  return out; }
+function trimCargo(s,p,hex,why){ let over=cargoIn(s,p,hex)-capacityIn(s,p,hex)-yardFighterBonus(s,p,hex); let n=0;
+  while(over>0){ const c=s.units.find(u=>u.o===p&&u.hex===hex&&!u.pl&&isFighter(s,u))||s.units.find(u=>u.o===p&&u.hex===hex&&!u.pl&&isGround(s,u)); if(!c) break; removeUnit(s,c); over--; n++; }
+  if(n&&why) log(s,`${n} of ${pname(s,p)}'s ${why} at ${hexLabel(s,hex)}: no carrier space, lost.`,p); return n; }
+// free Interceptors only appear where there is room for them
+function spawnFighters(s,p,hex,n,src){ const room=Math.max(0,capacityIn(s,p,hex)+yardFighterBonus(s,p,hex)-cargoIn(s,p,hex)); const k=Math.min(n,room);
+  for(let i=0;i<k;i++) addUnit(s,p,'interceptor',hex,null);
+  log(s, k? `${src}: ${k} Interceptor${k>1?'s':''} hatch at ${hexLabel(s,hex)}${k<n?' (no room for more)':''}.` : `${src}: no carrier space at ${hexLabel(s,hex)}, nothing hatches.`, p); return k; }
 function capacityIn(s,p,hex,exclude){ let c=0; for(const u of shipsOf(s,p,hex)){ if(exclude&&exclude.has(u.id)) continue; c+=stat(s,p,u.t).cap||0; } return c; }
 function cargoIn(s,p,hex,exclude){ return s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&(isFighter(s,u)||isGround(s,u))&&!(exclude&&exclude.has(u.id))).length; }
 function yardFighterBonus(s,p,hex){ return s.units.some(u=>u.o===p&&u.hex===hex&&u.t==='shipyard')?3:0; }
@@ -1161,10 +1173,7 @@ function validateMove(s,p,target,ids){
   for(const u of units){ if(isFighter(s,u)||isGround(s,u)){ const o=origins[u.hex]; if(!o) return 'Cargo needs a transport from its system'; o.cargo++; } }
   for(const k in origins) if(origins[k].cargo>origins[k].cap) return 'Not enough capacity';
   // origin leftovers
-  for(const k in origins){ const left=s.units.filter(u=>u.o===p&&u.hex===k&&!u.pl&&!set.has(u.id)&&(isFighter(s,u)||isGround(s,u)));
-    const leftF=left.filter(u=>isFighter(s,u)).length; const leftG=left.length-leftF;
-    const cap=capacityIn(s,p,k,set); const yb=yardFighterBonus(s,p,k);
-    if(leftG+Math.max(0,leftF-yb)>cap) return 'Units left behind would exceed capacity in '+k; }
+  // (cargo left behind beyond the remaining capacity is lost when the move resolves; see strandedBy)
   // destination
   const addShips=units.filter(u=>isShip(s,u)&&!isFighter(s,u)).length;
   const newFleet=fleetCount(s,p,target)+addShips;
@@ -1235,7 +1244,7 @@ JOBS.statusUpkeep=(s)=>{
   else if(s.decks.obj2.length){ const id=s.decks.obj2.pop(); s.objectives.push({id,stage:2,by:[]}); log(s,`Stage II objective revealed: ${OBJ[id].name}.`); ev(s,{type:'objective',id}); }
   for(const P of s.players){ const p=P.i;
     let n=1+(hasTech(s,p,'uplift')?1:0)+(P.faction==='thaliss'&&P.hand.length<=1?1:0)+(hasTech(s,p,'overmind')?1:0); drawAction(s,p,n);
-    if(P.faction==='vrex'){ addUnit(s,p,'interceptor',P.home,null); addUnit(s,p,'interceptor',P.home,null); }
+    if(P.faction==='vrex') spawnFighters(s,p,P.home,2,'Brood Spawn');
     if(P.faction==='orrin') gainTG(s,p,Math.floor(ownedPlanets(s,p).length/3));
     if(hasTech(s,p,'futures')) gainTG(s,p,1);
     if(P.faction==='kaastor'){ let k=0; for(const pl of ownedPlanets(s,p)){ if(k>=3) break; if(!s.units.some(u=>u.pl===pl.id&&u.o===p&&u.t==='troop')){ addUnit(s,p,'troop',pl.hex,pl.id); k++; } }
@@ -1243,7 +1252,7 @@ JOBS.statusUpkeep=(s)=>{
       const fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(fl) ownedPlanets(s,p).filter(x=>x.hex===fl.hex).forEach(x=>addUnit(s,p,'troop',x.hex,x.id)); }
     if(hasTech(s,p,'crops')) gainTG(s,p,1); if(hasTech(s,p,'overmind')) gainTG(s,p,2);
     // flagship broodmother
-    if(P.faction==='vrex'){ const fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(fl){ for(let i=0;i<2;i++) addUnit(s,p,'interceptor',fl.hex,null); } }
+    if(P.faction==='vrex'){ const fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(fl) spawnFighters(s,p,fl.hex,2,'Broodmother'); }
   }
   for(const k in s.hexes) s.hexes[k].tokens=[];
   for(const u of s.units) u.d=0;
@@ -1608,7 +1617,9 @@ function doMove(s,p,target,ids){
   for(const u of units){ const st=stat(s,p,u.t); if(isShip(s,u)&&!isFighter(s,u)&&dist[u.hex]&&dist[u.hex].col&&!hasTech(s,p,'weave')&&s.players[p].faction!=='nhalvesh'){ if(d10(s)<=3){ lost.push(u); } } }
   const lostSet=new Set(lost.map(u=>u.id));
   const fromHexes=[...new Set(units.map(u=>u.hex))];
+  const strand=strandedBy(s,p,units.map(u=>u.id));
   for(const u of units){ u.hex=target; u.pl=null; }
+  for(const k in strand) trimCargo(s,p,k,'Interceptors/Troops left behind');
   for(const u of lost) removeUnit(s,u);
   if(lost.length) log(s,`The Collapsar swallows ${lost.length} of ${pname(s,p)}'s ships!`,p);
   // capacity trim
@@ -1719,7 +1730,7 @@ const LEGACY_VP=3;
 function legacyReady(s,p){ const P=s.players[p]; return !P.legacyUsed && P.vp>=LEGACY_VP; }
 const LEGACY={
   solari:(s,p)=>{ s.players.forEach(o=>{ if(o.i!==p&&o.tg>0){ o.tg--; gainTG(s,p,1);} }); gainTokens(s,p,1); },
-  vrex:(s,p)=>{ const P=s.players[p]; for(let i=0;i<6;i++) addUnit(s,p,'interceptor',P.home,null); for(let i=0;i<4;i++) addUnit(s,p,'troop',P.home,P.homePlanet); },
+  vrex:(s,p)=>{ const P=s.players[p]; spawnFighters(s,p,P.home,6,'The Great Hatching'); for(let i=0;i<4;i++) addUnit(s,p,'troop',P.home,P.homePlanet); },
   kethari:(s,p)=>{ const P=s.players[p]; addUnit(s,p,'dread',P.home,null); addUnit(s,p,'dread',P.home,null); },
   nythal:(s,p)=>{ s.players.forEach(o=>{ if(o.i!==p&&o.cmd.tactic>0) o.cmd.tactic--; }); gainTokens(s,p,2); },
   orrin:(s,p)=>{ const opts=Object.values(s.planets).filter(x=>x.owner!==null&&x.owner>=0&&x.owner!==p&&x.homeOf===undefined&&!s.units.some(u=>u.pl===x.id&&isGround(s,u))).map(x=>({label:x.name+' ('+pname(s,x.owner)+')',val:x.id,hex:x.hex}));
@@ -1826,7 +1837,7 @@ function advance(s){
 function start(s){ advance(s); return s; }
 
 return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, hexDist, newGame, start, act, advance, setAI,
-  stat, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
+  stat, strandedBy, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
   hasTech, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
@@ -2646,7 +2657,7 @@ const CODEX = [
 <p><b>Trading</b> is free and can happen during your turn: send gifts, make an offer (your trade goods or commodities for some of theirs; they can accept or decline), or offer a <b>Trade Pact</b> (both sides swap commodities, and each converts what it receives into trade goods).</p>`},
 {id:'tactical', title:'Tactical Action, Step by Step', body:`
 <ol><li><b>Activate</b>: place a command token from your tactic pool on any system that doesn't already hold one of your tokens.</li>
-<li><b>Move</b>: move ships into the activated system from any systems in range that <i>don't</i> hold your token. Carriers and other ships with capacity can bring Interceptors and ground forces from their own starting system. The number of non-Interceptor ships you can have in a system is limited by your <b>fleet pool</b>.</li>
+<li><b>Move</b>: move ships into the activated system from any systems in range that <i>don't</i> hold your token. Carriers and other ships with capacity can bring Interceptors and ground forces from their own starting system. The number of non-Interceptor ships you can have in a system is limited by your <b>fleet pool</b>. <b>Capacity:</b> Interceptors and ground forces in space need room aboard ships with capacity (a Shipyard also holds 3 Interceptors). If you move ships away and leave cargo without room, that cargo is lost; the move screen warns you first. Free Interceptors (e.g. Vrex Brood Spawn / Broodmother) only hatch where there is room.</li>
 <li><b>Bulwark fire</b>: enemy Bulwarks in the system (or adjacent ones, with range upgrades) fire at your arriving ships.</li>
 <li><b>Space combat</b>: if enemy ships are present, a battle is fought.</li>
 <li><b>Exploration</b>: the first ships to enter an uncharted system reveal a Discovery.</li>
@@ -3217,7 +3228,9 @@ function renderMove(p){ const s=G.s; const k=s.await.hex; const om=moveModel(p);
     for(const t in om[o].cargo){ const n=om[o].cargo[t].length; const cur=sel[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small"><b>${U[t].name}</b> <span class="dim">×${n} (cargo)</span></div>${stepper(o+'|'+t,cur,Math.min(n,cur+cap-used))}</div>`; }
     html+=`<div class="tiny dim">Capacity used ${used}/${cap}</div></div>`; }
   const err=NT.validateMove(s,p,k,moveIds(p)); G.lastErr=err||'';
-  html+=`<div class="err">${esc(G.lastErr)}</div><div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${err?'disabled':''}>Move</button></div>`;
+  const strand=err?{}:NT.strandedBy(s,p,moveIds(p)); const sk=Object.keys(strand);
+  const warn=sk.length?`<div class="small" style="color:#ffb86b;margin:6px 0">⚠ ${sk.map(h=>`${strand[h]} Interceptor/Troop unit${strand[h]>1?'s':''} left in ${esc(NT.hexLabel(s,h))} will have no carrier space and be lost.`).join(' ')} Take them along (add carriers or cargo above) to keep them.</div>`:'';
+  html+=`${warn}<div class="err">${esc(G.lastErr)}</div><div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${err?'disabled':''}>Move</button></div>`;
   return html; }
 function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const gr=NT.groundInSpace(s,p,k); const tot={}; gr.forEach(u=>tot[u.t]=(tot[u.t]||0)+1);
   const planets=NT.invadablePlanets(s,p,k);
