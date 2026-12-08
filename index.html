@@ -230,6 +230,14 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 .tc-fs{display:flex;flex-direction:column;align-items:center;background:#0d1124;border:1px solid #ffffff1a;border-radius:7px;padding:3px 1px 2px;min-width:0}
 .tc-fs img{height:30px;max-width:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #000)}
 .tc-fs span{font-size:7.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--fc);font-weight:800;white-space:nowrap}
+
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid3 .btn{padding-left:6px;padding-right:6px}
+#tip{position:fixed;z-index:200;display:none;max-width:min(320px,88vw);background:#0b0f22f5;border:1px solid var(--gold);border-radius:12px;padding:9px 11px;font-size:12.5px;line-height:1.45;color:var(--txt);box-shadow:0 10px 30px #000c;pointer-events:none}
+#tip b{color:var(--gold)}
+.l3.tk{display:flex;gap:2px;transform:translate(-50%,-50%)}
+.l3.tk i{font-style:normal;font-size:13px;line-height:1;background:#040610e6;border:1.5px solid var(--oc);color:var(--oc);border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 8px var(--oc)}
+.l3.acttag{transform:translate(-50%,-50%);font-size:10px;font-weight:800;letter-spacing:.12em;color:#000;background:var(--oc);border-radius:8px;padding:2px 7px;white-space:nowrap;box-shadow:0 0 12px var(--oc)}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -240,7 +248,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.8.1 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.1 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1368,10 +1376,11 @@ function buildOpts(s,p,types){ const out=[]; for(const x of ownedPlanets(s,p)){ 
     const have=s.units.filter(u=>u.o===p&&u.t===t).length; if(have>=UNITS[t].limit) continue;
     if(t==='shipyard' && s.units.some(u=>u.pl===x.id&&u.t==='shipyard')) continue;
     out.push({label:`${UNITS[t].name} on ${x.name}`,val:{pid:x.id,t},hex:x.hex}); } } return out; }
-PRIMARY.foundry=(s,p)=>{ const o=buildOpts(s,p,['shipyard','bulwark']); if(o.length) chooseThen(s,p,'foundry1','Foundry: build a structure',o); };
-CHOICE_HANDLERS.foundry1=(s,p,v)=>{ placeStruct(s,p,v); const o=buildOpts(s,p,['bulwark']); if(o.length) chooseThen(s,p,'foundry2','Foundry: build an extra Bulwark',o); };
+function structNote(s,p){ const c=t=>s.units.filter(u=>u.o===p&&u.t===t).length; return `Shipyards ${c('shipyard')}/${UNITS.shipyard.limit}, Bulwarks ${c('bulwark')}/${UNITS.bulwark.limit}`; }
+PRIMARY.foundry=(s,p)=>{ const o=buildOpts(s,p,['shipyard','bulwark']); if(o.length) chooseThen(s,p,'foundry1','Foundry: build a structure',o); else log(s,`${pname(s,p)} has nothing left to build with Foundry (${structNote(s,p)}; one Shipyard per planet).`,p); };
+CHOICE_HANDLERS.foundry1=(s,p,v)=>{ placeStruct(s,p,v); const o=buildOpts(s,p,['bulwark']); if(o.length) chooseThen(s,p,'foundry2','Foundry: build an extra Bulwark',o); else log(s,`${pname(s,p)} cannot place the extra Bulwark (${structNote(s,p)}).`,p); };
 CHOICE_HANDLERS.foundry2=(s,p,v)=>{ placeStruct(s,p,v); };
-SECONDARY.foundry=(s,p)=>{ const o=buildOpts(s,p,['bulwark']); if(o.length) chooseThen(s,p,'foundry2','Foundry: build a Bulwark',o); };
+SECONDARY.foundry=(s,p)=>{ const o=buildOpts(s,p,['bulwark']); if(o.length) chooseThen(s,p,'foundry2','Foundry: build a Bulwark',o); else log(s,`${pname(s,p)} has no room for another Bulwark (${structNote(s,p)}).`,p); };
 function placeStruct(s,p,v){ if(!v) return; const pl=s.planets[v.pid]; addUnit(s,p,v.t,pl.hex,pl.id); log(s,`${pname(s,p)} builds a ${UNITS[v.t].name} on ${pl.name}.`,p); }
 PRIMARY.muster=(s,p)=>{ const P=s.players[p]; addUnit(s,p,'troop',P.home,P.homePlanet); addUnit(s,p,'troop',P.home,P.homePlanet); if(P.faction==='tzarkhet') addUnit(s,p,'troop',P.home,P.homePlanet);
   const hs=Object.values(s.hexes).filter(h=>h.tokens.includes(p)).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
@@ -2396,6 +2405,9 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
       const chips=Object.entries(fl[o]).sort((a,b)=>NT_DATA.SHIP_ORDER.indexOf(a[0])-NT_DATA.SHIP_ORDER.indexOf(b[0])).map(([t,n])=>`<span><img src="${shipIcon(t,col)}">${n>1?n:''}</span>`).join('');
       labels['f'+k+o]={obj:grp,dy:0.32,html:`<div class="l3 fl" style="--oc:${col}">${chips}</div>`}; });
     // command tokens: glowing discs at the hex corner
+    if(h.tokens.length){ labels['tk'+k]={x:p.x-0.5,y:0.42,z:p.z-0.5,html:`<div class="l3 tk">${h.tokens.map(pi=>`<i style="--oc:${s.players[pi].color}" title="Activated by ${esc(s.players[pi].name)}">⚑</i>`).join('')}</div>`}; }
+    if(s.tac&&s.tac.hex===k){ const col=s.players[s.tac.p].color; const rg=new THREE.Mesh(geo('actring',()=>{ const g=new THREE.RingGeometry(0.86,0.97,6); g.rotateX(-Math.PI/2); g.rotateY(Math.PI/6); return g; }),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false})); rg.position.set(p.x,0.03,p.z); dyn.add(rg);
+      labels['ac'+k]={x:p.x,y:0.05,z:p.z+0.9,html:`<div class="l3 acttag" style="--oc:${col}">ACTIVE · ${esc(s.players[s.tac.p].name)}</div>`}; }
     h.tokens.forEach((pi,i)=>{ const tk=new THREE.Mesh(geo('tok',()=>new THREE.CylinderGeometry(0.1,0.1,0.05,24)),new THREE.MeshStandardMaterial({color:s.players[pi].color,emissive:s.players[pi].color,emissiveIntensity:0.6,metalness:0.4,roughness:0.3}));
       tk.position.set(p.x-0.6+i*0.05,0.05+i*0.06,p.z-0.55); dyn.add(tk); });
   }
@@ -2825,7 +2837,9 @@ function me(){ const ls=localSeats(); if(G.viewer!==null&&ls.includes(G.viewer))
 function send(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toast('Not your turn'); return 'no'; }
   const seat = a.type==='trade'? me() : p;
   if(G.mode==='guest'){ NET.guest.send({t:'act',a}); G.mapMode=null; return null; }
+  const mark=G.s.log[G.s.log.length-1];
   const err=NT.act(G.s,seat,a); if(err){ toast('⚠ '+esc(err)); return err; }
+  { const L=G.s.log; const i=L.lastIndexOf(mark); const fresh=L.slice(i+1).filter(l=>l.p===seat&&!/takes the|activates/.test(l.t)); fresh.slice(-3).forEach(l=>toast(esc(l.t))); }
   G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; afterUpdate(); return null; }
 function afterUpdate(){ const s=G.s; if(!s) return;
   if(G.mode==='host'){ NET.host.broadcast({t:'state',s}); }
@@ -2876,6 +2890,26 @@ function iconKey(color){ color=color||'#9fb4ff';
 function goHome(){ const net=G.mode==='host'||G.mode==='guest';
   const m=modal(`<h3 style="margin:0 0 6px">Return to main menu?</h3><p class="small dim">${G.mode==='guest'?'You will leave the LAN game. The host keeps the game going.':'Your game is saved automatically. Tap <b>Continue</b> on the title screen to pick up where you left off.'+(net?' LAN players will be disconnected.':'')}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" data-close>Keep playing</button><button class="btn gold grow" id="goHomeOk">Main menu</button></div>`);
   m.querySelector('#goHomeOk').onclick=()=>{ try{ save(); }catch(e){} location.reload(); }; }
+function buildHexes(p){ const s=G.s; if(p==null) return []; return Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&NT.prodCapacity(s,p,k)>0&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&!NT.isGround(s,u))); }
+const TIPS={move:'<b>Move / Attack / Invade</b><br>Spend 1 tactic token to activate a system, then move ships into it from nearby systems. If enemies are there, space combat follows. Carried Troops can then land on planets. If the system has your Shipyard you may also build afterwards.',
+  build:'<b>Build</b><br>Spend 1 tactic token to activate a system with your Shipyard and produce units there. Production limit = planet resources + 2. Movement is skipped.',
+  any:'<b>Activate any system</b><br>The full tactical action with no filtering: activate, move (optional), fight, invade, build. Also useful to lock a system so your ships there cannot move away later.',
+  trade:'<b>Trade</b><br>Offer trade goods, commodities or promises to another player. Trading does not use up your turn.',
+  pass:'<b>Pass</b><br>End your actions for this round. You must have played every Mandate you hold first.'};
+// ---- hover / long-press tooltips for anything with data-tip ----
+(function(){ const tip=document.createElement('div'); tip.id='tip'; document.body.appendChild(tip); let cur=null, lp=null, lpFired=false;
+  function show(el,x,y){ cur=el; tip.innerHTML=el.dataset.tip; tip.style.display='block'; const r=el.getBoundingClientRect(); const tw=tip.offsetWidth, th=tip.offsetHeight;
+    let left=Math.min(innerWidth-tw-8,Math.max(8,r.left+r.width/2-tw/2)); let top=r.top-th-8; if(top<8) top=r.bottom+8; tip.style.left=left+'px'; tip.style.top=top+'px'; }
+  function hide(){ cur=null; tip.style.display='none'; }
+  let lastTouch=0, mmT=0;
+  // mousemove + elementsFromPoint so disabled buttons (used mandates, Pass) still show their tip
+  document.addEventListener('mousemove',e=>{ if(Date.now()-lastTouch<900) return; const now=Date.now(); if(now-mmT<60) return; mmT=now;
+    const el=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-tip]')).find(Boolean); if(el&&el!==cur) show(el); else if(!el&&cur) hide(); });
+  document.addEventListener('touchstart',e=>{ lastTouch=Date.now(); const el=e.target.closest&&e.target.closest('[data-tip]'); lpFired=false; clearTimeout(lp); if(!el) { hide(); return; } lp=setTimeout(()=>{ lpFired=true; show(el); },450); },{passive:true});
+  document.addEventListener('touchend',()=>{ clearTimeout(lp); if(lpFired) setTimeout(hide,2200); },{passive:true});
+  document.addEventListener('touchmove',()=>clearTimeout(lp),{passive:true});
+  document.addEventListener('click',e=>{ if(lpFired){ lpFired=false; e.stopPropagation(); e.preventDefault(); } },true);
+  document.addEventListener('scroll',hide,true); })();
 function showKey(){ modal(`<h3 style="margin:0 0 8px">Icon key</h3>${iconKey(G.s&&me()!=null&&G.s.players[me()]?G.s.players[me()].color:null)}<div class="tiny dim" style="margin-top:8px">Tip: tap the stats bar at the top any time to open this key.</div><button class="btn gold" data-close style="width:100%;margin-top:10px">Close</button>`); }
 function fleetOf(fid){ return (typeof NT_FLEET!=='undefined'&&NT_FLEET[fid])||{}; }
 function fleetSlots(f){ const fl=fleetOf(f.id);
@@ -2926,7 +2960,8 @@ function pixelToHex(x,y){ const q=(SQ3/3*x - y/3)/HS, r=(2/3*y)/HS; let rx=Math.
 function hexPathW(g,cx,cy,r){ g.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/180*(60*i-30); g.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a)); } g.closePath(); }
 function planetSlots(n){ return n===1?[{x:-0.08,y:-0.18,r:0.3}]:[{x:-0.3,y:-0.22,r:0.22},{x:0.3,y:0.02,r:0.2}]; }
 function selectableHexes(){ const s=G.s; const p=activeLocal();
-  if(G.mapMode==='activate'){ return Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&s.hexes[k].anomaly!=='pulsar'); }
+  if(G.mapMode==='activate'){ let ks=Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&s.hexes[k].anomaly!=='pulsar');
+    if(G.tacIntent==='move') ks=ks.filter(k=>NT.movableShips(s,p,k).length); if(G.tacIntent==='build') ks=buildHexes(p); return ks; }
   if(s.pending.length&&p!==null){ return s.pending[0].opts.filter(o=>o.hex).map(o=>o.hex); }
   return []; }
 function drawMap(now){
@@ -3046,7 +3081,7 @@ function renderSheet(){ const s=G.s; const b=$('#sheetBody'); const ap=activeLoc
   else if(ap===null){ const w=waitingFor(); const P=w!=null&&w>=0?s.players[w]:null;
     html=`<div class="row" style="padding:6px 0">${P?ART.emblem(P.faction,P.color,30):''}<div class="grow"><b>${P?esc(P.name):'…'}</b><div class="small dim">${P&&P.net?'is deciding on their device…':G.playing?'Resolving…':'is thinking…'}</div></div></div>`; }
   else if(s.pending.length){ html=renderPending(s.pending[0]); }
-  else if(s.await){ const k=s.await.kind; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
+  else if(s.await){ const k=s.await.kind; if(k==='move'&&G.autoSkipMove&&s.await.p===ap){ G.autoSkipMove=false; html='<p class="prompt">Skipping movement…</p>'; setTimeout(()=>send({type:'move',ids:[]}),0); b.innerHTML=html; return; } if(k!=='move') G.autoSkipMove=false; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
   b.innerHTML=html; bindSheet(); }
 function renderPending(pd){ const s=G.s; let extra='';
   if(pd.kind==='pick'){ return `<p class="prompt">${esc(pd.prompt)}</p>`+pd.opts.map((o,i)=>{ const m=NT.MAN[o.val]; return `<button class="btn opt" data-opt="${i}"><div class="row">${ART.mandateArt(m,44)}<div class="grow"><b>${esc(o.label)}</b><span class="s"><b>Primary:</b> ${m.primary}</span><span class="s"><b>Secondary:</b> ${m.secondary}</span></div></div></button>`; }).join(''); }
@@ -3057,14 +3092,18 @@ function renderPending(pd){ const s=G.s; let extra='';
 function renderActionMenu(p){ const s=G.s; const P=s.players[p];
   if(G.mapMode==='activate'){ const k=G.actHex; let info='<p class="small" style="color:var(--cyan)">Tap the system to activate.</p>';
     if(k){ const mv=NT.movableShips(s,p,k); const yard=NT.prodCapacity(s,p,k); info=`<div class="card"><b>${esc(NT.hexLabel(s,k))}</b><div class="small dim">${mv.length} of your ships can reach · ${yard?'Shipyard: produce up to '+yard:'no production here'}</div></div>`; }
-    return `<p class="prompt">Tactical Action <span class="pill">⚑ ${P.cmd.tactic} tactic</span></p>${info}<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="cancelAct">Cancel</button><button class="btn gold grow" data-a="doAct" ${k?'':'disabled'}>Activate</button></div>`; }
+    const head={move:'🚀 Move — pick the system to move into',build:'🏭 Build — pick a system with your Shipyard'}[G.tacIntent]||'⚑ Activate a system';
+    return `<p class="prompt">${head} <span class="pill">⚑ ${P.cmd.tactic} tactic</span></p><div class="tiny dim" style="margin-bottom:6px">${G.tacIntent==='move'?'Highlighted systems can be reached by at least one of your ships. You choose which ships go next; combat and invasion follow automatically.':G.tacIntent==='build'?'Only systems where you can produce are highlighted. Movement is skipped and you go straight to production.':'Activate any system you have not already activated this round.'}</div>${info}<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="cancelAct">Cancel</button><button class="btn gold grow" data-a="doAct" ${k?'':'disabled'}>Activate</button></div>`; }
   const unused=P.mand.filter(m=>!P.usedMand.includes(m)); const actCards=P.hand.filter(id=>NT.ACT[id].when==='action');
   return `<p class="prompt">Your turn, ${esc(P.name)}</p>
-   <div class="grid2"><button class="btn gold" data-a="tactical" ${P.cmd.tactic<1?'disabled':''}>⚔ Tactical<span class="s tiny" style="display:block;font-weight:400">${P.cmd.tactic} tokens</span></button>
-   <button class="btn" data-a="cards" ${actCards.length?'':'disabled'}>🃏 Action card<span class="s tiny dim" style="display:block;font-weight:400">${actCards.length} playable</span></button></div>
-   <div class="row wrap" style="margin-top:8px">${P.mand.map(m=>{ const M=NT.MAN[m]; const used=P.usedMand.includes(m); return `<button class="btn grow" data-strat="${m}" ${used?'disabled':''} style="border-color:${M.color}"><div class="row">${ART.mandateArt(M,30)}<div style="text-align:left"><b>${M.name}</b><div class="tiny dim">${used?'used':'Strategic action'}</div></div></div></button>`; }).join('')}</div>
+   <div class="disp tiny gold" style="margin:2px 0 6px">⚔ TACTICAL ACTION · ${P.cmd.tactic} tactic token${P.cmd.tactic===1?'':'s'}</div>
+   <div class="grid3"><button class="btn gold" data-a="tacMove" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(TIPS.move)}">🚀 Move<span class="s tiny" style="display:block;font-weight:400">attack · invade</span></button>
+   <button class="btn gold" data-a="tacBuild" ${P.cmd.tactic<1||!buildHexes(p).length?'disabled':''} data-tip="${esc(TIPS.build)}">🏭 Build<span class="s tiny" style="display:block;font-weight:400">${buildHexes(p).length} shipyard${buildHexes(p).length===1?'':'s'}</span></button>
+   <button class="btn" data-a="tactical" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(TIPS.any)}">⚑ Activate<span class="s tiny dim" style="display:block;font-weight:400">any system</span></button></div>
+   <button class="btn" data-a="cards" ${actCards.length?'':'disabled'} style="width:100%;margin-top:8px" data-tip="${esc(actCards.length?actCards.map(id=>`<b>${NT.ACT[id].name}</b> — ${NT.ACT[id].text}`).join('<br><br>'):'No action-timing cards in hand.')}">🃏 Action card <span class="tiny dim">· ${actCards.length} playable</span></button>
+   <div class="row wrap" style="margin-top:8px">${P.mand.map(m=>{ const M=NT.MAN[m]; const used=P.usedMand.includes(m); return `<button class="btn grow" data-strat="${m}" ${used?'disabled':''} style="border-color:${M.color}" data-tip="${esc(`<b>${M.name}</b> · initiative ${M.n}<br><b>Primary:</b> ${M.primary}<br><b>Others may follow:</b> ${M.secondary}`)}"><div class="row">${ART.mandateArt(M,30)}<div style="text-align:left"><b>${M.name}</b><div class="tiny dim">${used?'used':'Strategic action'}</div></div></div></button>`; }).join('')}</div>
    ${(()=>{ const f=NT.FAC[P.faction]; if(P.legacyUsed) return ''; const ok=NT.legacyReady(s,p); return `<button class="btn" data-a="legacy" ${ok?'':'disabled'} style="width:100%;margin-top:8px;border-color:#ffe7a3"><b class="gold">✦ Legacy: ${esc(f.legacy)}</b><span class="s tiny" style="display:block;font-weight:400;color:var(--dim)">${ok?esc(f.legacyDesc):'Unlocks at '+NT.LEGACY_VP+' VP. Once per game.'}</span></button>`; })()}
-   <div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="trade">🤝 Trade</button><button class="btn red grow" data-a="pass" ${unused.length?'disabled':''}>Pass</button></div>
+   <div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="trade" data-tip="${esc(TIPS.trade)}">🤝 Trade</button><button class="btn red grow" data-a="pass" ${unused.length?'disabled':''} data-tip="${esc(TIPS.pass)}">Pass</button></div>
    ${unused.length?'<div class="tiny dim" style="margin-top:6px">You must use every Mandate before passing.</div>':''}`; }
 
 function stepper(key,val,max){ return `<div class="stepper"><button data-st="${key}" data-d="-1" ${val<=0?'disabled':''}>−</button><b>${val}</b><button data-st="${key}" data-d="1" ${val>=max?'disabled':''}>+</button></div>`; }
@@ -3107,9 +3146,9 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
   b.querySelectorAll('[data-opt]').forEach(x=>x.onclick=()=>send({type:'choose',i:+x.dataset.opt}));
   b.querySelectorAll('[data-strat]').forEach(x=>x.onclick=()=>{ const M=NT.MAN[x.dataset.strat]; const m=modal(`<div class="row">${ART.mandateArt(M,60)}<div><h3 style="margin:0">${M.name}</h3><div class="small dim">Initiative ${M.n}</div></div></div><p><b>Primary:</b> ${M.primary}</p><p class="small dim"><b>Others may follow:</b> ${M.secondary}</p><div class="row"><button class="btn ghost grow" data-close>Back</button><button class="btn gold grow" id="sgo">Play primary</button></div>`); m.querySelector('#sgo').onclick=()=>{ m.remove(); send({type:'strategic',m:M.id}); }; });
   b.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a; const p=activeLocal();
-    if(a==='tactical'){ G.mapMode='activate'; G.actHex=null; render(); }
-    if(a==='cancelAct'){ G.mapMode=null; render(); }
-    if(a==='doAct'){ const k=G.actHex; G.actHex=null; send({type:'tactical',hex:k}); }
+    if(a==='tactical'||a==='tacMove'||a==='tacBuild'){ G.tacIntent=a==='tacMove'?'move':a==='tacBuild'?'build':null; G.mapMode='activate'; G.actHex=null; render(); }
+    if(a==='cancelAct'){ G.mapMode=null; G.tacIntent=null; render(); }
+    if(a==='doAct'){ const k=G.actHex; G.actHex=null; G.autoSkipMove=G.tacIntent==='build'; G.tacIntent=null; send({type:'tactical',hex:k}); }
     if(a==='pass'){ const m=modal(`<p class="prompt">Pass for the rest of this round?</p><div class="row"><button class="btn ghost grow" data-close>No</button><button class="btn red grow" id="pgo">Pass</button></div>`); m.querySelector('#pgo').onclick=()=>{ m.remove(); send({type:'pass'}); }; }
     if(a==='cards'){ G.tab='cards'; renderTabs(); renderPage(); }
     if(a==='trade') tradeDialog();
