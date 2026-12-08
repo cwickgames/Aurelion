@@ -268,6 +268,12 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 .tc-back .tc-fs img{height:clamp(24px,8.5cqw,46px)}
 .tc-fs span{font-size:clamp(7px,2.2cqw,11px)}
 .tc-face{padding:clamp(9px,2.6cqw,16px);gap:clamp(5px,1.6cqw,10px)}
+
+.dicebox{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.die{width:26px;height:26px;border-radius:6px;background:#1a1f3a;border:1px solid #ffffff30;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:var(--dim)}
+.die.hit{background:#2f7d45;border-color:#7dffa3;color:#fff;box-shadow:0 0 8px #4fd07a88}
+.rollbtn{width:100%;margin-top:10px;font-size:20px;padding:16px;animation:rollpulse 1.4s ease-in-out infinite}
+@keyframes rollpulse{50%{box-shadow:0 0 22px #ffd36a99}}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -278,7 +284,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.4 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.8 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1173,7 +1179,7 @@ function choice(s,p,kind,prompt,opts,ctx){ push(s,{kind,p,prompt,opts,ctx:ctx||{
 
 const JOBS = {};
 JOBS.startRound=(s)=>{
-  s.round++; s.phase='strategy'; s.players.forEach(p=>{p.mand=[];p.usedMand=[];p.passed=false;p.surge=false;});
+  s.round++; s.phase='strategy'; s.players.forEach(p=>{p.mand=[];p.usedMand=[];p.passed=false;p.surge=false; p.comm=commValue(s,p.i);});
   for(const id in s.mandates){ const m=s.mandates[id]; if(m.owner===null && s.round>1) m.bonus++; m.owner=null; m.used=false; }
   log(s, `— Round ${s.round}: Strategy Phase —`);
   ev(s,{type:'phase',phase:'strategy',round:s.round});
@@ -1521,7 +1527,17 @@ function playCombatCard(s,p,id){ const P=s.players[p]; const c=s.combat; if(!c) 
     const dead=[]; for(let i=0;i<h;i++){ const us=combatUnits(s,foe).sort((a,b)=>(stat(s,a.o,a.t).cost||0)-(stat(s,b.o,b.t).cost||0)); if(us[0]){ removeUnit(s,us[0]); dead.push(us[0].t);} }
     log(s,`Ambush destroys ${dead.length} ship(s).`,p); }
 }
-JOBS.flak=(s)=>{ const c=s.combat; if(!c||c.mode!=='space') return; const rnd1={flak:true,rolls:{},hits:{},dead:{}};
+// manual dice: before each roll, every human side in the battle presses "Roll". AI and Wardens roll straight away.
+function needRoll(s,job,key,sides){ const c=s.combat; c.ready=c.ready||{};
+  for(const side of sides){ if(side<0||isAI(s,side)||c.ready[side+'|'+key]) continue;
+    const P=s.players[side]; const foe=side===c.a?c.d:c.a; const n=combatUnits(s,side).length;
+    const where=c.mode==='ground'?s.planets[c.pl].name:hexLabel(s,c.hex);
+    choice(s,side,'roll',`${P.name}: ${key==='flak'?'Flak barrage':'Round '+(c.round+1)} of the ${c.mode} battle at ${where} vs ${pname(s,foe)}.`,[{label:'🎲 Roll the dice',val:true}],{key,last:c.rep&&c.rep.rounds.length?c.rep.rounds[c.rep.rounds.length-1]:null,mine:combatSummary(s,side,c.hex,c.mode==='ground'?c.pl:null),theirs:combatSummary(s,foe,c.hex,c.mode==='ground'?c.pl:null),side,foe,flak:key==='flak'});
+    s.queue.unshift(job); return true; }
+  return false; }
+RES.roll=(s,pd)=>{ const c=s.combat; if(!c) return; c.ready=c.ready||{}; c.ready[pd.p+'|'+pd.ctx.key]=true; };
+JOBS.flak=(s)=>{ const c=s.combat; if(!c||c.mode!=='space') return;
+  { const flakSides=[c.a,c.d].filter(side=>side>=0&&combatUnits(s,side).some(u=>stat(s,side,u.t).flak)); if(needRoll(s,{k:'flak'},'flak',flakSides)) return; } const rnd1={flak:true,rolls:{},hits:{},dead:{}};
   for(const [side,foe] of [[c.a,c.d],[c.d,c.a]]){ const es=combatUnits(s,side).filter(u=>stat(s,side,u.t).flak);
     if(foe>=0 && s.players[foe].faction==='nythal' && combatUnits(s,foe).some(u=>u.t==='flagship')) continue;
     let hits=0; const rolls=[]; for(const u of es){ const [v,n]=stat(s,side,u.t).flak; for(let i=0;i<n;i++){ const r=d10(s); rolls.push({t:u.t,r,need:v,hit:r>=v}); if(r>=v) hits++; } }
@@ -1529,7 +1545,9 @@ JOBS.flak=(s)=>{ const c=s.combat; if(!c||c.mode!=='space') return; const rnd1={
     rnd1.rolls[side]=rolls; rnd1.hits[side]=hits; rnd1.dead[foe]=dead.map(u=>u.t); }
   if(Object.keys(rnd1.rolls).length) c.rep.rounds.push(rnd1);
 };
-JOBS.combatRound=(s)=>{ const c=s.combat; if(!c) return; c.round++;
+JOBS.combatRound=(s)=>{ const c=s.combat; if(!c) return;
+  if(combatUnits(s,c.a).length&&combatUnits(s,c.d).length&&needRoll(s,{k:'combatRound'},'r'+(c.round+1),[c.a,c.d])) return;
+  c.round++;
   for(const side of [c.a,c.d]){ if(side<0) continue; const F=s.players[side].faction; const fl=combatUnits(s,side).find(u=>u.t==='flagship');
     if(fl&&F==='tzarkhet') fl.d=0;
     if(fl&&F==='nhalvesh'&&c.mode==='space'){ const foe=side===c.a?c.d:c.a; const it=combatUnits(s,foe).find(u=>isFighter(s,u)); if(it) removeUnit(s,it); } }
@@ -1617,7 +1635,8 @@ JOBS.discover=(s,j)=>{ const p=j.p, hex=j.hex; if(!s.decks.disc.length) s.decks.
   }
 };
 function invadablePlanets(s,p,hex){ return s.hexes[hex].planets.filter(id=>s.planets[id].owner!==p); }
-function groundInSpace(s,p,hex){ return s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&isGround(s,u)); }
+// ground forces that can land this turn: those in space, plus your own troops already on another planet you hold in the same system (your ships ferry them across)
+function groundInSpace(s,p,hex){ return s.units.filter(u=>u.o===p&&u.hex===hex&&isGround(s,u)&&(!u.pl||s.planets[u.pl].owner===p)); }
 JOBS.afterCombat=(s,j)=>{ const p=j.p, hex=j.hex; if(s.phase==='over') return;
   const ships=shipsOf(s,p,hex); const foes=enemyShipOwners(s,hex,p);
   if(ships.length && !foes.length && invadablePlanets(s,p,hex).length && groundInSpace(s,p,hex).length){ s.await={p,kind:'invade',hex}; return; }
@@ -1642,7 +1661,7 @@ JOBS.landing=(s,j)=>{ const p=j.p, pl=s.planets[j.pid]; const hex=pl.hex; if(s.p
       for(let i=0;i<st.bombard[1]+(hasTech(s,p,'pyre')?1:0);i++){ const r=d10(s); rolls.push({t:u.t,r,need,hit:r>=need}); if(r>=need) hits++; } }
     if(rolls.length){ s.combat={hex,mode:'ground',a:p,d:defender,pl:pl.id,mods:{}}; const dead=assignHits(s,defender,hits,'ground'); s.combat=null; rep.bomb={rolls,hits,dead:dead.map(u=>u.t)}; log(s,`${pname(s,p)} bombards ${pl.name}: ${hits} hit(s).`,p);} }
   // land
-  const landing=j.ids.map(id=>s.units.find(u=>u.id===id)).filter(u=>u&&u.hex===hex&&!u.pl);
+  const landing=j.ids.map(id=>s.units.find(u=>u.id===id)).filter(u=>u&&u.hex===hex&&(!u.pl||(u.pl!==j.pid&&s.planets[u.pl].owner===p)));
   landing.forEach(u=>u.pl=pl.id);
   // space cannon defense
   const bw=s.units.filter(u=>u.pl===pl.id&&u.t==='bulwark'&&u.o!==p);
@@ -1762,13 +1781,31 @@ function act(s,p,a){
 }
 function doTrade(s,p,a){ if(s.laws.includes('embargo')) return 'Trade Embargo is in force';
   const P=s.players[p], Q=s.players[a.to]; if(!Q||a.to===p) return 'Bad partner';
-  if(a.pact){ // commodity swap
+  if(s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')) return 'A trade offer is already waiting for an answer';
+  if(a.pact){ // commodity swap: both sides' commodities become trade goods for the other
     if(P.faction==='nhalvesh'||Q.faction==='nhalvesh') return 'The Nhal\'Vesh cannot form Trade Pacts.';
-    if(Q.ai){ if(Q.vp>P.vp+2 || rnd(s)<0.15) return Q.name+' declines the pact.'; }
-    const x=P.comm, y=Q.comm; P.comm=0; Q.comm=0; gainTG(s,a.to,x); gainTG(s,p,y);
-    log(s,`${P.name} and ${Q.name} sign a trade pact (${x} ↔ ${y} commodities become trade goods).`,p); ev(s,{type:'trade',p,to:a.to}); return null; }
-  const tg=Math.max(0,Math.min(a.tg||0,P.tg)), cm=Math.max(0,Math.min(a.comm||0,P.comm));
-  P.tg-=tg; P.comm-=cm; gainTG(s,a.to,tg+cm); log(s,`${P.name} sends ${tg+cm} trade goods to ${Q.name}.`,p); return null; }
+    if(!P.comm&&!Q.comm) return 'Neither of you has commodities to swap';
+    if(Q.ai){ if(Q.vp>P.vp+2 || (Q.comm>P.comm+1) || rnd(s)<0.15){ log(s,`${Q.name} declines ${P.name}'s trade pact.`,p); return null; } execTrade(s,p,a.to,{pact:true}); return null; }
+    chooseThen(s,a.to,'tradeAccept',`${P.name} proposes a Trade Pact: you receive ${P.comm} trade goods, they receive ${Q.comm}.`,[{label:'Accept the pact',val:true},{label:'Decline',val:false}],{from:p,offer:{pact:true}}); frontPending(s);
+    log(s,`${P.name} proposes a trade pact to ${Q.name}.`,p); return null; }
+  const give={tg:Math.max(0,Math.min((a.give&&a.give.tg)||a.tg||0,P.tg)), comm:Math.max(0,Math.min((a.give&&a.give.comm)||a.comm||0,P.comm))};
+  const want={tg:Math.max(0,(a.want&&a.want.tg)||0)};
+  if(!give.tg&&!give.comm&&!want.tg) return 'Empty offer';
+  if(want.tg>Q.tg) return `${Q.name} only has ${Q.tg} trade goods`;
+  const offer={give,want};
+  if(!want.tg){ execTrade(s,p,a.to,offer); return null; } // a gift needs no answer
+  if(Q.ai){ const gain=give.tg+give.comm-want.tg; const ok=gain>=1||(gain>=0&&rnd(s)<0.5); if(!ok||Q.vp>P.vp+3){ log(s,`${Q.name} turns down ${P.name}'s offer.`,p); return null; } execTrade(s,p,a.to,offer); return null; }
+  chooseThen(s,a.to,'tradeAccept',`${P.name} offers you ${tradeText(give)} in exchange for ${want.tg} of your trade goods.`,[{label:'Accept',val:true},{label:'Decline',val:false}],{from:p,offer}); frontPending(s);
+  log(s,`${P.name} makes a trade offer to ${Q.name}.`,p); return null; }
+function tradeText(g){ const a=[]; if(g.tg) a.push(`${g.tg} trade good${g.tg>1?'s':''}`); if(g.comm) a.push(`${g.comm} commodit${g.comm>1?'ies':'y'} (they become trade goods)`); return a.join(' + ')||'nothing'; }
+function execTrade(s,p,q,o){ const P=s.players[p], Q=s.players[q];
+  if(o.pact){ const x=P.comm, y=Q.comm; P.comm=0; Q.comm=0; gainTG(s,q,x); gainTG(s,p,y); log(s,`${P.name} and ${Q.name} sign a trade pact: ${P.name} +${y} TG, ${Q.name} +${x} TG.`,p); ev(s,{type:'trade',p,to:q}); return; }
+  const g={tg:Math.min(o.give.tg,P.tg),comm:Math.min(o.give.comm,P.comm)}, w=Math.min(o.want.tg,Q.tg);
+  P.tg-=g.tg; P.comm-=g.comm; gainTG(s,q,g.tg+g.comm); Q.tg-=w; P.tg+=w;
+  log(s,`${P.name} gives ${Q.name} ${g.tg+g.comm} trade goods${w?` and receives ${w} back`:''}.`,p); ev(s,{type:'trade',p,to:q}); }
+function frontPending(s){ const pd=s.pending.pop(); if(pd) s.pending.unshift(pd); }
+CHOICE_HANDLERS.tradeAccept=(s,q,v,ctx)=>{ const P=s.players[ctx.from], Q=s.players[q]; if(!v){ log(s,`${Q.name} declines ${P.name}'s offer.`,q); return; }
+  if(ctx.offer.pact&&(P.faction==='nhalvesh'||Q.faction==='nhalvesh')) return; execTrade(s,ctx.from,q,ctx.offer); };
 
 // ---------- ADVANCE LOOP ----------
 let AI=null; function setAI(x){ AI=x; }
@@ -2606,14 +2643,14 @@ const CODEX = [
 <li><b>Strategic action</b>: play your Mandate's <i>primary</i> ability. Every other ruler may then follow the <i>secondary</i> ability, usually by spending 1 strategy token.</li>
 <li><b>Component action</b>: play an Action card marked "Action".</li>
 <li><b>Pass</b>: only after you have used all of your Mandates. Once you pass, you are done for the round, but you can still follow other rulers' secondaries.</li></ul>
-<p><b>Trading</b> is free and can happen during your turn: send trade goods or commodities, or offer a <b>Trade Pact</b> (both sides swap commodities, and each converts what it receives into trade goods).</p>`},
+<p><b>Trading</b> is free and can happen during your turn: send gifts, make an offer (your trade goods or commodities for some of theirs; they can accept or decline), or offer a <b>Trade Pact</b> (both sides swap commodities, and each converts what it receives into trade goods).</p>`},
 {id:'tactical', title:'Tactical Action, Step by Step', body:`
 <ol><li><b>Activate</b>: place a command token from your tactic pool on any system that doesn't already hold one of your tokens.</li>
 <li><b>Move</b>: move ships into the activated system from any systems in range that <i>don't</i> hold your token. Carriers and other ships with capacity can bring Interceptors and ground forces from their own starting system. The number of non-Interceptor ships you can have in a system is limited by your <b>fleet pool</b>.</li>
 <li><b>Bulwark fire</b>: enemy Bulwarks in the system (or adjacent ones, with range upgrades) fire at your arriving ships.</li>
 <li><b>Space combat</b>: if enemy ships are present, a battle is fought.</li>
 <li><b>Exploration</b>: the first ships to enter an uncharted system reveal a Discovery.</li>
-<li><b>Invasion</b>: Dreadnoughts bombard, then you land Troops and Walkers on planets. Defending Bulwarks fire at landing forces. Then ground combat. Land on an empty planet and you simply take it.</li>
+<li><b>Invasion</b>: Dreadnoughts bombard, then you land Troops and Walkers on planets. Defending Bulwarks fire at landing forces. Then ground combat. Troops in orbit or on another planet you hold in the same system can land (you need at least one ship there). Land on an empty planet and you simply take it.</li>
 <li><b>Production</b>: if you have a Shipyard in the system, build units, paying resources.</li></ol>
 <p>A newly captured planet comes in exhausted. It can be spent again after the next Status Phase.</p>`},
 {id:'tokens', title:'Command Tokens', body:`
@@ -2627,7 +2664,7 @@ const CODEX = [
 <ul><li>Resources pay for production, technology and some objectives.</li>
 <li>Influence pays for votes, the Herald secondary and some objectives.</li>
 <li><b>Trade goods</b> (TG) count as either one.</li>
-<li><b>Commodities</b> are worthless to you. Give them away and they become trade goods for the receiver. Refill them with the Cartel mandate.</li></ul>
+<li><b>Commodities</b> are worthless to you. Give them away and they become trade goods for the receiver. They refill to your species limit at the start of every round (and the Cartel mandate refills them mid-round).</li></ul>
 <p>Payment is automatic: the game exhausts the best mix of planets to avoid wasting value, then dips into your trade goods.</p>`},
 {id:'movement', title:'Movement, Anomalies & Rift Gates', body:`
 <p>Each ship moves up to its Move value in hexes. Ships cannot pass <i>through</i> systems containing enemy ships.</p>
@@ -2638,6 +2675,7 @@ const CODEX = [
 <li><b>Rift Gates (σ and τ)</b>: systems with the same gate symbol are adjacent to each other.</li></ul>
 <p>Uncharted systems hide their planets until a fleet enters or moves next to them. The first fleet to enter claims a Discovery.</p>`},
 {id:'combat', title:'Combat', body:`
+<p><b>Rolling:</b> every human player taps <b>🎲 Roll the dice</b> before each Flak barrage and each combat round, and sees the previous round's dice (green = hit) and losses. AI players roll automatically.</p>
 <p>Every unit has a combat value. Roll a ten-sided die for each unit (some roll several dice). A roll <b>equal to or higher</b> than the value is a hit.</p>
 <ol><li><b>Combat cards</b> may be played at the start.</li>
 <li><b>Flak</b>: before round 1, Escorts roll special dice that can only hit Interceptors.</li>
@@ -2924,11 +2962,23 @@ function iconKey(color){ color=color||'#9fb4ff';
 function goHome(){ const net=G.mode==='host'||G.mode==='guest';
   const m=modal(`<h3 style="margin:0 0 6px">Return to main menu?</h3><p class="small dim">${G.mode==='guest'?'You will leave the LAN game. The host keeps the game going.':'Your game is saved automatically. Tap <b>Continue</b> on the title screen to pick up where you left off.'+(net?' LAN players will be disconnected.':'')}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" data-close>Keep playing</button><button class="btn gold grow" id="goHomeOk">Main menu</button></div>`);
   m.querySelector('#goHomeOk').onclick=()=>{ try{ save(); }catch(e){} location.reload(); }; }
+function hexNote(s,p,k){ const h=s.hexes[k]; const n=[]; const foes=[...new Set(s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&!NT.isGround(s,u)).map(u=>u.o))];
+  if(foes.length) n.push('⚔ battle vs '+foes.map(o=>NT.pname(s,o)).join(', '));
+  const free=h.planets.filter(id=>s.planets[id].owner===null), theirs=h.planets.filter(id=>s.planets[id].owner!==null&&s.planets[id].owner!==p);
+  if(free.length) n.push('claim '+free.map(id=>s.planets[id].name).join(', ')); if(theirs.length) n.push('invade '+theirs.map(id=>s.planets[id].name).join(', '));
+  if(!n.length) n.push(h.planets.length?'your planets':'empty space'); return n.join(' · '); }
+function moveTargets(p){ const s=G.s; return Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&s.hexes[k].anomaly!=='pulsar').map(k=>{ const mv=NT.movableShips(s,p,k).filter(u=>!NT.isFighter(s,u)&&!NT.isGround(s,u)); const here=NT.shipsOf(s,p,k).length; const land=here&&NT.invadablePlanets(s,p,k).length&&NT.groundInSpace(s,p,k).length;
+    return {k,mv:mv.length,land}; }).filter(x=>x.mv||x.land); }
+function moveTip(p){ const s=G.s; const t=moveTargets(p); if(!t.length) return '<b>Move</b><br>None of your ships can reach a system you have not already activated this round.';
+  const score=x=>(hexNote(s,p,x.k).includes('battle')?3:0)+(/claim|invade/.test(hexNote(s,p,x.k))?2:0); t.sort((a,b)=>score(b)-score(a));
+  return `<b>Move · ${t.length} system${t.length>1?'s':''} in reach</b><br>`+t.slice(0,8).map(x=>`<b>${esc(NT.hexLabel(s,x.k))}</b>: ${x.mv?x.mv+' ship'+(x.mv>1?'s':'')+' can reach':'troops here can land'} · ${hexNote(s,p,x.k)}`).join('<br>')+(t.length>8?`<br>…and ${t.length-8} more`:'')+'<br><span style="opacity:.7">Only these systems light up when you press Move. Interceptors and troops ride along in carriers.</span>'; }
+function buildTip(p){ const s=G.s; const hs=buildHexes(p); if(!hs.length) return '<b>Build</b><br>You have no Shipyard in a system you can still activate this round. Get one with the Foundry mandate.';
+  return `<b>Build · ${hs.length} shipyard system${hs.length>1?'s':''}</b><br>`+hs.map(k=>`<b>${esc(NT.hexLabel(s,k))}</b>: up to ${NT.prodCapacity(s,p,k)} units`).join('<br>')+`<br>You have ${NT.avail(s,p,'res')} ⬢ to spend (planets + trade goods).`; }
 function buildHexes(p){ const s=G.s; if(p==null) return []; return Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&NT.prodCapacity(s,p,k)>0&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&!NT.isGround(s,u))); }
-const TIPS={move:'<b>Move / Attack / Invade</b><br>Spend 1 tactic token to activate a system, then move ships into it from nearby systems. If enemies are there, space combat follows. Carried Troops can then land on planets. If the system has your Shipyard you may also build afterwards.',
+const TIPS={move:'<b>Move / Attack / Invade</b><br>Spend 1 tactic token to activate a system, then move ships into it from nearby systems. If enemies are there, space combat follows. Carried Troops, or Troops already on one of your planets in that system, can then land on other planets there. If the system has your Shipyard you may also build afterwards.',
   build:'<b>Build</b><br>Spend 1 tactic token to activate a system with your Shipyard and produce units there. Production limit = planet resources + 2. Movement is skipped.',
   any:'<b>Activate any system</b><br>The full tactical action with no filtering: activate, move (optional), fight, invade, build. Also useful to lock a system so your ships there cannot move away later.',
-  trade:'<b>Trade</b><br>Offer trade goods, commodities or promises to another player. Trading does not use up your turn.',
+  trade:'<b>Trade</b><br>Swap commodities in a Trade Pact, send a gift, or offer your trade goods/commodities for some of theirs. Trading does not use up your turn.',
   pass:'<b>Pass</b><br>End your actions for this round. You must have played every Mandate you hold first.'};
 // ---- hover / long-press tooltips for anything with data-tip ----
 (function(){ const tip=document.createElement('div'); tip.id='tip'; document.body.appendChild(tip); let cur=null, lp=null, lpFired=false;
@@ -2936,14 +2986,14 @@ const TIPS={move:'<b>Move / Attack / Invade</b><br>Spend 1 tactic token to activ
     let left=Math.min(innerWidth-tw-8,Math.max(8,r.left+r.width/2-tw/2)); let top=r.top-th-8; if(top<8) top=r.bottom+8; tip.style.left=left+'px'; tip.style.top=top+'px'; }
   function hide(){ cur=null; tip.style.display='none'; }
   let lastTouch=0, mmT=0;
-  // mousemove + elementsFromPoint so disabled buttons (used mandates, Pass) still show their tip
+  // mousemove + elementFromPoint (topmost only, so hidden panels never tip) so disabled buttons (used mandates, Pass) still show their tip
   document.addEventListener('mousemove',e=>{ if(Date.now()-lastTouch<900) return; const now=Date.now(); if(now-mmT<60) return; mmT=now;
-    const el=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('[data-tip]')).find(Boolean); if(el&&el!==cur) show(el); else if(!el&&cur) hide(); });
+    const top=document.elementFromPoint(e.clientX,e.clientY); const el=top&&top.closest?top.closest('[data-tip]'):null; if(el&&el!==cur) show(el); else if(!el&&cur) hide(); });
   document.addEventListener('touchstart',e=>{ lastTouch=Date.now(); const el=e.target.closest&&e.target.closest('[data-tip]'); lpFired=false; clearTimeout(lp); if(!el) { hide(); return; } lp=setTimeout(()=>{ lpFired=true; show(el); },450); },{passive:true});
   document.addEventListener('touchend',()=>{ clearTimeout(lp); if(lpFired) setTimeout(hide,2200); },{passive:true});
   document.addEventListener('touchmove',()=>clearTimeout(lp),{passive:true});
   document.addEventListener('click',e=>{ if(lpFired){ lpFired=false; e.stopPropagation(); e.preventDefault(); } },true);
-  document.addEventListener('scroll',hide,true); })();
+  document.addEventListener('scroll',hide,true); document.addEventListener('mousedown',hide,true); })();
 function showKey(){ modal(`<h3 style="margin:0 0 8px">Icon key</h3>${iconKey(G.s&&me()!=null&&G.s.players[me()]?G.s.players[me()].color:null)}<div class="tiny dim" style="margin-top:8px">Tip: tap the stats bar at the top any time to open this key.</div><button class="btn gold" data-close style="width:100%;margin-top:10px">Close</button>`); }
 function fleetOf(fid){ return (typeof NT_FLEET!=='undefined'&&NT_FLEET[fid])||{}; }
 function fleetSlots(f){ const fl=fleetOf(f.id);
@@ -2995,7 +3045,7 @@ function hexPathW(g,cx,cy,r){ g.beginPath(); for(let i=0;i<6;i++){ const a=Math.
 function planetSlots(n){ return n===1?[{x:-0.08,y:-0.18,r:0.3}]:[{x:-0.3,y:-0.22,r:0.22},{x:0.3,y:0.02,r:0.2}]; }
 function selectableHexes(){ const s=G.s; const p=activeLocal();
   if(G.mapMode==='activate'){ let ks=Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&s.hexes[k].anomaly!=='pulsar');
-    if(G.tacIntent==='move') ks=ks.filter(k=>NT.movableShips(s,p,k).length); if(G.tacIntent==='build') ks=buildHexes(p); return ks; }
+    if(G.tacIntent==='move'){ const ok=new Set(moveTargets(p).map(x=>x.k)); ks=ks.filter(k=>ok.has(k)); } if(G.tacIntent==='build') ks=buildHexes(p); return ks; }
   if(s.pending.length&&p!==null){ return s.pending[0].opts.filter(o=>o.hex).map(o=>o.hex); }
   return []; }
 function drawMap(now){
@@ -3117,7 +3167,18 @@ function renderSheet(){ const s=G.s; const b=$('#sheetBody'); const ap=activeLoc
   else if(s.pending.length){ html=renderPending(s.pending[0]); }
   else if(s.await){ const k=s.await.kind; if(k==='move'&&G.autoSkipMove&&s.await.p===ap){ G.autoSkipMove=false; html='<p class="prompt">Skipping movement…</p>'; setTimeout(()=>send({type:'move',ids:[]}),0); b.innerHTML=html; return; } if(k!=='move') G.autoSkipMove=false; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
   b.innerHTML=html; bindSheet(); }
-function renderPending(pd){ const s=G.s; let extra='';
+function diceRow(rolls){ return (rolls||[]).map(d=>`<span class="die ${d.hit?'hit':''}" title="needs ${d.need}+">${d.r}</span>`).join('')||'<span class="tiny dim">no dice</span>'; }
+function forceLine(c,col,fid){ return Object.entries(c||{}).map(([t,n])=>`<span class="row" style="gap:2px;display:inline-flex;margin-right:6px"><img src="${iconURL(t,col)}" style="width:20px;height:20px">${n}</span>`).join('')||'<span class="tiny dim">none</span>'; }
+function renderRoll(pd){ const s=G.s; const x=pd.ctx; const me_=s.players[x.side]; const fo=x.foe>=0?s.players[x.foe]:null; const fcol=fo?fo.color:'#ff4060';
+  const L=x.last; const nm=t=>U[t]?U[t].name:t;
+  const last=L?`<div class="card" style="margin:8px 0"><div class="disp tiny gold">${L.flak?'FLAK RESULTS':'LAST ROUND'}</div>
+    <div class="small" style="margin-top:4px"><b style="color:${me_.color}">You</b> · ${L.hits&&L.hits[x.side]!==undefined?L.hits[x.side]+' hit(s)':'—'}</div><div class="dicebox">${diceRow(L.rolls&&L.rolls[x.side])}</div>
+    <div class="small" style="margin-top:4px"><b style="color:${fcol}">${esc(NT.pname(s,x.foe))}</b> · ${L.hits&&L.hits[x.foe]!==undefined?L.hits[x.foe]+' hit(s)':'—'}</div><div class="dicebox">${diceRow(L.rolls&&L.rolls[x.foe])}</div>
+    ${L.dead?`<div class="tiny dim" style="margin-top:4px">You lost: ${(L.dead[x.side]||[]).map(nm).join(', ')||'nothing'} · They lost: ${(L.dead[x.foe]||[]).map(nm).join(', ')||'nothing'}</div>`:''}</div>`:'';
+  return `<p class="prompt">${esc(pd.prompt)}</p>${last}
+    <div class="card"><div class="small"><b style="color:${me_.color}">Your forces</b></div><div style="margin:3px 0 6px">${forceLine(x.mine,me_.color)}</div><div class="small"><b style="color:${fcol}">Enemy</b></div><div style="margin-top:3px">${forceLine(x.theirs,fcol)}</div></div>
+    <button class="btn gold rollbtn" data-opt="0">🎲 Roll the dice</button>`; }
+function renderPending(pd){ const s=G.s; let extra=''; if(pd.kind==='roll') return renderRoll(pd);
   if(pd.kind==='pick'){ return `<p class="prompt">${esc(pd.prompt)}</p>`+pd.opts.map((o,i)=>{ const m=NT.MAN[o.val]; return `<button class="btn opt" data-opt="${i}"><div class="row">${ART.mandateArt(m,44)}<div class="grow"><b>${esc(o.label)}</b><span class="s"><b>Primary:</b> ${m.primary}</span><span class="s"><b>Secondary:</b> ${m.secondary}</span></div></div></button>`; }).join(''); }
   if(pd.kind==='vote'){ const e=NT.EDI[pd.ctx.edict]; extra=`<div class="card" style="margin-bottom:8px"><div class="disp tiny gold">${e.type.toUpperCase()}</div><b>${e.name}</b><div class="small"><b>For:</b> ${e.forT}</div>${e.againstT?`<div class="small"><b>Against:</b> ${e.againstT}</div>`:''}</div>`; }
   if(pd.kind==='combatCard'||pd.kind==='retreat'){ extra=`<div class="small dim" style="margin-bottom:6px">${s.combat?esc(NT.hexLabel(s,s.combat.hex)):''}</div>`; }
@@ -3125,15 +3186,16 @@ function renderPending(pd){ const s=G.s; let extra='';
   return `<p class="prompt">${esc(pd.prompt)}</p>${extra}${hasHex?'<div class="small" style="color:var(--cyan);margin-bottom:6px">Tap a highlighted system on the map, or choose below.</div>':''}`+pd.opts.map((o,i)=>`<button class="btn opt" data-opt="${i}" ${o.color?`style="border-color:${o.color}"`:''}>${esc(o.label)}${o.sub?`<span class="s">${esc(o.sub)}</span>`:''}</button>`).join(''); }
 function renderActionMenu(p){ const s=G.s; const P=s.players[p];
   if(G.mapMode==='activate'){ const k=G.actHex; let info='<p class="small" style="color:var(--cyan)">Tap the system to activate.</p>';
-    if(k){ const mv=NT.movableShips(s,p,k); const yard=NT.prodCapacity(s,p,k); info=`<div class="card"><b>${esc(NT.hexLabel(s,k))}</b><div class="small dim">${mv.length} of your ships can reach · ${yard?'Shipyard: produce up to '+yard:'no production here'}</div></div>`; }
+    if(k){ const mv=NT.movableShips(s,p,k); const yard=NT.prodCapacity(s,p,k); const useless=!mv.length&&!yard&&!(NT.shipsOf(s,p,k).length&&NT.invadablePlanets(s,p,k).length&&NT.groundInSpace(s,p,k).length);
+      info=`<div class="card"><b>${esc(NT.hexLabel(s,k))}</b><div class="small dim">${mv.length} of your ships can reach · ${yard?'Shipyard: produce up to '+yard:'no production here'}</div><div class="small" style="margin-top:3px">${esc(hexNote(s,p,k))}</div>${useless?'<div class="small" style="color:#ff8a80;margin-top:4px">⚠ Nothing of yours can move in, land or build here. Activating only spends a token (it does lock the system).</div>':''}</div>`; }
     const head={move:'🚀 Move — pick the system to move into',build:'🏭 Build — pick a system with your Shipyard'}[G.tacIntent]||'⚑ Activate a system';
-    return `<p class="prompt">${head} <span class="pill">⚑ ${P.cmd.tactic} tactic</span></p><div class="tiny dim" style="margin-bottom:6px">${G.tacIntent==='move'?'Highlighted systems can be reached by at least one of your ships. You choose which ships go next; combat and invasion follow automatically.':G.tacIntent==='build'?'Only systems where you can produce are highlighted. Movement is skipped and you go straight to production.':'Activate any system you have not already activated this round.'}</div>${info}<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="cancelAct">Cancel</button><button class="btn gold grow" data-a="doAct" ${k?'':'disabled'}>Activate</button></div>`; }
+    return `<p class="prompt">${head} <span class="pill">⚑ ${P.cmd.tactic} tactic</span></p><div class="tiny dim" style="margin-bottom:6px">${G.tacIntent==='move'?'Highlighted systems can be reached by your ships, or already hold your ships plus troops that can land on another planet there. You choose which ships go next; combat and invasion follow automatically.':G.tacIntent==='build'?'Only systems where you can produce are highlighted. Movement is skipped and you go straight to production.':'Activate any system you have not already activated this round.'}</div>${info}<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="cancelAct">Cancel</button><button class="btn gold grow" data-a="doAct" ${k?'':'disabled'}>Activate</button></div>`; }
   const unused=P.mand.filter(m=>!P.usedMand.includes(m)); const actCards=P.hand.filter(id=>NT.ACT[id].when==='action');
   return `<p class="prompt">Your turn, ${esc(P.name)}</p>
    <div class="disp tiny gold" style="margin:2px 0 6px">⚔ TACTICAL ACTION · ${P.cmd.tactic} tactic token${P.cmd.tactic===1?'':'s'}</div>
-   <div class="grid3"><button class="btn gold" data-a="tacMove" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(TIPS.move)}">🚀 Move<span class="s tiny" style="display:block;font-weight:400">attack · invade</span></button>
-   <button class="btn gold" data-a="tacBuild" ${P.cmd.tactic<1||!buildHexes(p).length?'disabled':''} data-tip="${esc(TIPS.build)}">🏭 Build<span class="s tiny" style="display:block;font-weight:400">${buildHexes(p).length} shipyard${buildHexes(p).length===1?'':'s'}</span></button>
-   <button class="btn" data-a="tactical" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(TIPS.any)}">⚑ Activate<span class="s tiny dim" style="display:block;font-weight:400">any system</span></button></div>
+   <div class="grid3"><button class="btn gold" data-a="tacMove" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(moveTip(p))}">🚀 Move<span class="s tiny" style="display:block;font-weight:400">attack · invade</span></button>
+   <button class="btn gold" data-a="tacBuild" ${P.cmd.tactic<1||!buildHexes(p).length?'disabled':''} data-tip="${esc(buildTip(p))}">🏭 Build<span class="s tiny" style="display:block;font-weight:400">${buildHexes(p).length} shipyard${buildHexes(p).length===1?'':'s'}</span></button>
+   <button class="btn" data-a="tactical" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(TIPS.any+'<br><br><i>Use 🚀 Move or 🏭 Build unless you mean to block a system: activating a system where nothing can move in or build wastes the token.</i>')}">⚑ Activate<span class="s tiny dim" style="display:block;font-weight:400">any system</span></button></div>
    <button class="btn" data-a="cards" ${actCards.length?'':'disabled'} style="width:100%;margin-top:8px" data-tip="${esc(actCards.length?actCards.map(id=>`<b>${NT.ACT[id].name}</b> — ${NT.ACT[id].text}`).join('<br><br>'):'No action-timing cards in hand.')}">🃏 Action card <span class="tiny dim">· ${actCards.length} playable</span></button>
    <div class="row wrap" style="margin-top:8px">${P.mand.map(m=>{ const M=NT.MAN[m]; const used=P.usedMand.includes(m); return `<button class="btn grow" data-strat="${m}" ${used?'disabled':''} style="border-color:${M.color}" data-tip="${esc(`<b>${M.name}</b> · initiative ${M.n}<br><b>Primary:</b> ${M.primary}<br><b>Others may follow:</b> ${M.secondary}`)}"><div class="row">${ART.mandateArt(M,30)}<div style="text-align:left"><b>${M.name}</b><div class="tiny dim">${used?'used':'Strategic action'}</div></div></div></button>`; }).join('')}</div>
    ${(()=>{ const f=NT.FAC[P.faction]; if(P.legacyUsed) return ''; const ok=NT.legacyReady(s,p); return `<button class="btn" data-a="legacy" ${ok?'':'disabled'} style="width:100%;margin-top:8px;border-color:#ffe7a3"><b class="gold">✦ Legacy: ${esc(f.legacy)}</b><span class="s tiny" style="display:block;font-weight:400;color:var(--dim)">${ok?esc(f.legacyDesc):'Unlocks at '+NT.LEGACY_VP+' VP. Once per game.'}</span></button>`; })()}
@@ -3161,7 +3223,7 @@ function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]
   const planets=NT.invadablePlanets(s,p,k);
   if(!G.inv.init){ G.inv={init:true}; const plan=NT_AI.planInvade(s,p,k); for(const pid of planets){ G.inv[pid]={}; for(const id of (plan[pid]||[])){ const u=s.units.find(x=>x.id===id); G.inv[pid][u.t]=(G.inv[pid][u.t]||0)+1; } } }
   const usedT=t=>planets.reduce((a,pid)=>a+((G.inv[pid]||{})[t]||0),0);
-  let html=`<p class="prompt">Invasion — land ground forces</p><div class="small dim">In orbit: ${Object.entries(tot).map(([t,n])=>n+' '+U[t].name).join(', ')}</div>`;
+  let html=`<p class="prompt">Invasion — land ground forces</p><div class="tiny dim" style="margin-bottom:4px">Troops in orbit, and troops on planets you already hold in this system, can be landed.</div><div class="small dim">Available: ${Object.entries(tot).map(([t,n])=>n+' '+U[t].name).join(', ')}</div>`;
   for(const pid of planets){ const pl=s.planets[pid]; const def=s.units.filter(u=>u.pl===pid&&u.o!==p); const dc={}; def.forEach(u=>dc[u.t]=(dc[u.t]||0)+1);
     html+=`<div class="card" style="margin-top:8px"><b>${esc(pl.name)}</b> <span class="small dim">${pl.owner===null?'unclaimed':'held by '+esc(NT.pname(s,pl.owner))}</span><div class="small">Defenders: ${Object.keys(dc).length?Object.entries(dc).map(([t,n])=>n+' '+(t==='wtroop'?'Sentinels':U[t].name)).join(', '):'none'}</div>`;
     for(const t in tot){ const cur=(G.inv[pid]||{})[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small">${U[t].name}</div>${stepper('inv|'+pid+'|'+t,cur,cur+tot[t]-usedT(t))}</div>`; }
@@ -3213,16 +3275,31 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     else { const [o,t]=parts; G.mv[o][t]=Math.max(0,(G.mv[o][t]||0)+d); }
     renderSheet(); });
 }
-function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p];
+function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const st={};
   const others=s.players.filter(o=>o.i!==p);
-  const m=modal(`<h3 style="margin-top:0">Trade</h3><div class="small dim">You have 💰 ${P.tg} trade goods and 📦 ${P.comm} commodities. Commodities you give become trade goods for the receiver.</div>
-   ${others.map(o=>`<div class="card" style="margin-top:8px"><div class="row"><b style="color:${o.color}" class="grow">${esc(o.name)}</b><span class="small dim">💰${o.tg} 📦${o.comm}${o.ai?' · AI':''}</span></div>
-     <div class="row" style="margin-top:6px"><button class="btn sm grow" data-pact="${o.i}">Trade Pact (swap commodities)</button></div>
-     <div class="row" style="margin-top:6px"><button class="btn sm" data-give="${o.i}" data-k="tg">Give 1 💰</button><button class="btn sm" data-give="${o.i}" data-k="comm">Give 1 📦</button></div></div>`).join('')}
-   <button class="btn gold" data-close style="width:100%;margin-top:10px">Done</button>`);
-  m.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{ tradeSend({type:'trade',to:+b.dataset.pact,pact:true}); m.remove(); });
-  m.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>{ const a={type:'trade',to:+b.dataset.give}; a[b.dataset.k]=1; tradeSend(a); m.remove(); tradeDialog(); }); }
-function tradeSend(a){ if(G.mode==='guest'){ NET.guest.send({t:'act',a}); return; } const err=NT.act(G.s,me(),a); if(err) toast(esc(err)); else afterUpdate(); }
+  const m=modal('<div id="trd"></div>'); const box=m.querySelector('#trd');
+  const draw=()=>{ box.innerHTML=`<h3 style="margin:0 0 4px">Trade</h3>
+   <div class="card small" style="margin-bottom:8px;line-height:1.5"><b class="gold">How trading works</b><br>
+    💰 <b>Trade goods</b> are money: spend them as resources or influence.<br>
+    📦 <b>Commodities</b> are worthless to <i>you</i>, but any you hand over become trade goods for the receiver. They refill to your species limit every round.<br>
+    🤝 A <b>Trade Pact</b> swaps both sides' commodities, so you both gain. Make pacts with neighbours you won't attack.<br>
+    Trading is free and never uses up your turn.</div>
+   <div class="small">You have <b>💰 ${P.tg}</b> trade goods and <b>📦 ${P.comm}</b> commodities.</div>
+   ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0}; const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
+     return `<div class="card" style="margin-top:8px;border-left:3px solid ${o.color}"><div class="row"><b style="color:${o.color}" class="grow">${esc(o.name)}</b><span class="small dim">💰${o.tg} 📦${o.comm}${o.ai?' · AI':''}</span></div>
+     <button class="btn sm" data-pact="${o.i}" style="width:100%;margin-top:6px" ${nv||(!P.comm&&!o.comm)?'disabled':''}>🤝 Trade Pact <span class="tiny dim">· you +${o.comm} 💰 · they +${P.comm} 💰${nv?' · Nhal\'Vesh cannot pact':''}</span></button>
+     <div class="tiny dim" style="margin:8px 0 2px">Or build an offer:</div>
+     <div class="urow"><div class="grow small">Give trade goods 💰</div>${stepper('t|'+o.i+'|tg',t.tg,P.tg)}</div>
+     <div class="urow"><div class="grow small">Give commodities 📦</div>${stepper('t|'+o.i+'|comm',t.comm,P.comm)}</div>
+     <div class="urow"><div class="grow small">Ask for their trade goods 💰</div>${stepper('t|'+o.i+'|want',t.want,o.tg)}</div>
+     <button class="btn sm gold" data-offer="${o.i}" style="width:100%;margin-top:4px" ${t.tg+t.comm+t.want?'':'disabled'}>${t.want?'Send offer':'Send as a gift'}</button></div>`; }).join('')}
+   <button class="btn" data-close style="width:100%;margin-top:10px">Done</button>`;
+   box.querySelectorAll('[data-st]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [,i,k]=b.dataset.st.split('|'); st[i][k]=Math.max(0,st[i][k]+(+b.dataset.d)); draw(); });
+   box.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.pact,pact:true}); });
+   box.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.offer, t=st[i]; m.remove(); tradeSend({type:'trade',to:i,give:{tg:t.tg,comm:t.comm},want:{tg:t.want}}); }); };
+  draw(); }
+function tradeSend(a){ if(G.mode==='guest'){ NET.guest.send({t:'act',a}); return; } const L=G.s.log, mark=L[L.length-1]; const err=NT.act(G.s,me(),a); if(err){ toast('⚠ '+esc(err)); return; }
+  const fresh=G.s.log.slice(G.s.log.lastIndexOf(mark)+1); fresh.slice(-2).forEach(l=>toast(esc(l.t))); afterUpdate(); }
 
 // ---------- PAGES ----------
 const TABS=[['map','Map','<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15" stroke="currentColor" fill="none" stroke-width="1.8"/>'],['empire','Empire','<circle cx="12" cy="12" r="8" stroke="currentColor" fill="none" stroke-width="1.8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16" stroke="currentColor" fill="none" stroke-width="1.5"/>'],['cards','Cards','<rect x="4" y="5" width="11" height="15" rx="2" stroke="currentColor" fill="none" stroke-width="1.8"/><rect x="9" y="3" width="11" height="15" rx="2" stroke="currentColor" fill="none" stroke-width="1.8"/>'],['galaxy','Rulers','<path d="M12 3l2.6 5.6 6 .7-4.5 4 1.3 6L12 16.4 6.6 19.3l1.3-6-4.5-4 6-.7z" stroke="currentColor" fill="none" stroke-width="1.8"/>'],['log','Log','<path d="M5 5h14M5 10h14M5 15h10M5 20h7" stroke="currentColor" stroke-width="1.8"/>'],['codex','Codex','<path d="M4 4h7a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-5a3 3 0 00-3 3" stroke="currentColor" fill="none" stroke-width="1.8"/>']];
