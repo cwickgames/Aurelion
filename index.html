@@ -225,6 +225,11 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 
 .homebtn{width:34px;height:34px;flex-shrink:0;border-radius:10px;background:#0b0f22cc;border:1px solid var(--line);color:var(--dim);display:flex;align-items:center;justify-content:center;padding:0;margin-right:2px}
 .homebtn svg{width:19px;height:19px}.homebtn:hover,.homebtn:active{color:var(--gold);border-color:var(--gold)}
+
+.tc-fleet{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;flex-shrink:0}
+.tc-fs{display:flex;flex-direction:column;align-items:center;background:#0d1124;border:1px solid #ffffff1a;border-radius:7px;padding:3px 1px 2px;min-width:0}
+.tc-fs img{height:30px;max-width:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #000)}
+.tc-fs span{font-size:7.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--fc);font-weight:800;white-space:nowrap}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -235,7 +240,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.8 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.8.1 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2766,6 +2771,7 @@ function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||[3,3,3,3,3];
   return `<div class="tc-face tc-back" style="--fc:${f.color}">
     <div class="tc-top"><div class="tc-name">${esc(f.short)}</div>${ART.emblem(f.id,f.color,30)}</div>
     ${ART.asset('flag_'+f.id)?`<div class="tc-flag"><img src="${ART.asset('flag_'+f.id)}" alt=""><div class="tiny"><b>${esc(f.flag.name)}</b> · ${esc(f.flag.text)}</div></div>`:''}
+    <div class="tc-fleet">${FLEET_CLASSES.map(([k,l])=>{ const a=fleetOf(f.id)[k]&&ART.asset(fleetOf(f.id)[k]); return a?`<div class="tc-fs"><img src="${a}" alt="${l}"><span>${k==='dread'?'Dread':k==='interceptor'?'Fighter':l}</span></div>`:''; }).join('')}</div>
     <div class="tc-stats">${RLABELS.map((l,i)=>`<div class="tc-stat"><span>${l}</span><i><b style="width:${r[i]*20}%"></b></i></div>`).join('')}</div>
     <div class="tc-text small"><p><b style="color:#ff8a80">${esc(f.weakness)}.</b> ${esc(f.weaknessDesc)}</p><p><b style="color:${D.COLORS[ft.c]}">✦ ${esc(ft.name)}.</b> ${esc(ft.desc)}</p><p><b style="color:#ffe7a3">Legacy: ${esc(f.legacy)}.</b> ${esc(f.legacyDesc)}</p></div>
     <div class="tc-foot"><button class="btn sm" data-dossier="${f.id}">Full dossier</button><span>Tap to flip ↻</span></div></div>`; }
