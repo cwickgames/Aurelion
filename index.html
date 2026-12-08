@@ -238,6 +238,36 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 .l3.tk{display:flex;gap:2px;transform:translate(-50%,-50%)}
 .l3.tk i{font-style:normal;font-size:13px;line-height:1;background:#040610e6;border:1.5px solid var(--oc);color:var(--oc);border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 8px var(--oc)}
 .l3.acttag{transform:translate(-50%,-50%);font-size:10px;font-weight:800;letter-spacing:.12em;color:#000;background:var(--oc);border-radius:8px;padding:2px 7px;white-space:nowrap;box-shadow:0 0 12px var(--oc)}
+
+/* card back: give the rules text the room (compact flagship + one-row stats) */
+.tc-back{gap:5px}
+.tc-back .tc-flag img{max-height:clamp(40px,9vh,70px)}
+.tc-back .tc-flag .tiny{font-size:10.5px;line-height:1.25}
+.tc-back .tc-stats{grid-template-columns:repeat(5,1fr);gap:6px;padding:5px 8px}
+.tc-back .tc-stat{grid-template-columns:1fr;gap:2px;font-size:9.5px;text-align:center;letter-spacing:.03em;text-transform:uppercase;color:var(--dim)}
+.tc-back .tc-stat i{height:5px}
+.tc-back .tc-text{flex:1 1 auto;min-height:34%;font-size:clamp(11px,1.6vh,12.5px)}
+.tc-back .tc-text p{margin:0 0 6px}
+.tc-back .tc-fs img{height:26px}
+@media (orientation:landscape) and (min-height:700px){.tcpick{--cw:min(360px,calc((100vh - 120px)*0.714))}}
+/* bigger cards: fill the screen, and scale every piece of text with the card */
+.tcpick{--cw:min(92vw,560px,calc((100vh - 140px)*0.714))}
+@media (orientation:landscape){.tcpick{--cw:min(560px,calc((100vh - 110px)*0.714))}}
+@media (orientation:landscape) and (min-height:700px){.tcpick{--cw:min(560px,calc((100vh - 110px)*0.714))}}
+.tc-slot{container-type:inline-size;margin:0 14px}
+.tc-name{font-size:clamp(13px,5.4cqw,26px)}
+.tc-type{font-size:clamp(11px,4cqw,18px)}
+.tc-text,.tc-back .tc-text{font-size:clamp(11px,4.1cqw,19px);line-height:1.38}
+.tc-foot{font-size:clamp(10px,3.4cqw,15px)}
+.tc-foot .btn.sm{font-size:clamp(11px,3.6cqw,15px)}
+.tc-back .tc-flag .tiny{font-size:clamp(10px,3.5cqw,15px)}
+.tc-back .tc-flag img{max-height:22cqw}
+.tc-back .tc-stat{font-size:clamp(9px,2.9cqw,13px)}
+.tc-back .tc-stat i{height:clamp(5px,1.4cqw,8px)}
+.tc-fs img{height:clamp(24px,8.5cqw,46px)}
+.tc-back .tc-fs img{height:clamp(24px,8.5cqw,46px)}
+.tc-fs span{font-size:clamp(7px,2.2cqw,11px)}
+.tc-face{padding:clamp(9px,2.6cqw,16px);gap:clamp(5px,1.6cqw,10px)}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -248,7 +278,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.1 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.4 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2754,10 +2784,10 @@ function dossier(f, onPick, pickLabel){
    history:`${f.history.map(p=>`<p style="line-height:1.6;margin:0 0 10px">${md(p)}</p>`).join('')}
      <div class="card" style="margin-bottom:8px"><div class="tiny gold disp">HOMEWORLD</div><div class="small">${md(f.homeworld)}</div></div>
      <div class="card"><div class="tiny gold disp">SOCIETY</div><div class="small">${md(f.society)}</div></div>`,
-   fleet:`<div style="background:radial-gradient(circle at 50% 45%,${f.color}33,#05060f 70%);border-radius:14px;padding:10px;text-align:center">${ART.asset('flag_'+f.id)?`<img src="${ART.asset('flag_'+f.id)}" style="max-width:100%;max-height:200px;filter:drop-shadow(0 10px 18px #000)">`:''}<div class="disp tiny gold" style="margin-top:4px">FLAGSHIP · ${esc(f.flag.name).toUpperCase()}</div><div class="small dim">${esc(f.flag.text)}</div></div>
+   fleet:`<div style="background:radial-gradient(circle at 50% 45%,${f.color}33,#05060f 70%);border-radius:14px;padding:10px;text-align:center">${ART.asset('flag_'+f.id)?`<img src="${ART.asset('flag_'+f.id)}" style="max-width:100%;max-height:200px;filter:drop-shadow(0 10px 18px #000)">`:''}<div class="disp tiny gold" style="margin-top:4px">FLAGSHIP · ${esc(f.flag.name).toUpperCase()}</div><div class="small dim">${esc(flagAbility(f)||'')}</div><div class="tiny dim">${esc(flagStats(f))}</div></div>
      <div class="disp tiny gold" style="margin:10px 0 6px">THE ${esc(f.short).toUpperCase()} FLEET</div><div class="grid2">${fleetSlots(f)}</div>
      <div class="tiny dim" style="margin-top:8px">Ship style: ${esc(f.style)}</div>`,
-   rules:`${[['ABILITY',f.ability,f.abilityDesc,f.color],['ABILITY',f.ability2,f.ability2Desc,f.color],['WEAKNESS',f.weakness,f.weaknessDesc,'#ff8a80'],['SPECIES TECH · '+D.COLOR_NAMES[ft.c].toUpperCase(),ft.name,ft.desc+' (Needs '+Object.entries(ft.req).map(([c,n])=>n+' '+D.COLOR_NAMES[c]).join(', ')+'.)',D.COLORS[ft.c]],['LEGACY · ONCE PER GAME AT '+NT.LEGACY_VP+' VP',f.legacy,f.legacyDesc,'#ffe7a3'],['FLAGSHIP',f.flag.name,`${f.flag.text} Combat ${f.flag.combat}×${f.flag.dice}, move ${f.flag.move}, capacity ${f.flag.cap}. Sustain Damage.`,f.color]].map(([k,n,d,c])=>`<div class="card" style="margin-bottom:7px;border-left:3px solid ${c}"><div class="tiny disp" style="color:${c}">${k}</div><b>${esc(n)}</b><div class="small dim">${esc(d)}</div></div>`).join('')}
+   rules:`${[['ABILITY',f.ability,f.abilityDesc,f.color],['ABILITY',f.ability2,f.ability2Desc,f.color],['WEAKNESS',f.weakness,f.weaknessDesc,'#ff8a80'],['SPECIES TECH · '+D.COLOR_NAMES[ft.c].toUpperCase(),ft.name,ft.desc+' (Needs '+Object.entries(ft.req).map(([c,n])=>n+' '+D.COLOR_NAMES[c]).join(', ')+'.)',D.COLORS[ft.c]],['LEGACY · ONCE PER GAME AT '+NT.LEGACY_VP+' VP',f.legacy,f.legacyDesc,'#ffe7a3'],['FLAGSHIP',f.flag.name,[flagAbility(f),flagStats(f)].filter(Boolean).join(' '),f.color]].map(([k,n,d,c])=>`<div class="card" style="margin-bottom:7px;border-left:3px solid ${c}"><div class="tiny disp" style="color:${c}">${k}</div><b>${esc(n)}</b><div class="small dim">${esc(d)}</div></div>`).join('')}
      <div class="disp tiny gold">STARTING FORCES</div><div class="side" style="margin:4px 0 8px">${st}</div>
      <div class="small"><b>Home:</b> ${f.home.map(h=>`${esc(h.name)} (${h.res}⬢ / ${h.inf}✦)`).join(', ')}<br><b>Starting tech:</b> ${f.techs.map(t=>NT.TECH[t].name).join(', ')}</div>
      <div class="tiny dim" style="margin-top:6px">Ship style: ${esc(f.style)}</div>`};
@@ -2768,6 +2798,10 @@ function dossier(f, onPick, pickLabel){
   m.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{ m.querySelectorAll('[data-dt]').forEach(x=>x.classList.toggle('on',x===b)); m.querySelector('#dbody').innerHTML=tabs[b.dataset.dt]; m.querySelector('.box').scrollTop=0; });
   if(onPick) m.querySelector('#dpick').onclick=()=>{ m.remove(); onPick(f); };
   return m; }
+// flagship text minus pure stat phrases (those are shown once, in flagStats)
+function flagAbility(f){ const statRe=/^\s*(capacity \d+|move \d+|rolls \d+ dice|hits on \d+|combat \d+(×\d+)?)\s*$/i;
+  return f.flag.text.split('.').map(x=>x.split(',').filter(p=>p.trim()&&!statRe.test(p)).join(',').trim()).filter(Boolean).map(x=>x.charAt(0).toUpperCase()+x.slice(1)+'.').join(' '); }
+function flagStats(f){ return `Combat ${f.flag.combat}${f.flag.dice>1?'×'+f.flag.dice:''} · Move ${f.flag.move} · Capacity ${f.flag.cap} · Sustain Damage.`; }
 // ---------- TRADING-CARD SPECIES PICKER ----------
 const RATINGS={solari:[2,3,5,3,2],vrex:[4,3,1,2,3],kethari:[4,4,2,2,1],nythal:[3,2,3,3,5],orrin:[2,5,3,3,3],cinder:[5,2,1,2,3],aegis:[4,3,1,3,2],thaliss:[2,3,3,4,3],
   velkari:[2,3,3,2,5],kaastor:[3,3,2,2,1],iridane:[2,3,2,5,2],grell:[3,4,2,2,3],tzarkhet:[4,3,2,3,2],hesperine:[2,3,4,3,3],brontar:[5,3,1,2,1],nhalvesh:[4,2,1,3,4]};
@@ -2782,9 +2816,9 @@ function tcFront(f,taken){ const ft=ftechOf(f);
 function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||[3,3,3,3,3];
   return `<div class="tc-face tc-back" style="--fc:${f.color}">
     <div class="tc-top"><div class="tc-name">${esc(f.short)}</div>${ART.emblem(f.id,f.color,30)}</div>
-    ${ART.asset('flag_'+f.id)?`<div class="tc-flag"><img src="${ART.asset('flag_'+f.id)}" alt=""><div class="tiny"><b>${esc(f.flag.name)}</b> · ${esc(f.flag.text)}</div></div>`:''}
+    ${ART.asset('flag_'+f.id)?`<div class="tc-flag"><img src="${ART.asset('flag_'+f.id)}" alt=""><div class="tiny"><b>${esc(f.flag.name)}</b> · ${esc(flagAbility(f)||flagStats(f))}</div></div>`:''}
     <div class="tc-fleet">${FLEET_CLASSES.map(([k,l])=>{ const a=fleetOf(f.id)[k]&&ART.asset(fleetOf(f.id)[k]); return a?`<div class="tc-fs"><img src="${a}" alt="${l}"><span>${k==='dread'?'Dread':k==='interceptor'?'Fighter':l}</span></div>`:''; }).join('')}</div>
-    <div class="tc-stats">${RLABELS.map((l,i)=>`<div class="tc-stat"><span>${l}</span><i><b style="width:${r[i]*20}%"></b></i></div>`).join('')}</div>
+    <div class="tc-stats">${RLABELS.map((l,i)=>`<div class="tc-stat" title="${l}: ${r[i]}/5"><span>${['Mil','Econ','Pol','Tech','Speed'][i]}</span><i><b style="width:${r[i]*20}%"></b></i></div>`).join('')}</div>
     <div class="tc-text small"><p><b style="color:#ff8a80">${esc(f.weakness)}.</b> ${esc(f.weaknessDesc)}</p><p><b style="color:${D.COLORS[ft.c]}">✦ ${esc(ft.name)}.</b> ${esc(ft.desc)}</p><p><b style="color:#ffe7a3">Legacy: ${esc(f.legacy)}.</b> ${esc(f.legacyDesc)}</p></div>
     <div class="tc-foot"><button class="btn sm" data-dossier="${f.id}">Full dossier</button><span>Tap to flip ↻</span></div></div>`; }
 function speciesBrowser(onPick, taken, startId, title){
