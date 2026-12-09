@@ -284,7 +284,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.9 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v1.9.10 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2535,7 +2535,7 @@ function reset(){ const W=window.innerWidth, H=window.innerHeight; const land=W>
 let lastT=0; const v3=new THREE.Vector3();
 function frame(now){ if(!on||!gameRef) return; const t=now/1000, dt=Math.min(0.05,(now-lastT)/1000||0); lastT=now;
   const w=el.clientWidth, h=el.clientHeight; if(R.domElement.width!==Math.round(w*R.getPixelRatio())) resize();
-  if(G.settings.spin!==false && now-lastInput>9000) view.yaw+=dt*0.04;
+  if(G.settings.spin===true && now-lastInput>9000) view.yaw+=dt*0.04;
   if(anim){ const k=Math.min(1,(now-anim.t0)/450), e=k*(2-k);
     if(anim.tx!==undefined){ target.x=anim.fx+(anim.tx-anim.fx)*e; target.z=anim.fz+(anim.tz-anim.fz)*e; view.dist=anim.fd+(anim.dist-anim.fd)*e; }
     if(anim.yaw!==undefined) view.yaw=anim.fy+(anim.yaw-anim.fy)*e; if(k>=1) anim=null; }
@@ -3345,7 +3345,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
       <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
-      <label class="row small" style="margin-top:6px"><input type="checkbox" id="setSpin" ${G.settings.spin!==false?'checked':''}> Slowly turn the table when idle</label>`:''}
+      <label class="row small" style="margin-top:6px"><input type="checkbox" id="setSpin" ${G.settings.spin===true?'checked':''}> Slowly turn the table when idle (off by default)</label>`:''}
       <div class="row" style="margin-top:10px"><button class="btn red sm" id="quitBtn">Quit to menu</button></div>`; }
   if(G.tab==='log'){ title='Chronicle'; body=s.log.slice().reverse().map(l=>`<div class="small" style="padding:4px 0;border-bottom:1px solid #ffffff0a;${l.p!=null&&l.p>=0?`border-left:3px solid ${s.players[l.p].color};padding-left:6px`:''}"><span class="dim tiny">R${l.r}</span> ${esc(l.t)}</div>`).join(''); }
   if(G.tab==='codex'){ title='Codex'; body=codexHTML(); }
