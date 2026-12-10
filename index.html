@@ -284,7 +284,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join LAN Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.2.2 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.3 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1827,7 +1827,7 @@ const pname=(s,p)=> p===NEUTRAL?'The Wardens':(s.players[p]?s.players[p].name:'?
 function newGame(cfg){
   // cfg: {players:[{name, faction, ai}], vpGoal, seed}
   const s = {v:1, cfg:{vpGoal:cfg.vpGoal||10}, rng:(cfg.seed||Date.now())|0, round:0, phase:'setup',
-    speaker:0, players:[], hexes:{}, planets:{}, units:[], nid:1, mandates:{}, decks:{}, objectives:[], laws:[],
+    speaker:0, players:[], hexes:{}, planets:{}, units:[], nid:1, mandates:{}, decks:{}, objectives:[], laws:[], allies:[], allyEnd:[],
     throneTaken:false, pending:[], queue:[], await:null, tac:null, combat:null, log:[], events:[], evSeq:0,
     council:null, winner:null, order:[], flags:{} };
   const n = cfg.players.length;
@@ -2030,7 +2030,12 @@ const ownedPlanets=(s,p)=>Object.values(s.planets).filter(x=>x.owner===p);
 const nonHomePlanets=(s,p)=>ownedPlanets(s,p).filter(x=>x.homeOf===undefined);
 function shipsOf(s,p,hex){ return s.units.filter(u=>u.o===p && (hex?u.hex===hex:true) && !u.pl && isShip(s,u)); }
 function hexesWithShips(s,p){ return [...new Set(shipsOf(s,p).map(u=>u.hex))]; }
-function enemyShipOwners(s,hex,p){ return [...new Set(s.units.filter(u=>u.hex===hex && !u.pl && u.o!==p && isShip(s,u)).map(u=>u.o))]; }
+// ---- Alliances (human-only games): allied rulers never fight and share systems freely ----
+function allHuman(s){ return s.players.every(o=>!o.ai); }
+function allyKey(a,b){ return a<b?a+'-'+b:b+'-'+a; }
+function isAlly(s,a,b){ return a!==b&&a>=0&&b>=0&&!!s.allies&&s.allies.includes(allyKey(a,b)); }
+function alliesOf(s,p){ return s.players.filter(o=>isAlly(s,p,o.i)).map(o=>o.i); }
+function enemyShipOwners(s,hex,p){ return [...new Set(s.units.filter(u=>u.hex===hex && !u.pl && u.o!==p && !isAlly(s,p,u.o) && isShip(s,u)).map(u=>u.o))]; }
 
 // ---------- MOVEMENT ----------
 function reach(s,p,target){
@@ -2109,6 +2114,7 @@ function choice(s,p,kind,prompt,opts,ctx){ push(s,{kind,p,prompt,opts,ctx:ctx||{
 
 const JOBS = {};
 JOBS.startRound=(s)=>{
+  if(s.allyEnd&&s.allyEnd.length){ s.allyEnd.forEach(k=>{ s.allies=s.allies.filter(x=>x!==k); const [a,b]=k.split('-').map(Number); log(s,`The alliance between ${pname(s,a)} and ${pname(s,b)} has ended. They may fight again.`,a); }); s.allyEnd=[]; }
   s.round++; s.phase='strategy'; s.players.forEach(p=>{p.mand=[];p.usedMand=[];p.passed=false;p.surge=false; p.comm=commValue(s,p.i);});
   for(const id in s.mandates){ const m=s.mandates[id]; if(m.owner===null && s.round>1) m.bonus++; m.owner=null; m.used=false; }
   log(s, `— Round ${s.round}: Strategy Phase —`);
@@ -2426,7 +2432,7 @@ function rollSide(s,side,round){ const c=s.combat; const rolls=[]; let hits=0;
     for(let i=0;i<dice;i++){ const r=d10(s); const hit=r>=val-m; rolls.push({t:u.t,r,need:val-m,hit}); if(hit) hits++; } }
   return {rolls,hits}; }
 JOBS.cannonOffense=(s,j)=>{ const p=j.p, hex=j.hex; const rep={type:'cannon',hex,shots:[]};
-  for(const o of s.players){ if(o.i===p) continue; if(s.players[p].faction==='nythal') continue;
+  for(const o of s.players){ if(o.i===p||isAlly(s,p,o.i)) continue; if(s.players[p].faction==='nythal') continue;
     const bw=s.units.filter(u=>u.o===o.i&&u.t==='bulwark'&&(u.hex===hex||(stat(s,o.i,'bulwark').range&&neighbors(s,hex).includes(u.hex))));
     if(!bw.length||!shipsOf(s,p,hex).length) continue;
     let hits=0; const rolls=[]; for(const b of bw){ const st=stat(s,o.i,'bulwark'); for(let i=0;i<st.cannon[1];i++){ const r=d10(s); rolls.push({r,need:st.cannon[0],hit:r>=st.cannon[0]}); if(r>=st.cannon[0]) hits++; } }
@@ -2570,7 +2576,7 @@ JOBS.discover=(s,j)=>{ const p=j.p, hex=j.hex; if(!s.decks.disc.length) s.decks.
     case 'pirates': { const sh=shipsOf(s,p,hex).filter(u=>!isFighter(s,u)).sort((a,b)=>(stat(s,p,a.t).cost||0)-(stat(s,p,b.t).cost||0)); if(sh.length>1) removeUnit(s,sh[0]); break; }
   }
 };
-function invadablePlanets(s,p,hex){ return s.hexes[hex].planets.filter(id=>s.planets[id].owner!==p); }
+function invadablePlanets(s,p,hex){ return s.hexes[hex].planets.filter(id=>s.planets[id].owner!==p&&!isAlly(s,p,s.planets[id].owner)); }
 // ground forces that can land this turn: those in space, plus your own troops already on another planet you hold in the same system (your ships ferry them across)
 function groundInSpace(s,p,hex){ return s.units.filter(u=>u.o===p&&u.hex===hex&&isGround(s,u)&&(!u.pl||s.planets[u.pl].owner===p)); }
 JOBS.afterCombat=(s,j)=>{ const p=j.p, hex=j.hex; if(s.phase==='over') return;
@@ -2642,7 +2648,7 @@ function playActionCard(s,p,id){ const P=s.players[p]; const i=P.hand.indexOf(id
     case 'deploy': { const y=s.units.find(u=>u.o===p&&u.t==='shipyard'&&s.planets[u.pl].owner===p); if(y){ addUnit(s,p,'troop',y.hex,y.pl); addUnit(s,p,'troop',y.hex,y.pl);} break; }
     case 'insider': drawAction(s,p,2); break;
     case 'theft': { const r=s.players.filter(o=>o.i!==p).sort((a,b)=>b.tg-a.tg)[0]; if(r){ const n=Math.min(2,r.tg); r.tg-=n; gainTG(s,p,n); log(s,`${P.name} steals ${n} TG from ${r.name}.`,p);} break; }
-    case 'sabotage': { const hs=hexesWithShips(s,p); const t=s.units.find(u=>u.t==='bulwark'&&u.o!==p&&(hs.includes(u.hex)||hs.some(k=>neighbors(s,k).includes(u.hex)))); if(t){ removeUnit(s,t); log(s,`A ${pname(s,t.o)} Bulwark is sabotaged!`,p);} break; }
+    case 'sabotage': { const hs=hexesWithShips(s,p); const t=s.units.find(u=>u.t==='bulwark'&&u.o!==p&&!isAlly(s,p,u.o)&&(hs.includes(u.hex)||hs.some(k=>neighbors(s,k).includes(u.hex)))); if(t){ removeUnit(s,t); log(s,`A ${pname(s,t.o)} Bulwark is sabotaged!`,p);} break; }
     case 'surge': P.surge=true; break;
     case 'scav': s.queue.unshift({k:'research',p,cost:3}); break;
     case 'beacon': addUnit(s,p,'cruiser',P.home,null); break;
@@ -2658,7 +2664,7 @@ const LEGACY={
   vrex:(s,p)=>{ const P=s.players[p]; spawnFighters(s,p,P.home,6,'The Great Hatching'); for(let i=0;i<4;i++) addUnit(s,p,'troop',P.home,P.homePlanet); },
   kethari:(s,p)=>{ const P=s.players[p]; addUnit(s,p,'dread',P.home,null); addUnit(s,p,'dread',P.home,null); },
   nythal:(s,p)=>{ s.players.forEach(o=>{ if(o.i!==p&&o.cmd.tactic>0) o.cmd.tactic--; }); gainTokens(s,p,2); },
-  orrin:(s,p)=>{ const opts=Object.values(s.planets).filter(x=>x.owner!==null&&x.owner>=0&&x.owner!==p&&x.homeOf===undefined&&!s.units.some(u=>u.pl===x.id&&isGround(s,u))).map(x=>({label:x.name+' ('+pname(s,x.owner)+')',val:x.id,hex:x.hex}));
+  orrin:(s,p)=>{ const opts=Object.values(s.planets).filter(x=>x.owner!==null&&x.owner>=0&&x.owner!==p&&!isAlly(s,p,x.owner)&&x.homeOf===undefined&&!s.units.some(u=>u.pl===x.id&&isGround(s,u))).map(x=>({label:x.name+' ('+pname(s,x.owner)+')',val:x.id,hex:x.hex}));
     if(opts.length) chooseThen(s,p,'takeover','Hostile Takeover: choose a planet to acquire',opts); else log(s,'No planet is vulnerable to a takeover.',p); },
   cinder:(s,p)=>{ const P=s.players[p]; P.boostRound=s.round; addUnit(s,p,'troop',P.home,P.homePlanet); addUnit(s,p,'troop',P.home,P.homePlanet); },
   aegis:(s,p)=>{ const hs=[...new Set(s.units.filter(u=>u.o===p&&u.t==='shipyard').map(u=>u.hex))]; hs.forEach(k=>{ addUnit(s,p,'dread',k,null); addUnit(s,p,'cruiser',k,null); }); },
@@ -2670,12 +2676,12 @@ const LEGACY={
   tzarkhet:(s,p)=>{ const P=s.players[p]; s.units.filter(u=>u.o===p).forEach(u=>u.d=0); gainTokens(s,p,1); P.boostRound=s.round; },
   hesperine:(s,p)=>{ const P=s.players[p]; s.players.forEach(o=>{ if(o.i!==p&&o.hand.length){ const i=Math.floor(rnd(s)*o.hand.length); P.hand.push(o.hand.splice(i,1)[0]); } }); },
   brontar:(s,p)=>{ const P=s.players[p]; for(let i=0;i<3;i++) addUnit(s,p,'walker',P.home,P.homePlanet); },
-  nhalvesh:(s,p)=>{ const opts=Object.values(s.hexes).filter(h=>(h.anomaly||neighbors(s,h.k).some(k=>s.hexes[k].anomaly)) && s.units.some(u=>u.hex===h.k&&!u.pl&&u.o!==p&&u.o>=0&&isShip(s,u)&&!isFighter(s,u))).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
+  nhalvesh:(s,p)=>{ const opts=Object.values(s.hexes).filter(h=>(h.anomaly||neighbors(s,h.k).some(k=>s.hexes[k].anomaly)) && s.units.some(u=>u.hex===h.k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u)&&!isFighter(s,u))).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
     if(opts.length) chooseThen(s,p,'devour','Devour: choose a system to strike',opts); else log(s,'The void finds nothing to devour.',p); },
 };
 CHOICE_HANDLERS.takeover=(s,p,pid)=>{ if(pid) capturePlanet(s,p,pid); };
 CHOICE_HANDLERS.skyfall=(s,p,pid)=>{ const pl=s.planets[pid]; for(let i=0;i<4;i++) addUnit(s,p,'troop',pl.hex,pid); };
-CHOICE_HANDLERS.devour=(s,p,k)=>{ const v=s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&isShip(s,u)&&!isFighter(s,u)&&u.t!=='flagship').sort((a,b)=>(stat(s,b.o,b.t).cost||0)-(stat(s,a.o,a.t).cost||0)).slice(0,2);
+CHOICE_HANDLERS.devour=(s,p,k)=>{ const v=s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u)&&!isFighter(s,u)&&u.t!=='flagship').sort((a,b)=>(stat(s,b.o,b.t).cost||0)-(stat(s,a.o,a.t).cost||0)).slice(0,2);
   v.forEach(u=>removeUnit(s,u)); log(s,`The void devours ${v.length} ship(s) at ${hexLabel(s,k)}.`,p); };
 function useLegacy(s,p){ if(!legacyReady(s,p)) return 'Legacy not available'; const P=s.players[p]; const f=FAC[P.faction]; P.legacyUsed=true;
   log(s,`★ ${P.name} unleashes their Legacy: ${f.legacy}!`,p); ev(s,{type:'legacy',p}); LEGACY[f.id](s,p); return null; }
@@ -2715,9 +2721,16 @@ function act(s,p,a){
   } else return 'Busy';
   advance(s); return err;
 }
-function doTrade(s,p,a){ if(s.laws.includes('embargo')) return 'Trade Embargo is in force';
+function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.ally||a.unally)&&!allHuman(s)) return 'Alliances are only available when every player is human.'; if(s.laws.includes('embargo')&&!a.ally&&!a.unally) return 'Trade Embargo is in force';
   const P=s.players[p], Q=s.players[a.to]; if(!Q||a.to===p) return 'Bad partner';
   if(s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')) return 'A trade offer is already waiting for an answer';
+  if(a.ally){ if(!allHuman(s)) return 'Alliances are only available when every player is human.';
+    if(isAlly(s,p,a.to)) return 'You are already allied.';
+    if(s.pending.some(pd=>pd.ctx&&pd.ctx.offer&&pd.ctx.offer.ally)) return 'An alliance proposal is already waiting.';
+    chooseThen(s,a.to,'tradeAccept',`${P.name} proposes a full ALLIANCE: you will not be able to attack each other, and your ships may share and pass through each other's systems. Either of you can end it later (it ends at the start of the next round).`,[{label:'🤝 Accept the alliance',val:true},{label:'Decline',val:false}],{from:p,offer:{ally:true}}); frontPending(s);
+    log(s,`${P.name} proposes an alliance to ${Q.name}.`,p); return null; }
+  if(a.unally){ const k=allyKey(p,a.to); if(!isAlly(s,p,a.to)) return 'You are not allied.'; if(s.allyEnd.includes(k)) return 'This alliance is already ending.';
+    s.allyEnd.push(k); log(s,`${P.name} breaks the alliance with ${Q.name}. It ends at the start of the next round.`,p); ev(s,{type:'trade',p,to:a.to}); return null; }
   if(a.pact){ // commodity swap: both sides' commodities become trade goods for the other
     if(P.faction==='nhalvesh'||Q.faction==='nhalvesh') return 'The Nhal\'Vesh cannot form Trade Pacts.';
     if(!P.comm&&!Q.comm) return 'Neither of you has commodities to swap';
@@ -2735,6 +2748,7 @@ function doTrade(s,p,a){ if(s.laws.includes('embargo')) return 'Trade Embargo is
   log(s,`${P.name} makes a trade offer to ${Q.name}.`,p); return null; }
 function tradeText(g){ const a=[]; if(g.tg) a.push(`${g.tg} trade good${g.tg>1?'s':''}`); if(g.comm) a.push(`${g.comm} commodit${g.comm>1?'ies':'y'} (they become trade goods)`); return a.join(' + ')||'nothing'; }
 function execTrade(s,p,q,o){ const P=s.players[p], Q=s.players[q];
+  if(o.ally){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; const k=allyKey(p,q); if(!s.allies.includes(k)) s.allies.push(k); s.allyEnd=s.allyEnd.filter(x=>x!==k); log(s,`🤝 ${P.name} and ${Q.name} are now ALLIES. They cannot attack each other and may share systems.`,p); ev(s,{type:'trade',p,to:q}); return; }
   if(o.pact){ const x=P.comm, y=Q.comm; P.comm=0; Q.comm=0; gainTG(s,q,x); gainTG(s,p,y); log(s,`${P.name} and ${Q.name} sign a trade pact: ${P.name} +${y} TG, ${Q.name} +${x} TG.`,p); ev(s,{type:'trade',p,to:q}); return; }
   const g={tg:Math.min(o.give.tg,P.tg),comm:Math.min(o.give.comm,P.comm)}, w=Math.min(o.want.tg,Q.tg);
   P.tg-=g.tg; P.comm-=g.comm; gainTG(s,q,g.tg+g.comm); Q.tg-=w; P.tg+=w;
@@ -2762,7 +2776,7 @@ function advance(s){
 function start(s){ advance(s); return s; }
 
 return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, hexDist, newGame, start, act, advance, setAI,
-  stat, strandedBy, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
+  stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
   hasTech, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
@@ -3714,6 +3728,7 @@ const CODEX = [
 <li>Use Envoy to lock the leader out of a key system for a round.</li>
 <li>Votes are currency: trade them for trade goods or promises.</li></ul>`},
 {id:'multi', title:'Multiplayer: Pass & Play and LAN', body:`
+<p><b>Alliances (all-human games only).</b> When every ruler is human (Pass &amp; Play or LAN), the Trade window lets you propose a full alliance. Both sides must accept. Allies cannot attack each other: no space combat, invasions, Bulwark fire or hostile cards or abilities between them. Their ships may share systems and fly through each other's territory. Either ally can end it from the Trade window; it ends at the start of the next round, so nobody can be stabbed in the back the same turn.</p>
 <h4>Pass &amp; Play</h4>
 <p>Set two or more seats to <b>Human</b>. When it's another human's decision, the screen hides your private cards and shows a "Pass the device" screen. Hand it over and tap to continue.</p>
 <h4>LAN lobby (same Wi-Fi)</h4>
@@ -4274,10 +4289,12 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
     💰 <b>Trade goods</b> are money: spend them as resources or influence.<br>
     📦 <b>Commodities</b> are worthless to <i>you</i>, but any you hand over become trade goods for the receiver. They refill to your species limit every round.<br>
     🤝 A <b>Trade Pact</b> swaps both sides' commodities, so you both gain. Make pacts with neighbours you won't attack.<br>
+    ${NT.allHuman(s)?'🛡 <b>Alliance</b> (all-human games only): both sides must agree. Allies cannot attack each other, and their ships may share and fly through each other\'s systems. Either side can end it; it lasts until the start of the next round.<br>':''}
     Trading is free and never uses up your turn.</div>
    <div class="small">You have <b>💰 ${P.tg}</b> trade goods and <b>📦 ${P.comm}</b> commodities.</div>
    ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0}; const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
      return `<div class="card" style="margin-top:8px;border-left:3px solid ${o.color}"><div class="row"><b style="color:${o.color}" class="grow">${esc(o.name)}</b><span class="small dim">💰${o.tg} 📦${o.comm}${o.ai?' · AI':''}</span></div>
+     ${NT.allHuman(s)?(NT.isAlly(s,p,o.i)?`<div class="small" style="margin-top:6px;color:#7dffa3">🤝 Allied${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?' · ending next round':''}</div>${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?'':`<button class="btn sm red" data-unally="${o.i}" style="width:100%;margin-top:4px">End alliance (takes effect next round)</button>`}`:`<button class="btn sm" data-ally="${o.i}" style="width:100%;margin-top:6px;border-color:#7dffa3">🤝 Propose alliance <span class="tiny dim">· no attacks, shared systems</span></button>`):''}
      <button class="btn sm" data-pact="${o.i}" style="width:100%;margin-top:6px" ${nv||(!P.comm&&!o.comm)?'disabled':''}>🤝 Trade Pact <span class="tiny dim">· you +${o.comm} 💰 · they +${P.comm} 💰${nv?' · Nhal\'Vesh cannot pact':''}</span></button>
      <div class="tiny dim" style="margin:8px 0 2px">Or build an offer:</div>
      <div class="urow"><div class="grow small">Give trade goods 💰</div>${stepper('t|'+o.i+'|tg',t.tg,P.tg)}</div>
@@ -4286,6 +4303,8 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
      <button class="btn sm gold" data-offer="${o.i}" style="width:100%;margin-top:4px" ${t.tg+t.comm+t.want?'':'disabled'}>${t.want?'Send offer':'Send as a gift'}</button></div>`; }).join('')}
    <button class="btn" data-close style="width:100%;margin-top:10px">Done</button>`;
    box.querySelectorAll('[data-st]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [,i,k]=b.dataset.st.split('|'); st[i][k]=Math.max(0,st[i][k]+(+b.dataset.d)); draw(); });
+   box.querySelectorAll('[data-ally]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.ally,ally:true}); });
+   box.querySelectorAll('[data-unally]').forEach(b=>b.onclick=()=>{ if(!confirm('End this alliance? It ends at the start of the next round, after which you may fight.')) return; m.remove(); tradeSend({type:'trade',to:+b.dataset.unally,unally:true}); });
    box.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.pact,pact:true}); });
    box.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.offer, t=st[i]; m.remove(); tradeSend({type:'trade',to:i,give:{tg:t.tg,comm:t.comm},want:{tg:t.want}}); }); };
   draw(); }
@@ -4317,7 +4336,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   if(G.tab==='galaxy'){ title='Rulers of the Galaxy';
     body=s.players.map(o=>`<div class="card" style="margin-bottom:8px;border-color:${o.i===s.speaker?'var(--gold)':'var(--line)'}"><div class="row"><div data-ruler="${o.i}" style="cursor:pointer">${ART.portrait(NT.FAC[o.faction],40)}</div><div class="grow"><b style="color:${o.color}">${esc(o.name)}</b> ${o.i===s.speaker?'<span class="pill gold">Speaker</span>':''} ${o.passed?'<span class="pill">passed</span>':''} ${o.ai?'<span class="pill">AI</span>':o.net?'<span class="pill">LAN</span>':''}<div class="tiny dim">${NT.FAC[o.faction].name}</div></div><b class="gold disp">${o.vp}</b></div>
       <div class="bar" style="margin:6px 0"><i style="width:${Math.min(100,o.vp/s.cfg.vpGoal*100)}%"></i></div>
-      <div class="row wrap small"><span class="pill">🪐 ${NT.ownedPlanets(s,o.i).length}</span><span class="pill">🧪 ${o.techs.length}</span><span class="pill">💰 ${o.tg}</span><span class="pill">🃏 ${o.hand.length}</span><span class="pill">🔒 ${o.secrets.length}</span><span class="pill">⚑ ${o.cmd.tactic}/${o.cmd.fleet}/${o.cmd.strat}</span><span class="pill">✦ Legacy ${o.legacyUsed?'spent':'unused'}</span></div>
+      <div class="row wrap small"><span class="pill">🪐 ${NT.ownedPlanets(s,o.i).length}</span><span class="pill">🧪 ${o.techs.length}</span><span class="pill">💰 ${o.tg}</span><span class="pill">🃏 ${o.hand.length}</span><span class="pill">🔒 ${o.secrets.length}</span><span class="pill">⚑ ${o.cmd.tactic}/${o.cmd.fleet}/${o.cmd.strat}</span><span class="pill">✦ Legacy ${o.legacyUsed?'spent':'unused'}</span>${NT.alliesOf(s,o.i).map(a=>`<span class="pill" style="border-color:${s.players[a].color};color:${s.players[a].color}">🤝 ${esc(s.players[a].name)}</span>`).join('')}</div>
       <div class="row wrap" style="margin-top:6px">${o.mand.map(m=>`<div class="mandcard ${o.usedMand.includes(m)?'used':''}">${ART.mandateArt(NT.MAN[m],36)}${NT.MAN[m].name}</div>`).join('')}</div></div>`).join('')
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
