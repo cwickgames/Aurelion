@@ -274,6 +274,10 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 .die.hit{background:#2f7d45;border-color:#7dffa3;color:#fff;box-shadow:0 0 8px #4fd07a88}
 .rollbtn{width:100%;margin-top:10px;font-size:20px;padding:16px;animation:rollpulse 1.4s ease-in-out infinite}
 @keyframes rollpulse{50%{box-shadow:0 0 22px #ffd36a99}}
+
+.l3.pl.exh{opacity:.85}.l3.pl.exh .st{filter:grayscale(1);opacity:.6}
+.l3.pl .spent{font-size:8.5px;letter-spacing:.08em;color:#ff8a80;background:#2a0f12;border:1px solid #ff8a8066;border-radius:4px;padding:0 3px;margin-left:3px;vertical-align:1px}
+.btn.opt.picked{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset,0 0 18px #ffcf6a55}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -284,7 +288,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.4 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.5 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3447,6 +3451,7 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
     if(h.charted&&h.planets.length){ const slots=h.planets.length===1?[{x:-0.12,z:-0.1}]:[{x:-0.38,z:-0.22},{x:0.36,z:0.14}];
       h.planets.forEach((pid,i)=>{ const pl=s.planets[pid]; const sl=slots[i]; const r=pl.throne?0.46:Math.min(0.4,0.21+0.04*(pl.res+pl.inf))*(h.planets.length>1?0.82:1);
         const m=planetMesh(pl,s,r); const py=0.45; m.position.set(p.x+sl.x,py,p.z+sl.z); m.userData.bob=pl.seed%10; dyn.add(m);
+        if(pl.exh){ const sh=new THREE.Mesh(geo('planet',()=>new THREE.SphereGeometry(1,40,28)),mcache.exh||(mcache.exh=new THREE.MeshBasicMaterial({color:'#1a1d26',transparent:true,opacity:0.62,depthWrite:false}))); sh.scale.setScalar(r*1.03); m.add(sh); }
         const oc=pl.owner===null||pl.owner===undefined?null:(pl.owner<0?'#ff4060':s.players[pl.owner].color);
         if(oc){ const orb=new THREE.Mesh(geo('orb',()=>new THREE.TorusGeometry(1,0.018,6,72)),new THREE.MeshBasicMaterial({color:oc,transparent:true,opacity:0.9})); orb.scale.setScalar(r*1.45); orb.rotation.x=Math.PI/2; orb.position.copy(m.position); dyn.add(orb); }
         if(s.units.some(u=>u.pl===pid&&u.t==='shipyard')){ const st=new THREE.Group(); const ring=new THREE.Mesh(geo('yard',()=>new THREE.TorusGeometry(1,0.03,4,6)),shipMat(oc||'#ffffff')); st.add(ring); for(let j=0;j<3;j++){ const b=new THREE.Mesh(geo('box',()=>new THREE.BoxGeometry(1,1,1)),darkMat()); b.scale.set(0.12,0.05,0.05); b.position.set(Math.cos(j*2.1),0,Math.sin(j*2.1)); st.add(b); }
@@ -3454,7 +3459,7 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
         // label (HTML overlay)
         const gr={}; s.units.filter(u=>u.pl===pid&&u.t!=='shipyard').forEach(u=>{ const kk=u.o+':'+u.t; gr[kk]=(gr[kk]||0)+1; });
         const ground=Object.entries(gr).map(([kk,n])=>{ const [o,t]=kk.split(':'); const col=+o<0?'#ff4060':s.players[+o].color; const ic=t==='bulwark'?'▲':t==='walker'?'◆':'●'; return `<span style="color:${col}">${ic}${n}</span>`; }).join('');
-        labels['p'+pid]={x:m.position.x,y:py-r-0.08,z:m.position.z,html:`<div class="l3 pl${pl.exh?' exh':''}${pl.throne||pl.homeOf!==undefined?' key':''}" ${oc?`style="--oc:${oc}"`:''}><b class="nm">${esc(pl.name)}</b><span class="st"><i class="r">⬢${NT.planetRes(s,pid)}</i><i class="f">✦${pl.inf}</i>${ground?`<i class="gr">${ground}</i>`:''}</span></div>`}; }); }
+        labels['p'+pid]={x:m.position.x,y:py-r-0.08,z:m.position.z,html:`<div class="l3 pl${pl.exh?' exh':''}${pl.throne||pl.homeOf!==undefined?' key':''}" ${oc?`style="--oc:${oc}"`:''}><b class="nm">${esc(pl.name)}${pl.exh?' <span class="spent">SPENT</span>':''}</b><span class="st"><i class="r">⬢${NT.planetRes(s,pid)}</i><i class="f">✦${pl.inf}</i>${ground?`<i class="gr">${ground}</i>`:''}</span></div>`}; }); }
     // fleets: one 3D model per ship type, in a small orbiting formation per owner
     const fl={}; s.units.filter(u=>u.hex===k&&!u.pl).forEach(u=>{ (fl[u.o]=fl[u.o]||{})[u.t]=(fl[u.o][u.t]||0)+1; });
     const owners=Object.keys(fl);
@@ -3464,6 +3469,7 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
       const chips=Object.entries(fl[o]).sort((a,b)=>NT_DATA.SHIP_ORDER.indexOf(a[0])-NT_DATA.SHIP_ORDER.indexOf(b[0])).map(([t,n])=>`<span><img src="${shipIcon(t,col)}">${n>1?n:''}</span>`).join('');
       labels['f'+k+o]={obj:grp,dy:0.32,html:`<div class="l3 fl" style="--oc:${col}">${chips}</div>`}; });
     // command tokens: glowing discs at the hex corner
+    { const cur=s.await&&s.await.p!=null?s.await.p:null; if(cur!==null&&h.tokens.includes(cur)&&!(s.tac&&s.tac.hex===k)){ const rf=new THREE.Mesh(geo('hexfill',()=>{ const g=new THREE.CircleGeometry(0.98,6); g.rotateX(-Math.PI/2); g.rotateY(Math.PI/6); return g; }),mcache.used||(mcache.used=new THREE.MeshBasicMaterial({color:'#ff3b3b',transparent:true,opacity:0.12,depthWrite:false}))); rf.position.set(p.x,0.012,p.z); rf.userData.noGlow=true; dyn.add(rf); } }
     if(h.tokens.length){ labels['tk'+k]={x:p.x-0.5,y:0.42,z:p.z-0.5,html:`<div class="l3 tk">${h.tokens.map(pi=>`<i style="--oc:${s.players[pi].color}" title="Activated by ${esc(s.players[pi].name)}">⚑</i>`).join('')}</div>`}; }
     if(s.tac&&s.tac.hex===k){ const col=s.players[s.tac.p].color; const rg=new THREE.Mesh(geo('actring',()=>{ const g=new THREE.RingGeometry(0.86,0.97,6); g.rotateX(-Math.PI/2); g.rotateY(Math.PI/6); return g; }),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.85,side:THREE.DoubleSide,depthWrite:false})); rg.position.set(p.x,0.03,p.z); dyn.add(rg);
       labels['ac'+k]={x:p.x,y:0.05,z:p.z+0.9,html:`<div class="l3 acttag" style="--oc:${col}">ACTIVE · ${esc(s.players[s.tac.p].name)}</div>`}; }
@@ -4088,7 +4094,7 @@ function drawMap(now){
   for(const h of hexes){ if(!h.charted||!h.planets.length) continue; const {x,y}=hexPos(h); const slots=planetSlots(h.planets.length);
     h.planets.forEach((pid,i)=>{ const pl=s.planets[pid]; const sl=slots[i]; const px=x+sl.x*HS, py=y+sl.y*HS, pr=sl.r*HS;
       const fc=pl.homeOf!==undefined?s.players[pl.homeOf].color:null; const spr=ART.planetSprite(pl,Math.round(pr*2),fc);
-      g.globalAlpha=pl.exh?0.55:1; g.drawImage(spr,px-spr.width/4,py-spr.height/4,spr.width/2,spr.height/2); g.globalAlpha=1;
+      g.globalAlpha=pl.exh?0.35:1; if(pl.exh) g.filter='grayscale(1)'; g.drawImage(spr,px-spr.width/4,py-spr.height/4,spr.width/2,spr.height/2); g.globalAlpha=1; g.filter='none';
       if(pl.owner!==null&&pl.owner!==undefined){ g.strokeStyle=pl.owner<0?'#ff4060':s.players[pl.owner].color; g.lineWidth=2.4; g.beginPath(); g.arc(px,py,pr+3,0,7); g.stroke(); }
       if(s.units.some(u=>u.pl===pid&&u.t==='shipyard')) ART.drawYard(g,px,py,pr+7,pl.owner>=0?s.players[pl.owner].color:'#fff');
       // labels
@@ -4203,6 +4209,10 @@ function renderPending(pd){ const s=G.s; let extra=''; if(pd.kind==='roll') retu
   if(pd.kind==='vote'){ const e=NT.EDI[pd.ctx.edict]; extra=`<div class="card" style="margin-bottom:8px"><div class="disp tiny gold">${e.type.toUpperCase()}</div><b>${e.name}</b><div class="small"><b>For:</b> ${e.forT}</div>${e.againstT?`<div class="small"><b>Against:</b> ${e.againstT}</div>`:''}</div>`; }
   if(pd.kind==='combatCard'||pd.kind==='retreat'){ extra=`<div class="small dim" style="margin-bottom:6px">${s.combat?esc(NT.hexLabel(s,s.combat.hex)):''}</div>`; }
   const hasHex=pd.opts.some(o=>o.hex);
+  const conf=/research|technolog|\btech\b/i.test(pd.prompt)&&pd.opts.length>1; G.confirmOpt=conf;
+  if(conf&&G.pickedKey!==pd.prompt+'|'+(s.evSeq||0)){ G.pickedKey=pd.prompt+'|'+(s.evSeq||0); G.picked=null; }
+  if(conf) return `<p class="prompt">${esc(pd.prompt)}</p>${extra}<div class="tiny dim" style="margin-bottom:6px">Tap a technology to select it, then confirm.</div>`+pd.opts.map((o,i)=>`<button class="btn opt ${G.picked===i?'picked':''}" data-opt="${i}" ${o.color?`style="border-color:${o.color}"`:''}>${esc(o.label)}${o.sub?`<span class="s">${esc(o.sub)}</span>`:''}</button>`).join('')
+    +`<button class="btn gold" id="optConfirm" style="width:100%;margin-top:8px" ${G.picked==null?'disabled':''}>${G.picked==null?'Select a technology':'✔ Confirm: '+esc(pd.opts[G.picked].label)}</button>`;
   return `<p class="prompt">${esc(pd.prompt)}</p>${extra}${hasHex?'<div class="small" style="color:var(--cyan);margin-bottom:6px">Tap a highlighted system on the map, or choose below.</div>':''}`+pd.opts.map((o,i)=>`<button class="btn opt" data-opt="${i}" ${o.color?`style="border-color:${o.color}"`:''}>${esc(o.label)}${o.sub?`<span class="s">${esc(o.sub)}</span>`:''}</button>`).join(''); }
 function renderActionMenu(p){ const s=G.s; const P=s.players[p];
   if(G.mapMode==='activate'){ const k=G.actHex; let info='<p class="small" style="color:var(--cyan)">Tap the system to activate.</p>';
@@ -4261,7 +4271,8 @@ function renderProduce(p){ const s=G.s; const k=s.await.hex; const P=s.players[p
   html+=`<div class="err">${esc(err||'')}</div><div class="row"><button class="btn ghost grow" data-a="prodSkip">Build nothing</button><button class="btn gold grow" data-a="prodGo" ${(err||!count)?'disabled':''}>Build</button></div>`; return html; }
 
 function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
-  b.querySelectorAll('[data-opt]').forEach(x=>x.onclick=()=>send({type:'choose',i:+x.dataset.opt}));
+  b.querySelectorAll('[data-opt]').forEach(x=>x.onclick=()=>{ if(G.confirmOpt&&!x.classList.contains('rollbtn')){ G.picked=+x.dataset.opt; render(); return; } send({type:'choose',i:+x.dataset.opt}); });
+  { const oc=b.querySelector('#optConfirm'); if(oc) oc.onclick=()=>{ if(G.picked==null) return; const i=G.picked; G.picked=null; send({type:'choose',i}); }; }
   b.querySelectorAll('[data-strat]').forEach(x=>x.onclick=()=>{ const M=NT.MAN[x.dataset.strat]; const m=modal(`<div class="row">${ART.mandateArt(M,60)}<div><h3 style="margin:0">${M.name}</h3><div class="small dim">Initiative ${M.n}</div></div></div><p><b>Primary:</b> ${M.primary}</p><p class="small dim"><b>Others may follow:</b> ${M.secondary}</p><div class="row"><button class="btn ghost grow" data-close>Back</button><button class="btn gold grow" id="sgo">Play primary</button></div>`); m.querySelector('#sgo').onclick=()=>{ m.remove(); send({type:'strategic',m:M.id}); }; });
   b.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a; const p=activeLocal();
     if(a==='tactical'||a==='tacMove'||a==='tacBuild'){ G.tacIntent=a==='tacMove'?'move':a==='tacBuild'?'build':null; G.mapMode='activate'; G.actHex=null; render(); }
@@ -4271,13 +4282,13 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='cards'){ G.tab='cards'; renderTabs(); renderPage(); }
     if(a==='trade') tradeDialog();
     if(a==='legacy'){ const f=NT.FAC[s.players[p].faction]; const m=modal(`<div class="disp gold small">LEGACY · ONCE PER GAME</div><h3>${esc(f.legacy)}</h3><p>${esc(f.legacyDesc)}</p><p class="small dim">This uses your action for the turn.</p><div class="row"><button class="btn ghost grow" data-close>Not yet</button><button class="btn gold grow" id="lgo">Unleash</button></div>`); m.querySelector('#lgo').onclick=()=>{ m.remove(); send({type:'legacy'}); }; }
-    if(a==='moveNone'){ send({type:'move',ids:[]}); }
+    if(a==='moveNone'){ const hasLand=NT.shipsOf(G.s,p,G.s.await.hex||'').length; const m=modal(`<h3 style="margin:0 0 6px">Move nothing?</h3><p class="small dim">No ships will move into this system. ${hasLand?'You go straight on to landing troops and building.':'You go straight on to building here, if you can.'}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Go back</button><button class="btn red grow" id="mnOk">Move nothing</button></div>`); m.querySelector('#mnOk').onclick=()=>{ m.remove(); send({type:'move',ids:[]}); }; }
     if(a==='moveGo'){ send({type:'move',ids:moveIds(p)}); }
     if(a==='invSkip'){ send({type:'skip'}); }
     if(a==='invGo'){ const k=s.await.hex; const gr=NT.groundInSpace(s,p,k); const taken=new Set(); const alloc={};
       for(const pid in G.inv){ if(pid==='init') continue; alloc[pid]=[]; for(const t in G.inv[pid]){ let n=G.inv[pid][t]; for(const u of gr){ if(n<=0) break; if(u.t===t&&!taken.has(u.id)){ taken.add(u.id); alloc[pid].push(u.id); n--; } } } }
       send({type:'invade',alloc}); }
-    if(a==='prodSkip') send({type:'skip'});
+    if(a==='prodSkip'){ const m=modal(`<h3 style="margin:0 0 6px">Build nothing?</h3><p class="small dim">This <b>ends this tactical action</b> without building, and the tactic token stays spent. You can still look around: close this, then use the map and tabs. The build screen stays open until you decide.</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Keep building</button><button class="btn red grow" id="skipOk">Build nothing</button></div>`); m.querySelector('#skipOk').onclick=()=>{ m.remove(); send({type:'skip'}); }; }
     if(a==='prodGo') send({type:'produce',items:Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0))});
     if(a==='prodSuggest'){ G.prod=NT_AI.planProduce(s,p,s.await.hex); renderSheet(); }
   });
