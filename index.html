@@ -294,7 +294,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.6.9 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.6.10 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -4236,6 +4236,12 @@ function newLocalGame(players,mode){
 // ---------- SAVE ----------
 function save(){ if(!G.s||G.mode==='guest') return; try{ localStorage.setItem('nt_save',JSON.stringify(G.mode==='host'?{s:G.s,mode:'host',code:NET.host.code,netVer:G.netVer||0,lastAct:G.lastAct||{}}:{s:G.s,mode:G.mode})); }catch(e){} }
 function loadSave(){ let d; try{ d=JSON.parse(localStorage.getItem('nt_save')); }catch(e){} if(!d) return;
+  // saves from before v2.6.9 have no room code, but still remember which seats were online players
+  if(d.s&&d.s.players.some(p=>p.net)&&!d.code&&d.s.phase!=='over'){ const names=d.s.players.filter(p=>p.net).map(p=>esc(p.name)).join(', ');
+    const m=modal(`<div class="disp small gold">ONLINE GAME IN PROGRESS</div><h3 style="margin:4px 0">Resume as host?</h3>
+      <p class="small">This game was hosted online before the reconnect update, so it will open in a <b>new room with a new code</b>. Your players join with that code using the <b>same names</b> as before (${names}) and get their own seats back.</p>
+      <button class="btn gold" id="rsHost" style="width:100%">Open a new room for this game</button><button class="btn ghost" id="rsLocal" style="width:100%;margin-top:6px">Continue on this device only (pass &amp; play)</button><button class="btn ghost" data-close style="width:100%;margin-top:6px">Cancel</button>`);
+    m.querySelector('#rsHost').onclick=()=>{ m.remove(); resumeHosted(d,true); }; m.querySelector('#rsLocal').onclick=()=>{ m.remove(); loadLocal(d); }; return; }
   if(d.mode==='host'&&d.code&&d.s&&d.s.players.some(p=>p.net)&&d.s.phase!=='over'){ const m=modal(`<div class="disp small gold">ONLINE GAME IN PROGRESS</div><h3 style="margin:4px 0">Resume as host?</h3>
       <p class="small">Your saved game was hosted online in room <b style="letter-spacing:.12em">${esc(d.code)}</b>. Reopen the room with the same code and your players reconnect on their own, back in their own seats.</p>
       <p class="tiny dim">Players who closed the game can rejoin with the same code and the same name.</p>
@@ -4243,12 +4249,14 @@ function loadSave(){ let d; try{ d=JSON.parse(localStorage.getItem('nt_save')); 
     m.querySelector('#rsHost').onclick=()=>{ m.remove(); resumeHosted(d); }; m.querySelector('#rsLocal').onclick=()=>{ m.remove(); loadLocal(d); }; return; }
   loadLocal(d); }
 // host comes back: reopen the same room, restore the version counter and the action log used to ignore resent moves
-function resumeHosted(d){ G.s=d.s; G.mode='host'; G.netVer=d.netVer||0; G.lastAct=d.lastAct||{}; G.seenSeq=G.s.evSeq; G.viewer=null;
+function resumeHosted(d,newRoom){ G.s=d.s; G.mode='host'; G.netVer=d.netVer||0; G.lastAct=d.lastAct||{}; G.seenSeq=G.s.evSeq; G.viewer=null;
   NET.host.onMsg=onHostMsg; NET.host.assign=assignSeat; NET.host.onChange=()=>{ if(G.s) render(); };
-  const w=modal(`<div class="disp small gold">REOPENING ROOM ${esc(d.code)}</div><p class="small" id="rsStat">Connecting to the room server…</p><div class="tiny dim">If the room was only just closed, the server can take up to a minute to release the code.</div>`);
+  const w=modal(`<div class="disp small gold">${newRoom?'OPENING A NEW ROOM':'REOPENING ROOM '+esc(d.code)}</div><p class="small" id="rsStat">Connecting to the room server…</p><div class="tiny dim">If the room was only just closed, the server can take up to a minute to release the code.</div>`);
   NET.host.onRetry=n=>{ const e=w.querySelector('#rsStat'); if(e) e.textContent=`The room code is still being released by the server. Retrying (${n})…`; };
-  NET.host.open(d.code).then(()=>{ w.remove(); centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); NT.advance(G.s); afterUpdate(); startHeartbeat();
-      toast(`✓ Room ${esc(d.code)} is open again. Players are reconnecting…`); })
+  NET.host.open(newRoom?undefined:d.code).then(code=>{ w.remove(); centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); NT.advance(G.s); afterUpdate(); startHeartbeat();
+      if(newRoom){ const names=G.s.players.filter(p=>p.net).map(p=>`<b>${esc(p.name)}</b>`).join(', '); const m2=modal(`<div class="disp small gold">NEW ROOM CODE</div><div style="font-size:52px;letter-spacing:.18em;font-weight:900;text-align:center;margin:6px 0">${esc(code)}</div><p class="small">Tell your players to tap <b>Join Game</b>, enter this code, and use the same name as before: ${names}. They go straight back into their seats.</p><div class="row"><button class="btn sm grow" id="rsShare">Share code</button><button class="btn sm gold grow" data-close>Got it</button></div>`);
+        m2.querySelector('#rsShare').onclick=()=>{ const t=`Our Aurelion game is back! Room code: ${code}. Join with the same name as before.`; if(navigator.share) navigator.share({title:'Aurelion',text:t}).catch(()=>{}); else { try{ navigator.clipboard.writeText(code); }catch(e){} toast('Code copied'); } }; }
+      else toast(`✓ Room ${esc(d.code)} is open again. Players are reconnecting…`); })
     .catch(e=>{ const st=w.querySelector('#rsStat'); if(st) st.innerHTML=`<span style="color:#ff8a80">Could not reopen the room: ${esc(e.message||String(e))}</span>`;
       w.insertAdjacentHTML('beforeend',`<button class="btn" id="rsAgain" style="width:100%;margin-top:8px">Try again</button><button class="btn ghost" id="rsLoc2" style="width:100%;margin-top:6px">Continue on this device only</button>`);
       w.querySelector('#rsAgain').onclick=()=>{ w.remove(); resumeHosted(d); }; w.querySelector('#rsLoc2').onclick=()=>{ w.remove(); loadLocal(d); }; }); }
