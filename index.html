@@ -278,6 +278,12 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 .l3.pl.exh{opacity:.85}.l3.pl.exh .st{filter:grayscale(1);opacity:.6}
 .l3.pl .spent{font-size:8.5px;letter-spacing:.08em;color:#ff8a80;background:#2a0f12;border:1px solid #ff8a8066;border-radius:4px;padding:0 3px;margin-left:3px;vertical-align:1px}
 .btn.opt.picked{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset,0 0 18px #ffcf6a55}
+
+table.spec{width:100%;border-collapse:collapse;font-size:12px}
+table.spec th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);text-align:left;padding:4px;border-bottom:1px solid var(--line)}
+table.spec td{padding:5px 4px;border-bottom:1px solid #ffffff0d;vertical-align:middle}
+table.spec td:not(:first-child),table.spec th:not(:first-child){text-align:center;white-space:nowrap}
+table.spec tr.dimr{opacity:.45}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -288,7 +294,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
     <button class="btn" id="btnContinue">Continue</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.6.4 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.6.9 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3013,21 +3019,23 @@ function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.a
     chooseThen(s,a.to,'tradeAccept',`${P.name} proposes a Trade Pact: you receive ${P.comm} trade goods, they receive ${Q.comm}.`,[{label:'Accept the pact',val:true},{label:'Decline',val:false}],{from:p,offer:{pact:true}}); frontPending(s);
     log(s,`${P.name} proposes a trade pact to ${Q.name}.`,p); return null; }
   const give={tg:Math.max(0,Math.min((a.give&&a.give.tg)||a.tg||0,P.tg)), comm:Math.max(0,Math.min((a.give&&a.give.comm)||a.comm||0,P.comm))};
-  const want={tg:Math.max(0,(a.want&&a.want.tg)||0)};
-  if(!give.tg&&!give.comm&&!want.tg) return 'Empty offer';
+  const want={tg:Math.max(0,(a.want&&a.want.tg)||0), comm:Math.max(0,(a.want&&a.want.comm)||0)};
+  if(!give.tg&&!give.comm&&!want.tg&&!want.comm) return 'Empty offer';
   if(want.tg>Q.tg) return `${Q.name} only has ${Q.tg} trade goods`;
+  if(want.comm>(Q.comm||0)) return `${Q.name} only has ${Q.comm||0} commodit${(Q.comm||0)===1?"y":"ies"}`;
   const offer={give,want};
-  if(!want.tg){ execTrade(s,p,a.to,offer); return null; } // a gift needs no answer
-  if(Q.ai){ const gain=give.tg+give.comm-want.tg; const ok=gain>=1||(gain>=0&&rnd(s)<0.5); if(!ok||Q.vp>P.vp+3){ log(s,`${Q.name} turns down ${P.name}'s offer.`,p); return null; } execTrade(s,p,a.to,offer); return null; }
-  chooseThen(s,a.to,'tradeAccept',`${P.name} offers you ${tradeText(give)} in exchange for ${want.tg} of your trade goods.`,[{label:'Accept',val:true},{label:'Decline',val:false}],{from:p,offer}); frontPending(s);
+  if(!want.tg&&!want.comm){ execTrade(s,p,a.to,offer); return null; } // a gift needs no answer
+  if(Q.ai){ const gain=give.tg+give.comm-want.tg-want.comm*0.6; const ok=gain>=1||(gain>=0&&rnd(s)<0.5); if(!ok||Q.vp>P.vp+3){ log(s,`${Q.name} turns down ${P.name}'s offer.`,p); return null; } execTrade(s,p,a.to,offer); return null; }
+  chooseThen(s,a.to,'tradeAccept',(give.tg||give.comm)?`${P.name} offers you ${tradeText(give)} in exchange for ${wantText(want)}.`:`${P.name} asks you for ${wantText(want)}.`,[{label:'Accept',val:true},{label:'Decline',val:false}],{from:p,offer}); frontPending(s);
   log(s,`${P.name} makes a trade offer to ${Q.name}.`,p); return null; }
+function wantText(w){ const a=[]; if(w.tg) a.push(`${w.tg} of your trade goods`); if(w.comm) a.push(`${w.comm} of your commodities (they become their trade goods)`); return a.join(' + ')||'nothing'; }
 function tradeText(g){ const a=[]; if(g.tg) a.push(`${g.tg} trade good${g.tg>1?'s':''}`); if(g.comm) a.push(`${g.comm} commodit${g.comm>1?'ies':'y'} (they become trade goods)`); return a.join(' + ')||'nothing'; }
 function execTrade(s,p,q,o){ const P=s.players[p], Q=s.players[q];
   if(o.ally){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; const k=allyKey(p,q); if(!s.allies.includes(k)) s.allies.push(k); s.allyEnd=s.allyEnd.filter(x=>x!==k); log(s,`🤝 ${P.name} and ${Q.name} are now ALLIES. They cannot attack each other and may share systems.`,p); ev(s,{type:'trade',p,to:q}); return; }
   if(o.pact){ const x=P.comm, y=Q.comm; P.comm=0; Q.comm=0; gainTG(s,q,x); gainTG(s,p,y); log(s,`${P.name} and ${Q.name} sign a trade pact: ${P.name} +${y} TG, ${Q.name} +${x} TG.`,p); ev(s,{type:'trade',p,to:q}); return; }
-  const g={tg:Math.min(o.give.tg,P.tg),comm:Math.min(o.give.comm,P.comm)}, w=Math.min(o.want.tg,Q.tg);
-  P.tg-=g.tg; P.comm-=g.comm; gainTG(s,q,g.tg+g.comm); Q.tg-=w; P.tg+=w;
-  log(s,`${P.name} gives ${Q.name} ${g.tg+g.comm} trade goods${w?` and receives ${w} back`:''}.`,p); ev(s,{type:'trade',p,to:q}); }
+  const g={tg:Math.min(o.give.tg,P.tg),comm:Math.min(o.give.comm,P.comm)}, w=Math.min(o.want.tg,Q.tg), wc=Math.min(o.want.comm||0,Q.comm||0);
+  P.tg-=g.tg; P.comm-=g.comm; gainTG(s,q,g.tg+g.comm); Q.tg-=w; P.tg+=w; Q.comm-=wc; gainTG(s,p,wc);
+  const got=w+wc; log(s,g.tg+g.comm?`${P.name} gives ${Q.name} ${g.tg+g.comm} trade goods${got?` and receives ${got} back`:''}.`:`${Q.name} gives ${P.name} ${got} trade goods.`,p); ev(s,{type:'trade',p,to:q}); }
 function frontPending(s){ const pd=s.pending.pop(); if(pd) s.pending.unshift(pd); }
 CHOICE_HANDLERS.tradeAccept=(s,q,v,ctx)=>{ const P=s.players[ctx.from], Q=s.players[q]; if(!v){ log(s,`${Q.name} declines ${P.name}'s offer.`,q); return; }
   if(ctx.offer.pact&&(P.faction==='nhalvesh'||Q.faction==='nhalvesh')) return; execTrade(s,ctx.from,q,ctx.offer); };
@@ -3889,10 +3897,12 @@ function recvF(conn,raw){ if(typeof raw!=='string') return (raw&&typeof raw==='o
 
 // ---- HOST ----
 const host={ peer:null, code:null, peers:{}, specs:[], onMsg:null, onChange:null, assign:null, ready:false };
-host.open=function(){ return new Promise((res,rej)=>{ let tries=0;
-  const attempt=()=>{ const code=newCode(); const pr=new Peer(PREFIX+code,Object.assign({debug:0},window.NT_PEER_CFG||{}));
+// preferCode: reopen a room with the same code (host coming back after a disconnect). The old room id can stay
+// reserved on the server for a short while, so keep retrying it instead of picking a new code.
+host.open=function(preferCode){ return new Promise((res,rej)=>{ let tries=0;
+  const attempt=()=>{ const code=preferCode||newCode(); const pr=new Peer(PREFIX+code,Object.assign({debug:0},window.NT_PEER_CFG||{}));
     pr.on('open',()=>{ host.peer=pr; host.code=code; host.ready=true; host.onChange&&host.onChange(); res(code); });
-    pr.on('error',e=>{ if(e.type==='unavailable-id'&&tries++<6){ pr.destroy(); attempt(); } else if(!host.ready) rej(new Error(e.type==='network'||e.type==='server-error'?'Could not reach the room server. Check the internet connection.':(e.message||e.type))); });
+    pr.on('error',e=>{ if(e.type==='unavailable-id'&&preferCode&&tries++<30){ pr.destroy(); setTimeout(attempt,3000); host.onRetry&&host.onRetry(tries); } else if(e.type==='unavailable-id'&&!preferCode&&tries++<6){ pr.destroy(); attempt(); } else if(!host.ready) rej(new Error(e.type==='network'||e.type==='server-error'?'Could not reach the room server. Check the internet connection.':(e.message||e.type))); });
     pr.on('disconnected',()=>{ try{ pr.reconnect(); }catch(x){} });
     pr.on('connection',conn=>{ conn.on('open',()=>{});
       conn.on('data',raw=>{ const m=recvF(conn,raw); if(!m) return;
@@ -4154,6 +4164,7 @@ function dossier(f, onPick, pickLabel){
      <div class="card"><div class="tiny gold disp">SOCIETY</div><div class="small">${md(f.society)}</div></div>`,
    fleet:`<div style="background:radial-gradient(circle at 50% 45%,${f.color}33,#05060f 70%);border-radius:14px;padding:10px;text-align:center">${ART.asset('flag_'+f.id)?`<img src="${ART.asset('flag_'+f.id)}" style="max-width:100%;max-height:200px;filter:drop-shadow(0 10px 18px #000)">`:''}<div class="disp tiny gold" style="margin-top:4px">FLAGSHIP · ${esc(f.flag.name).toUpperCase()}</div><div class="small dim">${esc(flagAbility(f)||'')}</div><div class="tiny dim">${esc(flagStats(f))}</div></div>
      <div class="disp tiny gold" style="margin:10px 0 6px">THE ${esc(f.short).toUpperCase()} FLEET</div><div class="grid2">${fleetSlots(f)}</div>
+     <div class="disp tiny gold" style="margin:12px 0 6px">UNIT SPECS</div>${specTable(f.id,f.color)}
      <div class="tiny dim" style="margin-top:8px">Ship style: ${esc(f.style)}</div>`,
    rules:`${[['ABILITY',f.ability,f.abilityDesc,f.color],['ABILITY',f.ability2,f.ability2Desc,f.color],['WEAKNESS',f.weakness,f.weaknessDesc,'#ff8a80'],['SPECIES TECH · '+D.COLOR_NAMES[ft.c].toUpperCase(),ft.name,ft.desc+' (Needs '+Object.entries(ft.req).map(([c,n])=>n+' '+D.COLOR_NAMES[c]).join(', ')+'.)',D.COLORS[ft.c]],['LEGACY · ONCE PER GAME AT '+NT.LEGACY_VP+' VP',f.legacy,f.legacyDesc,'#ffe7a3'],['FLAGSHIP',f.flag.name,[flagAbility(f),flagStats(f)].filter(Boolean).join(' '),f.color]].map(([k,n,d,c])=>`<div class="card" style="margin-bottom:7px;border-left:3px solid ${c}"><div class="tiny disp" style="color:${c}">${k}</div><b>${esc(n)}</b><div class="small dim">${esc(d)}</div></div>`).join('')}
      <div class="disp tiny gold">STARTING FORCES</div><div class="side" style="margin:4px 0 8px">${st}</div>
@@ -4190,7 +4201,7 @@ function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||[3,3,3,3,3];
     <div class="tc-stats">${RLABELS.map((l,i)=>`<div class="tc-stat" title="${l}: ${r[i]}/5"><span>${['Mil','Econ','Pol','Tech','Speed'][i]}</span><i><b style="width:${r[i]*20}%"></b></i></div>`).join('')}</div>
     <div class="tc-text small"><p><b style="color:#ff8a80">${esc(f.weakness)}.</b> ${esc(f.weaknessDesc)}</p><p><b style="color:${D.COLORS[ft.c]}">✦ ${esc(ft.name)}.</b> ${esc(ft.desc)}</p><p><b style="color:#ffe7a3">Legacy: ${esc(f.legacy)}.</b> ${esc(f.legacyDesc)}</p></div>
     <div class="tc-foot"><button class="btn sm" data-dossier="${f.id}">Full dossier</button><span>Tap to flip ↻</span></div></div>`; }
-function speciesBrowser(onPick, taken, startId, title){
+function speciesBrowser(onPick, taken, startId, title, pickVerb){
   const list=D.FACTIONS; let idx=Math.max(0,list.findIndex(f=>f.id===startId));
   const ov=document.createElement('div'); ov.className='tcpick';
   ov.innerHTML=`<div class="tc-head"><button class="btn sm ghost" data-x>✕</button><div class="grow"><div class="disp small gold">${esc(title||'THE SIXTEEN SPECIES')}</div><div class="tiny dim">Swipe to browse · tap a card to flip it</div></div><b class="tc-count"></b></div>
@@ -4198,9 +4209,10 @@ function speciesBrowser(onPick, taken, startId, title){
     <div class="tc-ctrl"><button class="btn" data-prev aria-label="Previous">‹</button>${onPick?`<button class="btn gold grow" data-pick>Select</button>`:'<div class="grow"></div>'}<button class="btn" data-next aria-label="Next">›</button></div>`;
   document.body.appendChild(ov);
   const sc=ov.querySelector('.tc-scroller'), slots=[...ov.querySelectorAll('.tc-slot')];
-  const upd=()=>{ const f=list[idx]; ov.querySelector('.tc-count').textContent=`${idx+1}/${list.length}`; const pb=ov.querySelector('[data-pick]'); if(pb){ pb.textContent='Play as '+f.short; pb.style.background=`linear-gradient(180deg,${ART.shade(f.color,0.25)},${ART.shade(f.color,-0.35)})`; pb.style.color='#0a0a12'; } ov.style.setProperty('--fc',f.color); };
-  const go=i=>{ idx=(i+list.length)%list.length; slots[idx].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'}); upd(); };
-  sc.addEventListener('scroll',()=>{ const c=sc.scrollLeft+sc.clientWidth/2; let best=0,bd=1e9; slots.forEach((el,i)=>{ const d=Math.abs(el.offsetLeft+el.offsetWidth/2-c); if(d<bd){bd=d;best=i;} }); if(best!==idx){ idx=best; upd(); } },{passive:true});
+  const upd=()=>{ const f=list[idx]; ov.querySelector('.tc-count').textContent=`${idx+1}/${list.length}`; const pb=ov.querySelector('[data-pick]'); if(pb){ pb.textContent=(pickVerb||'Play as')+' '+f.short; pb.style.background=`linear-gradient(180deg,${ART.shade(f.color,0.25)},${ART.shade(f.color,-0.35)})`; pb.style.color='#0a0a12'; } ov.style.setProperty('--fc',f.color); };
+  let lockUntil=Date.now()+900; const startIdx=idx; const centerOn=(i,smooth)=>{ const r=slots[i].getBoundingClientRect(), sr=sc.getBoundingClientRect(); sc.scrollTo({left:sc.scrollLeft+(r.left+r.width/2)-(sr.left+sr.width/2),behavior:smooth?'smooth':'auto'}); };
+  const go=i=>{ idx=(i+list.length)%list.length; lockUntil=Date.now()+700; centerOn(idx,true); upd(); };
+  sc.addEventListener('scroll',()=>{ if(Date.now()<lockUntil) return; const sr=sc.getBoundingClientRect(), c=sr.left+sr.width/2; let best=0,bd=1e9; slots.forEach((el,i)=>{ const r=el.getBoundingClientRect(); const d=Math.abs(r.left+r.width/2-c); if(d<bd){bd=d;best=i;} }); if(best!==idx){ idx=best; upd(); } },{passive:true});
   ov.addEventListener('click',e=>{ const t=e.target;
     if(t.closest('[data-x]')){ ov.remove(); return; }
     if(t.closest('[data-prev]')){ go(idx-1); return; } if(t.closest('[data-next]')){ go(idx+1); return; }
@@ -4209,7 +4221,7 @@ function speciesBrowser(onPick, taken, startId, title){
     const card=t.closest('.tc-card'); if(card){ const i=list.findIndex(f=>f.id===card.dataset.fid); if(i!==idx){ go(i); return; } card.classList.toggle('flipped'); } });
   const key=e=>{ if(!document.body.contains(ov)){ document.removeEventListener('keydown',key); return; } if(e.key==='ArrowLeft') go(idx-1); if(e.key==='ArrowRight') go(idx+1); if(e.key==='Escape') ov.remove(); };
   document.addEventListener('keydown',key);
-  requestAnimationFrame(()=>{ slots[idx].scrollIntoView({inline:'center',block:'nearest'}); upd(); }); }
+  upd(); requestAnimationFrame(()=>{ idx=startIdx; lockUntil=Date.now()+500; centerOn(idx,false); upd(); setTimeout(()=>{ idx=startIdx; lockUntil=Date.now()+400; centerOn(idx,false); upd(); },80); }); }
 function factionModal(f){ dossier(f); }
 function startFromSetup(){
   const seats=setup.seats.slice(0,setup.n);
@@ -4222,8 +4234,25 @@ function newLocalGame(players,mode){
   G.s=s; G.mode=mode; G.seenSeq=0; G.viewer=null; G.evq=[]; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); NT.start(s); afterUpdate(); }
 
 // ---------- SAVE ----------
-function save(){ if(!G.s||G.mode==='guest') return; try{ localStorage.setItem('nt_save',JSON.stringify({s:G.s,mode:G.mode==='host'?'local':G.mode})); }catch(e){} }
-function loadSave(){ try{ const d=JSON.parse(localStorage.getItem('nt_save')); if(!d) return; G.s=d.s; G.mode='local';
+function save(){ if(!G.s||G.mode==='guest') return; try{ localStorage.setItem('nt_save',JSON.stringify(G.mode==='host'?{s:G.s,mode:'host',code:NET.host.code,netVer:G.netVer||0,lastAct:G.lastAct||{}}:{s:G.s,mode:G.mode})); }catch(e){} }
+function loadSave(){ let d; try{ d=JSON.parse(localStorage.getItem('nt_save')); }catch(e){} if(!d) return;
+  if(d.mode==='host'&&d.code&&d.s&&d.s.players.some(p=>p.net)&&d.s.phase!=='over'){ const m=modal(`<div class="disp small gold">ONLINE GAME IN PROGRESS</div><h3 style="margin:4px 0">Resume as host?</h3>
+      <p class="small">Your saved game was hosted online in room <b style="letter-spacing:.12em">${esc(d.code)}</b>. Reopen the room with the same code and your players reconnect on their own, back in their own seats.</p>
+      <p class="tiny dim">Players who closed the game can rejoin with the same code and the same name.</p>
+      <button class="btn gold" id="rsHost" style="width:100%">Reopen room ${esc(d.code)}</button><button class="btn ghost" id="rsLocal" style="width:100%;margin-top:6px">Continue on this device only (pass &amp; play)</button><button class="btn ghost" data-close style="width:100%;margin-top:6px">Cancel</button>`);
+    m.querySelector('#rsHost').onclick=()=>{ m.remove(); resumeHosted(d); }; m.querySelector('#rsLocal').onclick=()=>{ m.remove(); loadLocal(d); }; return; }
+  loadLocal(d); }
+// host comes back: reopen the same room, restore the version counter and the action log used to ignore resent moves
+function resumeHosted(d){ G.s=d.s; G.mode='host'; G.netVer=d.netVer||0; G.lastAct=d.lastAct||{}; G.seenSeq=G.s.evSeq; G.viewer=null;
+  NET.host.onMsg=onHostMsg; NET.host.assign=assignSeat; NET.host.onChange=()=>{ if(G.s) render(); };
+  const w=modal(`<div class="disp small gold">REOPENING ROOM ${esc(d.code)}</div><p class="small" id="rsStat">Connecting to the room server…</p><div class="tiny dim">If the room was only just closed, the server can take up to a minute to release the code.</div>`);
+  NET.host.onRetry=n=>{ const e=w.querySelector('#rsStat'); if(e) e.textContent=`The room code is still being released by the server. Retrying (${n})…`; };
+  NET.host.open(d.code).then(()=>{ w.remove(); centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); NT.advance(G.s); afterUpdate(); startHeartbeat();
+      toast(`✓ Room ${esc(d.code)} is open again. Players are reconnecting…`); })
+    .catch(e=>{ const st=w.querySelector('#rsStat'); if(st) st.innerHTML=`<span style="color:#ff8a80">Could not reopen the room: ${esc(e.message||String(e))}</span>`;
+      w.insertAdjacentHTML('beforeend',`<button class="btn" id="rsAgain" style="width:100%;margin-top:8px">Try again</button><button class="btn ghost" id="rsLoc2" style="width:100%;margin-top:6px">Continue on this device only</button>`);
+      w.querySelector('#rsAgain').onclick=()=>{ w.remove(); resumeHosted(d); }; w.querySelector('#rsLoc2').onclick=()=>{ w.remove(); loadLocal(d); }; }); }
+function loadLocal(d){ try{ G.s=d.s; G.mode='local';
   // LAN seats in a resumed local game become hot-seat humans
   G.s.players.forEach(p=>{ if(p.net){ p.net=null; } }); G.seenSeq=G.s.evSeq; G.viewer=null; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); NT.advance(G.s); afterUpdate(); }catch(e){ toast('Could not load save'); } }
 
@@ -4329,6 +4358,22 @@ const TIPS={move:'<b>Move / Attack / Invade</b><br>Spend 1 tactic token to activ
   document.addEventListener('scroll',hide,true); document.addEventListener('mousedown',hide,true); })();
 function showKey(){ modal(`<h3 style="margin:0 0 8px">Icon key</h3>${iconKey(G.s&&me()!=null&&G.s.players[me()]?G.s.players[me()].color:null)}<div class="tiny dim" style="margin-top:8px">Tip: tap the stats bar at the top any time to open this key.</div><button class="btn gold" data-close style="width:100%;margin-top:10px">Close</button>`); }
 function fleetOf(fid){ return (typeof NT_FLEET!=='undefined'&&NT_FLEET[fid])||{}; }
+// ---------- UNIT SPEC TABLE ----------
+const SPEC_TYPES=['interceptor','escort','cruiser','carrier','dread','bastion','flagship','troop','walker','shipyard','bulwark'];
+// stats for a species: live (with its researched tech) if someone plays it in the current game, otherwise base + starting tech
+function specSource(fid){ if(G.s){ const pi=G.s.players.findIndex(o=>o.faction===fid); if(pi>=0) return {st:t=>NT.stat(G.s,pi,t), live:true}; }
+  const f=NT.FAC[fid]; const fake={players:[{i:0,faction:fid,techs:(f.techs||[]).slice()}],laws:G.s?G.s.laws:[],units:[],planets:{},hexes:{}}; return {st:t=>NT.stat(fake,0,t), live:false}; }
+function specTable(fid,color,counts){ const src=specSource(fid); const f=NT.FAC[fid];
+  const hit=(v,d)=>v?`${v}+${d>1?` <span class="dim">×${d}</span>`:''}`:'—';
+  const rows=SPEC_TYPES.map(t=>{ let st; try{ st=src.st(t); }catch(e){ return ''; } if(!st) return ''; const n=counts?counts[t]||0:null;
+    const notes=[]; if(st.sustain2) notes.push('Absorbs 2 hits'); else if(st.sustain) notes.push('Sustain'); if(st.bombard) notes.push(`Bombard ${st.bombard[0]}+×${st.bombard[1]}`); if(st.flak) notes.push(`Flak ${st.flak[0]}+×${st.flak[1]}`);
+    if(st.cannon) notes.push(`Cannon ${st.cannon[0]}+×${st.cannon[1]}${st.range?' (adjacent too)':''}`); if(t==='shipyard') notes.push(`Builds up to planet res +${st.prod||2}`); if(st.fighter) notes.push('Needs capacity');
+    if(st.req) notes.push('Needs '+(NT.TECH[st.req]?NT.TECH[st.req].name:st.req));
+    const cost=st.cost!=null?(st.per>1?`${st.cost} for ${st.per}`:st.cost):'—';
+    const cmb=st.cls==='ground'?hit(st.ground,1)+' <span class="tiny dim">gnd</span>':st.cls==='struct'?'—':hit(st.combat,st.dice);
+    const name=t==='flagship'?f.flag.name:st.name;
+    return `<tr class="${counts&&!n?'dimr':''}"><td><div class="row" style="gap:6px"><img src="${iconURL(t,color)}" style="width:22px;height:22px"><div><b>${esc(name)}</b>${counts?` <span class="dim">×${n}</span>`:''}${notes.length?`<div class="tiny dim">${notes.join(' · ')}</div>`:''}</div></div></td><td>${cost}</td><td>${cmb}</td><td>${st.cls==='ship'?st.move:'—'}</td><td>${st.cls==='ship'&&st.cap?st.cap:'—'}</td></tr>`; }).join('');
+  return `<table class="spec"><tr><th>Unit</th><th>Cost</th><th>Hits on</th><th>Move</th><th>Cap</th></tr>${rows}</table><div class="tiny dim" style="margin-top:4px">${src.live?'Includes the technology this species has researched in this game.':'Base stats with starting technology.'} "Hits on 7+" means each die that rolls 7 or higher scores a hit. Lower is better.</div>`; }
 function fleetSlots(f){ const fl=fleetOf(f.id);
   return FLEET_CLASSES.filter(([k])=>k!=='bastion'||fl.bastion).map(([k,l])=>{ const a=fl[k]&&ART.asset(fl[k]);
     return `<div class="fslot" style="--fc:${f.color}">${a?`<img src="${a}" alt="${l}">`:`<div class="fsoon"><img src="${iconURL(k,f.color)}"><span>Art coming</span></div>`}<div class="fcls">${l}</div></div>`; }).join(''); }
@@ -4487,7 +4532,7 @@ function render(){ const s=G.s; if(!s||G.screen!=='game') return;
   $('#hud').innerHTML = P? `<button class="homebtn" id="btnHome" title="Main menu" aria-label="Main menu"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M6 9.5V20h4.5v-6h3v6H18V9.5" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linejoin="round"/></svg></button><div>${ART.emblem(P.faction,P.color,32)}</div><div><div class="phase">R${s.round} · ${phaseName}</div><div class="small" style="color:${P.color};font-weight:700">${esc(P.name)}</div></div>
     <div class="me"><span class="pill gold">★ ${P.vp}/${s.cfg.vpGoal}</span><span class="pill" title="resources available">⬢ ${NT.avail(s,vp,'res')-P.tg}</span><span class="pill" title="influence available">✦ ${NT.avail(s,vp,'inf')-P.tg}</span><span class="pill">💰 ${P.tg}</span><span class="pill" title="commodities">📦 ${P.comm}</span><span class="pill" title="tactic / fleet / strategy">⚑ ${P.cmd.tactic}/${P.cmd.fleet}/${P.cmd.strat}</span></div>` : '';
   { const hb=document.querySelector('#btnHome'); if(hb) hb.onclick=goHome; }
-  if(G.mode==='guest'){ const h=$('#hud'); if(h&&!h.querySelector('#netBadge')){ h.insertAdjacentHTML('beforeend','<button id="netBadge" class="btn sm ghost" style="margin-left:6px;padding:4px 8px;font-size:12px">● <span>Live</span></button>'); h.querySelector('#netBadge').onclick=()=>{ G.syncAsked=0; guestSync(); guestFlush(); toast('Refreshing the game from the host…'); }; } netBadge(); }
+  if(G.mode==='guest'){ const h=$('#hud'); if(h&&!h.querySelector('#netBadge')){ h.insertAdjacentHTML('beforeend','<button id="netBadge" class="btn sm ghost" style="margin-left:6px;padding:4px 8px;font-size:12px">● <span>Live</span></button>'); h.querySelector('#netBadge').onclick=()=>{ if(!NET.guest.open){ guestReconnect(); toast('Reconnecting…'); return; } G.syncAsked=0; guestSync(); guestFlush(); toast('Refreshing the game from the host…'); }; } netBadge(); }
   { const me_=document.querySelector('#hud .me'); if(me_){ me_.style.cursor='pointer'; me_.onclick=()=>showKey(); } }
   renderSheet(); if(G.tab!=='map') renderPage(); if(G.tab!=='map') renderTabs(); if(use3D()) BOARD3D.sync(s); }
 function handoff(p){ const s=G.s; const P=s.players[p]; const old=document.querySelector('.handoff'); if(old) old.remove();
@@ -4629,7 +4674,7 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
     ${NT.allHuman(s)?'🛡 <b>Alliance</b> (all-human games only): both sides must agree. Allies cannot attack each other, and their ships may share and fly through each other\'s systems. Either side can end it; it lasts until the start of the next round.<br>':''}
     Trading is free and never uses up your turn.</div>
    <div class="small">You have <b>💰 ${P.tg}</b> trade goods and <b>📦 ${P.comm}</b> commodities.</div>
-   ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0}; const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
+   ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0,wantc:0}; const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
      return `<div class="card" style="margin-top:8px;border-left:3px solid ${o.color}"><div class="row"><b style="color:${o.color}" class="grow">${esc(o.name)}</b><span class="small dim">💰${o.tg} 📦${o.comm}${o.ai?' · AI':''}</span></div>
      ${NT.allHuman(s)?(NT.isAlly(s,p,o.i)?`<div class="small" style="margin-top:6px;color:#7dffa3">🤝 Allied${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?' · ending next round':''}</div>${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?'':`<button class="btn sm red" data-unally="${o.i}" style="width:100%;margin-top:4px">End alliance (takes effect next round)</button>`}`:`<button class="btn sm" data-ally="${o.i}" style="width:100%;margin-top:6px;border-color:#7dffa3">🤝 Propose alliance <span class="tiny dim">· no attacks, shared systems</span></button>`):''}
      <button class="btn sm" data-pact="${o.i}" style="width:100%;margin-top:6px" ${nv||(!P.comm&&!o.comm)?'disabled':''}>🤝 Trade Pact <span class="tiny dim">· you +${o.comm} 💰 · they +${P.comm} 💰${nv?' · Nhal\'Vesh cannot pact':''}</span></button>
@@ -4637,13 +4682,14 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
      <div class="urow"><div class="grow small">Give trade goods 💰</div>${stepper('t|'+o.i+'|tg',t.tg,P.tg)}</div>
      <div class="urow"><div class="grow small">Give commodities 📦</div>${stepper('t|'+o.i+'|comm',t.comm,P.comm)}</div>
      <div class="urow"><div class="grow small">Ask for their trade goods 💰</div>${stepper('t|'+o.i+'|want',t.want,o.tg)}</div>
-     <button class="btn sm gold" data-offer="${o.i}" style="width:100%;margin-top:4px" ${t.tg+t.comm+t.want?'':'disabled'}>${t.want?'Send offer':'Send as a gift'}</button></div>`; }).join('')}
+     <div class="urow"><div class="grow small">Ask for their commodities 📦 <span class="tiny dim">(become your trade goods)</span></div>${stepper('t|'+o.i+'|wantc',t.wantc,o.comm)}</div>
+     <button class="btn sm gold" data-offer="${o.i}" style="width:100%;margin-top:4px" ${t.tg+t.comm+t.want+t.wantc?'':'disabled'}>${t.want+t.wantc?(t.tg+t.comm?'Send offer':'Send request'):'Send as a gift'}</button></div>`; }).join('')}
    <button class="btn" data-close style="width:100%;margin-top:10px">Done</button>`;
    box.querySelectorAll('[data-st]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [,i,k]=b.dataset.st.split('|'); st[i][k]=Math.max(0,st[i][k]+(+b.dataset.d)); draw(); });
    box.querySelectorAll('[data-ally]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.ally,ally:true}); });
    box.querySelectorAll('[data-unally]').forEach(b=>b.onclick=()=>{ if(!confirm('End this alliance? It ends at the start of the next round, after which you may fight.')) return; m.remove(); tradeSend({type:'trade',to:+b.dataset.unally,unally:true}); });
    box.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.pact,pact:true}); });
-   box.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.offer, t=st[i]; m.remove(); tradeSend({type:'trade',to:i,give:{tg:t.tg,comm:t.comm},want:{tg:t.want}}); }); };
+   box.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.offer, t=st[i]; m.remove(); tradeSend({type:'trade',to:i,give:{tg:t.tg,comm:t.comm},want:{tg:t.want,comm:t.wantc}}); }); };
   draw(); }
 function tradeSend(a){ if(G.mode==='guest'){ guestAct(a); return; } const L=G.s.log, mark=L[L.length-1]; const err=NT.act(G.s,me(),a); if(err){ toast('⚠ '+esc(err)); return; }
   const fresh=G.s.log.slice(G.s.log.lastIndexOf(mark)+1); fresh.slice(-2).forEach(l=>toast(esc(l.t))); afterUpdate(); }
@@ -4662,7 +4708,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
     body=`<div class="card"><div class="row">${ART.emblem(P.faction,P.color,60)}<div><h3 style="margin:0;color:${P.color}">${NT.FAC[P.faction].name}</h3><div class="tiny dim">${NT.FAC[P.faction].role} · Legacy ${P.legacyUsed?'used':NT.legacyReady(s,p)?'<b class="gold">ready</b>':'at '+NT.LEGACY_VP+' VP'}</div><button class="btn sm" id="myDossier" style="margin-top:6px">Species dossier</button></div></div>
       ${(()=>{ const f=NT.FAC[P.faction]; return [[f.ability,f.abilityDesc,f.color],[f.ability2,f.ability2Desc,f.color],[f.weakness,f.weaknessDesc,'#ff8a80']].map(([n,d,c])=>`<div class="small" style="margin-top:6px;border-left:3px solid ${c};padding-left:8px"><b>${esc(n)}</b> — <span class="dim">${esc(d)}</span></div>`).join(''); })()}
       <div class="stgrid">${[['⚑','Tactic tokens',P.cmd.tactic,'Spend one to activate a system'],['⚑','Fleet tokens',P.cmd.fleet,'Max non-Interceptor ships per system'],['⚑','Strategy tokens',P.cmd.strat,'Use other players\' mandate secondaries'],['💰','Trade goods',P.tg,'Spend as resources or influence'],['📦','Commodities',P.comm+'/'+NT.commValue(s,p),'Give to others; they become trade goods'],['🜂','Relic fragments',P.frags,'Collected from Discoveries']].map(([i,l,v,d])=>`<div class="stc"><div class="row"><span class="ksym">${i}</span><span class="tiny dim grow">${l}</span><b>${v}</b></div><div class="tiny dim">${d}</div></div>`).join('')}</div></div>
-      <div class="row"><div class="disp small gold grow">FORCES</div><button class="btn sm" id="iconKeyBtn">Icon key</button></div><div class="uchips">${unitChips(uc,P.color,P.faction)}</div>
+      <div class="row"><div class="disp small gold grow">FORCES</div><button class="btn sm" id="iconKeyBtn">Icon key</button></div><div class="uchips">${unitChips(uc,P.color,P.faction)}</div><div class="disp tiny gold" style="margin:8px 0 4px">UNIT SPECS</div>${specTable(P.faction,P.color,uc)}
       <div class="disp small gold">PLANETS (${pls.length})</div>${pls.map(pl=>`<div class="urow"><span class="grow"><b>${esc(pl.name)}</b> ${pl.exh?'<span class="pill">exhausted</span>':''}</span><span class="small gold">⬢${NT.planetRes(s,pl.id)}</span><span class="small" style="color:#9fd0ff">✦${pl.inf}</span>${pl.spec?`<span style="color:${D.COLORS[pl.spec]}">●</span>`:''}</div>`).join('')}
       <div class="disp small gold" style="margin-top:8px">TECHNOLOGY</div><div class="tiny dim">Bright border = owned · dashed = can research now · ✦ = your species only · 🔒 = your species can never research</div><div class="grid2" style="grid-template-columns:1fr 1fr 1fr 1fr;gap:5px;font-size:11px">${tech}</div>`; }
   if(G.tab==='cards'&&G.spectator){ title='Objectives'; body=`<p class="small dim">👁 Spectators see public objectives only. Hands and secrets stay hidden.</p><div class="disp small gold">PUBLIC OBJECTIVES</div>${objList(null)}`; }
@@ -4734,6 +4780,15 @@ function lobbyPick(seat,fid){ const pl=G.pendingPlayers; if(!pl||G.s||!pl[seat]|
   const other=pl.findIndex((x,j)=>j!==seat&&x.faction===fid);
   if(other>=0){ const o=pl[other]; const human=!o.ai&&(!o.net||NET.host.connected(other)); if(human) return `${NT.FAC[fid].short} is already taken by ${o.net?(NET.host.peers[other]&&NET.host.peers[other].name)||'another player':(o.name===NT.FAC[o.faction].short?'the host':o.name)}`; o.faction=pl[seat].faction; if(o.ai) o.name=NT.FAC[o.faction].short; }
   pl[seat].faction=fid; pl[seat].picked=true; renderLobby(); return null; }
+// a seat whose species nobody else may take: a person on this device, or a remote player who has joined
+function lobbyLocked(j){ const q=G.pendingPlayers[j]; return q&&!q.ai&&(!q.net||NET.host.connected(j)); }
+// host changes a species from the lobby: their own, an AI's, or an empty online seat's. Swaps with an AI or empty seat; refuses a seat a person holds
+function hostLobbyPick(i,fid){ const pl=G.pendingPlayers; if(!pl||G.s||!pl[i]||!NT.FAC[fid]) return 'Cannot change right now'; if(pl[i].faction===fid) return null;
+  const other=pl.findIndex((q,j)=>j!==i&&q.faction===fid);
+  if(other>=0){ if(lobbyLocked(other)){ const o=pl[other]; return `${NT.FAC[fid].short} is already taken by ${o.net?(NET.host.peers[other]&&NET.host.peers[other].name)||'another player':o.name}`; }
+    const o=pl[other]; const was=o.faction; o.faction=pl[i].faction; if(o.ai&&o.name===NT.FAC[was].short) o.name=NT.FAC[o.faction].short; }
+  const me=pl[i]; const old=me.faction; me.faction=fid; if(me.name===NT.FAC[old].short) me.name=NT.FAC[fid].short; if(me.color===NT.FAC[old].color||!me.color) me.color=NT.FAC[fid].color;
+  renderLobby(); return null; }
 function renderLobby(){ sendLobby(); const b=$('#lobbyBody'); const pl=G.pendingPlayers; if(!pl||G.screen!=='lobby') return;
   const lan=pl.map((p,i)=>p.net?i:-1).filter(i=>i>=0); const all=lan.every(i=>NET.host.connected(i)); const code=NET.host.code;
   b.innerHTML=`<div class="card" style="text-align:center;padding:18px">
@@ -4741,13 +4796,15 @@ function renderLobby(){ sendLobby(); const b=$('#lobbyBody'); const pl=G.pending
      <div style="font-size:56px;letter-spacing:.18em;font-weight:900;margin:6px 0;color:#fff;text-shadow:0 0 24px #ffcf6a88">${code||'·····'}</div>
      <div class="small dim">${G.lobbyErr?`<span style="color:#ff8a80">${esc(G.lobbyErr)}</span>`:code?'Other players: tap <b>Join Game</b> on the title screen and enter this code.':'Opening a room…'}</div>
      ${code?`<button class="btn sm" id="lobbyCopy" style="margin-top:8px">Share code</button>`:''}${G.lobbyErr?`<button class="btn sm" id="lobbyRetry" style="margin-top:8px">Try again</button>`:''}</div>`+
-   pl.map((p,i)=>{ const f=NT.FAC[p.faction]; if(!p.net) return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(p.name)} <span class="small dim">${f.short}</span></b><span class="pill">${p.ai?'AI':'This device'}</span></div>`;
+   pl.map((p,i)=>{ const f=NT.FAC[p.faction]; if(!p.net) return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(p.name)} <span class="small dim">${f.short}</span></b><span class="pill">${p.ai?'AI':'This device'}</span><button class="btn sm" data-lsp="${i}" style="margin-left:6px">${p.ai?'Change':'Change species'}</button></div>`;
      const pr=NET.host.peers[i]; const ok=NET.host.connected(i);
-     return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(pr&&pr.name||'Open seat')} <span class="small dim">${f.short}${ok?(p.picked?' · chosen':' · choosing…'):''}</span></b><span class="pill" style="color:${ok?'#4fd07a':'#ffcf6a'}">${ok?'● Joined':'waiting…'}</span></div>`; }).join('')+
+     return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(pr&&pr.name||'Open seat')} <span class="small dim">${f.short}${ok?(p.picked?' · chosen':' · choosing…'):''}</span></b><span class="pill" style="color:${ok?'#4fd07a':'#ffcf6a'}">${ok?'● Joined':'waiting…'}</span>${ok?'':`<button class="btn sm ghost" data-lsp="${i}" style="margin-left:6px">Change</button>`}</div>`; }).join('')+
    `<div class="small dim" style="margin:6px 2px 10px">👁 Spectators: <b>${NET.host.specs.length}</b>${NET.host.specs.length?' ('+NET.host.specs.map(x=>esc(x.name)).join(', ')+')':''}. Anyone who joins after the seats are full watches the game.</div>
    <button class="btn gold" id="lobbyStart" ${all&&code?'':'disabled'}>Start game</button><button class="btn ghost" id="lobbyLocal">Start without them (empty seats become pass &amp; play)</button>`;
   const cp=$('#lobbyCopy'); if(cp) cp.onclick=()=>{ const t=`Join my Aurelion game! Room code: ${code}`; if(navigator.share) navigator.share({title:'Aurelion',text:t}).catch(()=>{}); else { try{ navigator.clipboard.writeText(code); }catch(e){} toast('Code copied'); } };
   const rt=$('#lobbyRetry'); if(rt) rt.onclick=()=>{ G.lobbyErr=null; NET.host.open().then(()=>renderLobby()).catch(e=>{ G.lobbyErr=e.message; renderLobby(); }); renderLobby(); };
+  b.querySelectorAll('[data-lsp]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.lsp; const taken=pl.filter((q,j)=>j!==i&&lobbyLocked(j)).map(q=>q.faction);
+    speciesBrowser(f=>{ const err=hostLobbyPick(i,f.id); if(err) toast('⚠ '+esc(err)); }, taken, pl[i].faction, pl[i].ai?'ASSIGN AN AI SPECIES':pl[i].net?'ASSIGN A SPECIES TO THIS SEAT':'CHOOSE YOUR SPECIES', (pl[i].ai||pl[i].net)?'Assign species:':'Play as'); });
   $('#lobbyStart').onclick=()=>{ startHosted(); };
   $('#lobbyLocal').onclick=()=>{ G.pendingPlayers.forEach((p,i)=>{ if(p.net&&!NET.host.connected(i)) p.net=false; }); if(G.pendingPlayers.some(p=>p.net)) startHosted(); else { NET.host.close(); G.mode='local'; newLocalGame(G.pendingPlayers,'local'); } };
 }
@@ -4810,9 +4867,13 @@ function guestAct(a){ G.sid=G.sid||Math.random().toString(36).slice(2,10); G.act
 function guestSync(){ if(Date.now()-(G.syncAsked||0)<1500) return; G.syncAsked=Date.now(); NET.guest.send({t:'sync'}); }
 function guestFlush(){ (G.outbox||[]).forEach(m=>NET.guest.send(m)); }
 async function guestReconnect(){ if(G.reconnecting||G.mode!=='guest'||!NET.guest.code) return; G.reconnecting=true; netBadge();
-  for(let i=0;i<20&&G.mode==='guest';i++){ try{ const w=await NET.guest.join(NET.guest.code,NET.guest.name); G.seat=w.seat>=0?w.seat:G.seat; G.heard=Date.now(); G.syncAsked=0; guestSync(); guestFlush(); toast('✓ Reconnected to the host'); break; }
-    catch(e){ if(i===0) toast('⚠ Connection lost. Reconnecting…',true); await new Promise(r=>setTimeout(r,3000)); } }
+  // keep trying for about 15 minutes so a host who drops can reopen the room and everyone comes back on their own
+  for(let i=0;i<200&&G.mode==='guest';i++){ try{ const w=await NET.guest.join(NET.guest.code,NET.guest.name); G.seat=w.seat>=0?w.seat:G.seat; G.heard=Date.now(); G.netV=0; G.syncAsked=0; guestSync(); guestFlush(); toast('✓ Reconnected to the host'); hostWaitBanner(false); break; }
+    catch(e){ if(i===0) toast('⚠ Connection lost. Reconnecting…',true); if(i===0) hostWaitBanner(true); await new Promise(r=>setTimeout(r,i<10?3000:5000)); } }
   G.reconnecting=false; netBadge(); }
+function hostWaitBanner(on){ let b=document.querySelector('#hostWait'); if(!on){ if(b) b.remove(); return; } if(b) return; b=document.createElement('div'); b.id='hostWait';
+  b.style.cssText='position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:60;background:#2a0f14ee;border:1px solid #ff8a80;border-radius:12px;padding:10px 14px;max-width:92vw;text-align:center';
+  b.innerHTML=`<b style="color:#ff8a80">The host has disconnected</b><div class="small">Waiting for them to come back to room <b>${esc(NET.guest.code||'')}</b>. The game will continue right where it left off.</div>`; document.body.appendChild(b); }
 function startWatchdog(){ clearInterval(G.wd); G.wd=setInterval(()=>{ if(G.mode!=='guest'||!G.s) return; const now=Date.now();
     if(!NET.guest.open||now-(G.heard||now)>9000){ guestReconnect(); return; }
     if(G.waitSince&&now-G.waitSince>4000){ guestFlush(); guestSync(); G.waitSince=now; } netBadge(); },2000); }
