@@ -284,6 +284,16 @@ table.spec th{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color
 table.spec td{padding:5px 4px;border-bottom:1px solid #ffffff0d;vertical-align:middle}
 table.spec td:not(:first-child),table.spec th:not(:first-child){text-align:center;white-space:nowrap}
 table.spec tr.dimr{opacity:.45}
+
+.die-w.tumbling{display:inline-block;animation:tumble .12s linear infinite;filter:blur(.4px) brightness(1.2)}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(14deg) translateY(-3px)}50%{transform:rotate(-10deg) translateY(1px)}75%{transform:rotate(8deg) translateY(-2px)}100%{transform:rotate(0) translateY(0)}}
+.die-w.pending{opacity:.35}
+.die-w.land{opacity:1;display:inline-block;animation:dieland .22s ease-out}
+.die-w.land-hit{opacity:1;display:inline-block;animation:diehit .38s ease-out}
+@keyframes dieland{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+@keyframes diehit{0%{transform:scale(1.6);filter:drop-shadow(0 0 10px #ff5a5a)}60%{transform:scale(.92)}100%{transform:scale(1);filter:drop-shadow(0 0 4px #ff5a5a88)}}
+.hitpop{display:inline-block;animation:hitpop .35s ease-out}
+@keyframes hitpop{0%{transform:scale(1.4);opacity:.3}100%{transform:scale(1);opacity:1}}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -295,7 +305,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.1 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.8 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2209,7 +2219,8 @@ function pay(s,p,amt,kind){
 function gainTG(s,p,n){ s.players[p].tg=Math.max(0,s.players[p].tg+n); }
 function drawAction(s,p,n){ const P=s.players[p];
   for(let i=0;i<n;i++){ if(!s.decks.act.length) s.decks.act=shuffle(s,ACTIONS.flatMap(a=>Array(a.n).fill(a.id))); P.hand.push(s.decks.act.pop()); }
-  const lim=7+(P.faction==='thaliss'?1:0)+(P.techs.includes('deepcover')?2:0)+fxNum(s,P.i,'hand'); while(P.hand.length>lim) P.hand.shift(); }
+  const lim=handLimit(s,P.i); while(P.hand.length>lim) P.hand.shift(); }
+function handLimit(s,p){ const P=s.players[p]; return 7+(P.faction==='thaliss'?1:0)+(P.techs.includes('deepcover')?2:0)+fxNum(s,p,'hand'); }
 function drawSecret(s,p){ if(s.decks.sec.length) s.players[p].secrets.push(s.decks.sec.pop()); }
 function gainTokens(s,p,n,pool){ s.players[p].cmd[pool||'tactic']+=n; }
 function gainVP(s,p,n,why){ const P=s.players[p]; P.vp+=n; log(s, `${P.name} gains ${n} VP — ${why}.`, p); ev(s,{type:'vp',p,n,why}); checkWin(s); }
@@ -2261,6 +2272,23 @@ function movableShips(s,p,target){
     && dist[u.hex] && dist[u.hex].d<=moveOf(s,u) && moveOf(s,u)>0);
 }
 // cargo that a move would leave stranded (no transport) in each origin system: {hex: n}
+// plain-language reasons why your ships can't move into a system (shown when you tap one that isn't highlighted)
+function moveBlockers(s,p,target){ const h=s.hexes[target]; const out=[]; if(!h) return out; const P=s.players[p];
+  const tokNote=k=>{ const x=s.hexes[k]; return x.envoy&&x.envoy.round===s.round&&x.envoy.by!==p?`${pname(s,x.envoy.by)} declared it an Envoy sanctuary this round, which placed your command token there`:'you already activated it this round'; };
+  if(h.tokens.includes(p)) out.push(`${hexLabel(s,target)} already has your command token: ${tokNote(target)}. A system can only be activated once per round.`);
+  if(h.anomaly==='pulsar') out.push('Ships can never enter a Pulsar.');
+  if(h.anomaly==='debris'&&!hasTech(s,p,'phase')) out.push('Ships can\'t enter a Debris Belt without the Phase Drive technology.');
+  if(s.laws.includes('demil')&&target===s.throneHex) out.push('The Demilitarized Zone law forbids moving ships into Aurelion.');
+  const mine=s.units.filter(u=>u.o===p&&!u.pl&&isShip(s,u)&&!isFighter(s,u)&&u.hex!==target);
+  if(!mine.length){ out.push('You have no ships (other than Interceptors) to move.'); return out; }
+  const dist=reach(s,p,target); const byHex={}; mine.forEach(u=>{ (byHex[u.hex]=byHex[u.hex]||[]).push(u); });
+  const near=Object.keys(byHex).sort((a,b)=>hexDist(s.hexes[a],h)-hexDist(s.hexes[b],h)).slice(0,3);
+  for(const k of near){ const us=byHex[k]; const best=Math.max(...us.map(u=>moveOf(s,u)));
+    if(s.hexes[k].tokens.includes(p)){ out.push(`Your ships in ${hexLabel(s,k)} can't move out: that system has your command token (${tokNote(k)}). Ships never leave a system holding your token.`); continue; }
+    if(!dist[k]){ out.push(`No open route from ${hexLabel(s,k)}: the way is blocked by enemy ships or an anomaly you can't cross.`); continue; }
+    if(dist[k].d>best) out.push(`Your ships in ${hexLabel(s,k)} can move ${best}, but ${hexLabel(s,target)} is ${dist[k].d} systems away${dist[k].d>hexDist(s.hexes[k],h)?' along the only open route':''}.`); }
+  if(!out.length) out.push('None of your ships can reach it this turn.');
+  return out; }
 function strandedBy(s,p,ids){ const set=new Set(ids); const out={}; const hexes=new Set(s.units.filter(u=>set.has(u.id)).map(u=>u.hex));
   for(const k of hexes){ const left=s.units.filter(u=>u.o===p&&u.hex===k&&!u.pl&&!set.has(u.id)&&(isFighter(s,u)||isGround(s,u)));
     const leftF=left.filter(u=>isFighter(s,u)).length, leftG=left.length-leftF; const over=leftG+Math.max(0,leftF-yardFighterBonus(s,p,k))-capacityIn(s,p,k,set); if(over>0) out[k]=over; }
@@ -2317,7 +2345,7 @@ JOBS.startRound=(s)=>{
 JOBS.pickNext=(s,j)=>{
   if(!j.order.length){ s.queue.unshift({k:'startAction'}); return; }
   const p=j.order.shift();
-  const opts=MANDATES.filter(m=>s.mandates[m.id]&&s.mandates[m.id].owner===null).map(m=>({label:`${m.n}. ${m.name}`+(s.mandates[m.id].bonus?` (+${s.mandates[m.id].bonus} TG)`:''), sub:m.primary, val:m.id}));
+  const opts=MANDATES.filter(m=>s.mandates[m.id]&&s.mandates[m.id].owner===null).map(m=>({label:`${m.n}. ${m.name}`+(s.mandates[m.id].bonus?` (+${s.mandates[m.id].bonus} TG)`:''), sub:m.primary, val:m.id, warn:primaryWarning(s,p,m.id,'pick')||undefined}));
   s.queue.unshift({k:'pickNext',order:j.order});
   choice(s,p,'pick',`${pname(s,p)}: choose a Mandate`,opts);
 };
@@ -2575,12 +2603,33 @@ function secondaryBlocked(s,p,m){ const P=s.players[p];
     case 'cartel': return (P.comm||0)<commValue(s,p) ? null : 'commodities are already full';
     case 'muster': { const hp=s.planets[P.homePlanet]; if(!hp||hp.owner!==p) return 'you do not control your home planet'; const lim=stat(s,p,'troop').limit||99; return s.units.filter(u=>u.o===p&&u.t==='troop').length<lim ? null : 'all your Troops are on the board'; }
     case 'dominion': return s.decks.sec.length ? null : 'the secret objective deck is empty';
+    case 'vanguard': return P.passed ? 'you have already passed this round' : null;
   } return null; }
 // warning shown before playing a mandate whose primary would do nothing for you right now
-function primaryWarning(s,p,m){
-  if(m==='foundry'&&!buildOpts(s,p,['shipyard','bulwark']).length) return `You have nowhere to build a Shipyard or Bulwark (${structNote(s,p)}), so Foundry's primary would do nothing.`;
-  if(m==='archive'&&!researchable(s,p).length) return 'There is no technology left for you to research.';
+// ctx 'pick' = choosing mandates in the Strategy Phase: only warn about things that can't change before you play it
+function primaryWarning(s,p,m,ctx){ const P=s.players[p]; const own=ownedPlanets(s,p);
+  if(ctx==='pick'&&!['foundry','archive'].includes(m)) return null;
+  switch(m){
+    case 'foundry': return buildOpts(s,p,['shipyard','bulwark']).length?null:`You have nowhere to build a Shipyard or Bulwark (${structNote(s,p)}), so Foundry's primary would do nothing.`;
+    case 'archive': return researchable(s,p).length?null:'There is no technology left for you to research, so Archive would do nothing for you.';
+    case 'envoy': return own.some(x=>x.exh)?null:'None of your planets are exhausted, so only the system lock helps you. The "ready 2 planets" part does nothing right now.';
+    case 'muster': { const hp=s.planets[P.homePlanet]; const tok=Object.values(s.hexes).some(h=>h.tokens.includes(p)); const parts=[]; if(!hp||hp.owner!==p) parts.push('you no longer control your home planet, so no Troops are placed'); if(!tok) parts.push('you have no command tokens on the board to take back'); return parts.length===2?'Muster would do nothing: '+parts.join(' and ')+'.':parts.length?'Part of Muster is wasted: '+parts[0]+'.':null; }
+    case 'insight': { const hes=P.faction==='hesperine'; const lead=s.players.filter(o=>o.i!==p).sort((a,b)=>hes?(b.tg-a.tg):(b.vp-a.vp||b.tg-a.tg))[0]; return lead&&lead.tg<1?`${lead.name} (the player you would take from) has no trade goods, so you only draw 2 Action cards.`:null; }
+    case 'dominion': { const pubs=(s.objectives||[]).filter(o=>!o.by.includes(p)&&objMet(s,p,o.id)); return pubs.length||s.planets[s.thronePlanet].owner===p?null:'You don\'t meet any public objective right now, so you only draw a secret objective.'; }
+  } return null; }
+// shown on the Follow prompt when following would help less than it sounds (blocked cases are never offered)
+function secondaryNote(s,p,m){ const P=s.players[p];
+  if(m==='envoy'){ const n=ownedPlanets(s,p).filter(x=>x.exh).length; return n===1?'Only 1 of your planets is exhausted, so only 1 gets readied.':null; }
+  if(m==='insight') return P.hand.length>=handLimit(s,p)?'Your hand is full, so drawing makes you discard your oldest card.':null;
+  if(m==='vanguard') return P.cmd.tactic<1?'You have no tactic tokens, so you can\'t take another tactical action to use the extra movement.':null;
   return null; }
+// warning before activating a system where you can't move, build or land anything
+function activationWarning(s,p,k){ const h=s.hexes[k]; if(!h) return null;
+  const mv=movableShips(s,p,k).filter(u=>!isFighter(s,u)&&!isGround(s,u)).length;
+  const land=shipsOf(s,p,k).length&&invadablePlanets(s,p,k).length&&groundInSpace(s,p,k).length;
+  const build=prodCapacity(s,p,k)>0&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u));
+  if(mv||land||build) return null;
+  return 'You can\'t do anything in this system: none of your ships can reach it, you have no Shipyard here, and no troops here can land. Activating it still spends a tactic token. (It does stop you moving ships out of it this round.)'; }
 function freeSecondary(P,m){ return m==='herald' || (m==='cartel'&&P.faction==='orrin') || (m==='insight'&&P.faction==='hesperine'); }
 function resolvePending(s,idx){
   const pd=s.pending.shift(); const opt=pd.opts[idx]; const v=opt?opt.val:null;
@@ -2598,9 +2647,16 @@ PRIMARY.herald=(s,p)=>{ s.speaker=p; gainTokens(s,p,2); if(s.players[p].faction=
 SECONDARY.herald=(s,p)=>{ if(pay(s,p,3,'inf')) gainTokens(s,p,1); };
 PRIMARY.envoy=(s,p)=>{ const opts=Object.values(s.hexes).filter(h=>h.home!==p).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
   chooseThen(s,p,'envoy','Envoy: choose a system to lock against all other players',opts); };
-CHOICE_HANDLERS.envoy=(s,p,k)=>{ const h=s.hexes[k]; s.players.forEach(o=>{ if(o.i!==p && !h.tokens.includes(o.i)) h.tokens.push(o.i); });
-  log(s,`${pname(s,p)} declares ${hexLabel(s,k)} an Envoy sanctuary.`,p); let n=2; for(const x of ownedPlanets(s,p).filter(x=>x.exh).sort((a,b)=>(b.res+b.inf)-(a.res+a.inf))){ if(n--<=0) break; x.exh=false; } };
-SECONDARY.envoy=(s,p)=>{ let n=2; for(const x of ownedPlanets(s,p).filter(x=>x.exh).sort((a,b)=>(b.res+b.inf)-(a.res+a.inf))){ if(n--<=0) break; x.exh=false; } };
+CHOICE_HANDLERS.envoy=(s,p,k)=>{ const h=s.hexes[k]; h.envoy={by:p,round:s.round}; s.players.forEach(o=>{ if(o.i!==p && !h.tokens.includes(o.i)) h.tokens.push(o.i); });
+  log(s,`${pname(s,p)} declares ${hexLabel(s,k)} an Envoy sanctuary.`,p); refreshPlanets(s,p,2,'Envoy'); };
+SECONDARY.envoy=(s,p)=>{ refreshPlanets(s,p,2,'Envoy'); };
+// ready up to n of your exhausted planets: you pick which, one at a time (best first in the list). If you have n or fewer, they all ready.
+function refreshPlanets(s,p,n,src){ const ex=ownedPlanets(s,p).filter(x=>x.exh).sort((a,b)=>(planetRes(s,b.id)+planetInf(s,b.id))-(planetRes(s,a.id)+planetInf(s,a.id)));
+  if(!ex.length||n<=0) return;
+  if(ex.length<=n){ ex.forEach(x=>x.exh=false); log(s,`${pname(s,p)} readies ${ex.map(x=>x.name).join(' and ')}.`,p); return; }
+  chooseThen(s,p,'readyOne',`${src}: choose a planet to ready (${n} left)`,ex.map(x=>({label:x.name,sub:`${planetRes(s,x.id)} resources · ${planetInf(s,x.id)} influence${x.trait?' · '+x.trait:''}`,val:x.id,hex:x.hex}))
+    .concat([{label:'Done',sub:'Stop readying planets',val:null}]),{left:n,src}); }
+CHOICE_HANDLERS.readyOne=(s,p,pid,ctx)=>{ if(!pid) return; const x=s.planets[pid]; if(x&&x.owner===p&&x.exh){ x.exh=false; log(s,`${pname(s,p)} readies ${x.name}.`,p); } refreshPlanets(s,p,(ctx.left||1)-1,ctx.src||'Ready'); };
 PRIMARY.cartel=(s,p)=>{ gainTG(s,p,3+(hasTech(s,p,'futures')?2:0)); s.players[p].comm=commValue(s,p); log(s,`${pname(s,p)} gains 3 trade goods and refills commodities.`,p); };
 SECONDARY.cartel=(s,p)=>{ s.players[p].comm=commValue(s,p); };
 function buildOpts(s,p,types){ const out=[]; for(const x of ownedPlanets(s,p)){ for(const t of types){
@@ -2638,8 +2694,8 @@ JOBS.secondaries=(s,j)=>{ const m=j.m; const n=s.players.length; const jobs=[];
 JOBS.askSecondary=(s,j)=>{ if(s.phase==='over') return; const P=s.players[j.p]; const m=MAN[j.m];
   const free = freeSecondary(P,j.m);
   if(!free && P.cmd.strat<1) return;
-  { const why=secondaryBlocked(s,j.p,j.m); if(why){ if(!P.ai) log(s,`${P.name} can't follow ${m.name}: ${why}.`,j.p); return; } }
-  choice(s,j.p,'secondary',`${P.name}: follow ${m.name}? ${free?'':'(costs 1 strategy token, you have '+P.cmd.strat+')'}`,[{label:'Follow',sub:m.secondary,val:true},{label:'Decline',val:false}],{m:j.m}); };
+  { const why=secondaryBlocked(s,j.p,j.m); if(why){ if(!P.ai){ log(s,`${P.name} can't follow ${m.name}: ${why}.`,j.p); ev(s,{type:'secSkip',p:j.p,m:j.m,why}); } return; } }
+  choice(s,j.p,'secondary',`${P.name}: follow ${m.name}? ${free?'':'(costs 1 strategy token, you have '+P.cmd.strat+')'}`,[{label:'Follow',sub:m.secondary,warn:secondaryNote(s,j.p,j.m)||undefined,val:true},{label:'Decline',val:false}],{m:j.m}); };
 
 // ---------- COMBAT ----------
 function hitsNeeded(s,o,t){ const st=stat(s,o,t); return st.combat; }
@@ -2688,7 +2744,7 @@ function rollSide(s,side,round){ const c=s.combat; const rolls=[]; let hits=0;
     const dice=c.mode==='space'?(st.dice||1):(st.gdice||1); const m=mod+(flagAura&&u.t!=='flagship'?1:0);
     for(let i=0;i<dice;i++){ const r=d10(s); const hit=r>=val-m; rolls.push({t:u.t,r,need:val-m,hit}); if(hit) hits++; } }
   return {rolls,hits}; }
-JOBS.cannonOffense=(s,j)=>{ const p=j.p, hex=j.hex; const rep={type:'cannon',hex,shots:[]};
+JOBS.cannonOffense=(s,j)=>{ const p=j.p, hex=j.hex; const rep={type:'cannon',hex,p,shots:[]};
   for(const o of s.players){ if(o.i===p||isAlly(s,p,o.i)) continue; if(s.players[p].faction==='nythal'||fxHas(s,p,'cloak')) continue;
     const bw=s.units.filter(u=>u.o===o.i&&u.t==='bulwark'&&(u.hex===hex||(stat(s,o.i,'bulwark').range&&neighbors(s,hex).includes(u.hex))));
     if(!bw.length||!shipsOf(s,p,hex).length) continue;
@@ -2696,7 +2752,7 @@ JOBS.cannonOffense=(s,j)=>{ const p=j.p, hex=j.hex; const rep={type:'cannon',hex
     s.combat={hex,mode:'space',a:p,d:o.i,mods:{}};
     const dead=assignHits(s,p,hits,'space'); s.combat=null;
     rep.shots.push({p:o.i,rolls,hits,dead:dead.map(u=>u.t)});
-    log(s,`${o.name}'s Bulwarks fire on ${pname(s,p)}: ${hits} hit(s).`,o.i);
+    log(s,`${o.name}'s Bulwarks fire on ${pname(s,p)}'s ships entering ${hexLabel(s,hex)}: ${hits} hit(s)${dead.length?', destroying '+dead.map(u=>stat(s,p,u.t).name).join(', '):''}.`,o.i);
     if(dead.length && !shipsOf(s,p,hex).length && enemyShipOwners(s,hex,o.i).length===0) o.evFlags.scorched=true;
   }
   if(rep.shots.length) ev(s,rep);
@@ -2859,7 +2915,7 @@ function doInvade(s,p,hex,alloc){ // alloc: {pid:[unitIds]}
 JOBS.landing=(s,j)=>{ const p=j.p, pl=s.planets[j.pid]; const hex=pl.hex; if(s.phase==='over') return;
   const defender=pl.owner; const defs=s.units.filter(u=>u.pl===pl.id&&u.o!==p&&isGround(s,u));
   const shielded=(s.units.some(u=>u.pl===pl.id&&u.t==='bulwark'&&u.o!==p) && !hasTech(s,p,'siege')) || (defender!==null&&defender>=0&&s.players[defender].faction==='brontar'&&s.units.some(u=>u.pl===pl.id&&u.t==='walker'));
-  const rep={type:'invasion',p,pid:pl.id,bomb:null,cannon:null};
+  const rep={type:'invasion',p,d:defender,pid:pl.id,bomb:null,cannon:null};
   // bombard
   if(defs.length && !shielded){ let hits=0; const rolls=[]; for(const u of shipsOf(s,p,hex)){ const st=stat(s,p,u.t); if(!st.bombard) continue; const need=st.bombard[0]-(hasTech(s,p,'siege')?1:0);
       for(let i=0;i<st.bombard[1]+(hasTech(s,p,'pyre')?1:0);i++){ const r=d10(s); rolls.push({t:u.t,r,need,hit:r>=need}); if(r>=need) hits++; } }
@@ -2869,8 +2925,9 @@ JOBS.landing=(s,j)=>{ const p=j.p, pl=s.planets[j.pid]; const hex=pl.hex; if(s.p
   landing.forEach(u=>u.pl=pl.id);
   // space cannon defense
   const bw=s.units.filter(u=>u.pl===pl.id&&u.t==='bulwark'&&u.o!==p);
-  if(bw.length && landing.length){ let hits=0; const rolls=[]; for(const b of bw){ const st=stat(s,b.o,'bulwark'); const r=d10(s); rolls.push({r,need:st.cannon[0],hit:r>=st.cannon[0]}); if(r>=st.cannon[0]) hits++; }
-    s.combat={hex,mode:'ground',a:p,d:defender,pl:pl.id,mods:{}}; const dead=assignHits(s,p,hits,'ground'); s.combat=null; rep.cannon={rolls,hits,dead:dead.map(u=>u.t)}; }
+  if(bw.length && landing.length){ let hits=0; const rolls=[]; for(const b of bw){ const st=stat(s,b.o,'bulwark'); for(let i=0;i<st.cannon[1];i++){ const r=d10(s); rolls.push({r,need:st.cannon[0],hit:r>=st.cannon[0]}); if(r>=st.cannon[0]) hits++; } }
+    s.combat={hex,mode:'ground',a:p,d:defender,pl:pl.id,mods:{}}; const dead=assignHits(s,p,hits,'ground'); s.combat=null; rep.cannon={rolls,hits,dead:dead.map(u=>u.t),by:bw[0].o};
+    log(s,`${pname(s,bw[0].o)}'s Bulwarks on ${pl.name} fire on the landing ${pname(s,p)} forces: ${hits} hit(s)${dead.length?', destroying '+dead.length+' unit'+(dead.length>1?'s':''):''}.`,bw[0].o); }
   ev(s,rep);
   const att=s.units.filter(u=>u.pl===pl.id&&u.o===p&&isGround(s,u)); const def=s.units.filter(u=>u.pl===pl.id&&u.o!==p&&isGround(s,u));
   if(!att.length) { log(s,`${pname(s,p)}'s landing on ${pl.name} is repelled.`,p); return; }
@@ -3067,7 +3124,7 @@ return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, he
   stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, secondaryBlocked, primaryWarning, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -3777,7 +3834,15 @@ function clampTarget(){ const lim=7.5*(((gameRef&&gameRef.mapR)||3)/3); const r=
 function keepUnder(anchor,cx,cy){ for(let i=0;i<2;i++){ const cur=groundLocal(cx,cy); if(!cur||!anchor) return; target.x+=anchor.x-cur.x; target.z+=anchor.z-cur.z; clampTarget(); } }
 function initInput(){ const c=R.domElement; const pts=new Map(); let pan=null, pinch=null, moved=false, lastTap=0;
   const mid=()=>{ const [a,b]=[...pts.values()]; return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y),ang:Math.atan2(b.y-a.y,b.x-a.x)}; };
-  c.addEventListener('pointerdown',e=>{ c.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=false; lastInput=performance.now(); anim=null;
+  // desktop: hold the scroll wheel (middle button) and drag to orbit. Left/right turns the map, up/down tilts it
+  let orbit=null;
+  c.addEventListener('mousedown',e=>{ if(e.button===1) e.preventDefault(); });
+  c.addEventListener('auxclick',e=>{ if(e.button===1) e.preventDefault(); });
+  c.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button===1){ e.preventDefault(); c.setPointerCapture(e.pointerId); orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch}; anim=null; lastInput=performance.now(); c.style.cursor='grabbing'; } },true);
+  c.addEventListener('pointermove',e=>{ if(!orbit||e.pointerId!==orbit.id) return; view.yaw=orbit.yaw+(e.clientX-orbit.x)*0.008; view.pitch=Math.max(0.3,Math.min(1.5,orbit.pitch-(e.clientY-orbit.y)*0.005)); lastInput=performance.now(); e.stopImmediatePropagation(); },true);
+  const endOrbit=e=>{ if(orbit&&e.pointerId===orbit.id){ orbit=null; c.style.cursor=''; e.stopImmediatePropagation(); } };
+  c.addEventListener('pointerup',endOrbit,true); c.addEventListener('pointercancel',endOrbit,true);
+  c.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button!==0) return; c.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); moved=false; lastInput=performance.now(); anim=null;
     if(pts.size===1) pan={x:e.clientX,y:e.clientY,anchor:groundLocal(e.clientX,e.clientY)};
     if(pts.size===2){ const m=mid(); pinch={d:m.d,dist:view.dist,ang:m.ang,yaw:view.yaw,anchor:groundLocal(m.x,m.y)}; pan=null; } });
   c.addEventListener('pointermove',e=>{ if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); lastInput=performance.now();
@@ -3978,7 +4043,7 @@ const CODEX = [
 <li><b>Action Phase</b>: rulers take turns in <b>initiative order</b> (lowest Mandate number goes first). On your turn you take ONE action. Turns continue until everyone has passed.</li>
 <li><b>Status Phase</b>: score objectives, reveal a new public objective, draw Action cards, gain 2 command tokens, remove board tokens, repair ships and ready planets.</li>
 <li><b>Council Phase</b>: only after someone has seized Aurelion. Two edicts are voted on each round.</li></ol>`},
-{id:'board', title:'Using the 3D Board', body:`<ul><li><b>One finger:</b> drag to pan around the galaxy.</li><li><b>Two fingers:</b> pinch to zoom toward that spot, and twist to rotate.</li><li><b>Double-tap a system</b> to fly in close.</li><li><b>Side buttons:</b> ⟲ ⟳ rotate, ⤒ ⤓ tilt, ＋ － zoom. ⌖ resets the view.</li><li>Labels show more detail as you zoom in. You can switch to the flat 2D map on the Rulers tab.</li></ul>`},
+{id:'board', title:'Using the 3D Board', body:`<ul><li><b>One finger:</b> drag to pan around the galaxy.</li><li><b>Two fingers:</b> pinch to zoom toward that spot, and twist to rotate.</li><li><b>Mouse:</b> drag to pan, scroll to zoom, and <b>hold the scroll wheel and drag</b> to rotate (left/right) and tilt (up/down).</li><li><b>Double-tap a system</b> to fly in close.</li><li><b>Side buttons:</b> ⟲ ⟳ rotate, ⤒ ⤓ tilt, ＋ － zoom. ⌖ resets the view.</li><li>Labels show more detail as you zoom in. You can switch to the flat 2D map on the Rulers tab.</li></ul>`},
 {id:'actions', title:'Your Turn: Actions', body:`
 <p>On your turn choose one:</p>
 <ul><li><b>Tactical action</b>: spend 1 tactic token to activate a system, then move, fight, invade and produce there (details below).</li>
@@ -4327,8 +4392,10 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
     else if(e.type==='activate'){ G.flash={hex:e.hex,color:s.players[e.p].color,until:performance.now()+900}; await wait(G.evq.length>8?120:380); }
     else if(e.type==='move'){ G.arrows={from:e.from,to:e.to,color:s.players[e.p].color,until:performance.now()+1100}; await wait(G.evq.length>8?150:550); }
     else if(e.type==='battle'){ if(involvesLocal(e)||G.settings.aiBattles) await battleView(e); else toast(`⚔ Battle at ${esc(NT.hexLabel(s,e.hex))}: ${e.winner==null?'mutual destruction':esc(NT.pname(s,e.winner))+' wins'}`); }
-    else if(e.type==='cannon'){ for(const sh of e.shots) toast(`💥 ${esc(NT.pname(s,sh.p))} Bulwarks: ${sh.hits} hit(s) ${sh.dead.length?'— lost '+sh.dead.map(t=>U[t]?U[t].name:t).join(', '):''}`); }
-    else if(e.type==='invasion'){ if(e.bomb) toast(`🔥 Bombardment of ${esc(s.planets[e.pid].name)}: ${e.bomb.hits} hit(s)`); if(e.cannon) toast(`🛡 ${esc(s.planets[e.pid].name)} defenses: ${e.cannon.hits} hit(s) on landing forces`); }
+    else if(e.type==='cannon'){ const mine=localSeats().includes(e.p)||e.shots.some(sh=>localSeats().includes(sh.p));
+      if(mine||G.settings.aiBattles) await volleyView('🛡 BULWARK FIRE',`Ships entering ${NT.hexLabel(s,e.hex)}`,e.shots.map(sh=>({who:sh.p,target:e.p,rolls:sh.rolls,hits:sh.hits,dead:sh.dead})));
+      else for(const sh of e.shots) toast(`🛡 ${esc(NT.pname(s,sh.p))} Bulwarks fire: ${sh.hits} hit(s) ${sh.dead.length?'— '+esc(NT.pname(s,e.p))+' loses '+sh.dead.map(t=>U[t]?U[t].name:t).join(', '):''}`); }
+    else if(e.type==='invasion'){ if(e.bomb) toast(`🔥 Bombardment of ${esc(s.planets[e.pid].name)}: ${e.bomb.hits} hit(s)`); if(e.cannon){ const mine=localSeats().includes(e.p)||localSeats().includes(e.cannon.by); if(mine||G.settings.aiBattles) await volleyView('🛡 PLANETARY DEFENSE',`Bulwarks on ${s.planets[e.pid].name} fire on the landing troops`,[{who:e.cannon.by,target:e.p,rolls:e.cannon.rolls,hits:e.cannon.hits,dead:e.cannon.dead}]); else toast(`🛡 ${esc(s.planets[e.pid].name)} defenses: ${e.cannon.hits} hit(s) on landing forces`); } }
     else if(e.type==='discovery'){ const d=NT.DISC[e.id]; if(localSeats().includes(e.p)) await new Promise(r=>modal(`${ART.asset('battle_6')?`<div style="margin:-16px -16px 10px;height:130px;border-radius:18px 18px 0 0;background:linear-gradient(0deg,#0a0d1f,transparent 60%),url(${ART.asset(e.id==='pirates'?'battle_7':e.id==='derelict'?'battle_4':'battle_6')}) center/cover"></div>`:''}<div class="disp gold small">DISCOVERY</div><h3>${d.name}</h3><p>${d.text}</p><button class="btn gold" data-close style="width:100%">Excellent</button>`,r)); else toast(`🔭 ${esc(NT.pname(s,e.p))} discovered ${d.name}`); }
     else if(e.type==='vp'){ toast(`★ ${esc(NT.pname(s,e.p))} +${e.n} VP — ${esc(e.why)}`,true); }
     else if(G.evq.length>5 && ['capture','tech','card','mandate','cannon','invasion'].includes(e.type)){ /* skip minor events during fast-forward; see Log */ }
@@ -4339,6 +4406,7 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
     else if(e.type==='edictResult'){ const ed=NT.EDI[e.id]; toast(`⚖ ${ed.name}: ${e.out.startsWith('p')?esc(NT.pname(s,+e.out.slice(1))):e.out.toUpperCase()}`,true); }
     else if(e.type==='card'){ toast(`🃏 ${esc(NT.pname(s,e.p))} played ${NT.ACT[e.id].name}`); }
     else if(e.type==='mandate'){ toast(`${ART.mandateArt(NT.MAN[e.m],22)} ${esc(NT.pname(s,e.p))} plays ${NT.MAN[e.m].name}`); }
+    else if(e.type==='secSkip'){ if(localSeats().includes(e.p)) toast(`You can't follow ${esc(NT.MAN[e.m].name)}: ${esc(e.why)}. No token spent.`); }
     else if(e.type==='seek'){ toast(`✦ ${esc(NT.pname(s,e.p))} seeks a species secret.`); }
     else if(e.type==='legacy'){ const f=NT.FAC[s.players[e.p].faction]; toast(`✦ ${esc(NT.pname(s,e.p))} unleashes ${esc(f.legacy)}!`,true); }
     else if(e.type==='win'){ await wait(600); victory(e.p); }
@@ -4405,7 +4473,7 @@ function specTable(fid,color,counts){ const src=specSource(fid); const f=NT.FAC[
   const hit=(v,d)=>v?`${v}+${d>1?` <span class="dim">×${d}</span>`:''}`:'—';
   const rows=SPEC_TYPES.map(t=>{ let st; try{ st=src.st(t); }catch(e){ return ''; } if(!st) return ''; const n=counts?counts[t]||0:null;
     const notes=[]; if(st.sustain2) notes.push('Absorbs 2 hits'); else if(st.sustain) notes.push('Sustain'); if(st.bombard) notes.push(`Bombard ${st.bombard[0]}+×${st.bombard[1]}`); if(st.flak) notes.push(`Flak ${st.flak[0]}+×${st.flak[1]}`);
-    if(st.cannon) notes.push(`Cannon ${st.cannon[0]}+×${st.cannon[1]}${st.range?' (adjacent too)':''}`); if(t==='shipyard') notes.push(`Builds up to planet res +${st.prod||2}`); if(st.fighter) notes.push('Needs capacity');
+    if(st.cannon) notes.push(`Cannon ${st.cannon[0]}+×${st.cannon[1]}${st.range?' (adjacent too)':''}`); if(t==='shipyard') notes.push(`Builds up to planet res +${st.prod||2}`); if(t==='bulwark') notes.push('Fires on enemy ships entering its system and on troops landing on its planet; blocks bombardment'); if(st.fighter) notes.push('Needs capacity');
     if(st.req) notes.push('Needs '+(NT.TECH[st.req]?NT.TECH[st.req].name:st.req));
     const cost=st.cost!=null?(st.per>1?`${st.cost} for ${st.per}`:st.cost):'—';
     const cmb=st.cls==='ground'?hit(st.ground,1)+' <span class="tiny dim">gnd</span>':st.cls==='struct'?'—':hit(st.combat,st.dice);
@@ -4429,14 +4497,48 @@ function battleView(e){ return new Promise(res=>{ const s=G.s; const pl=e.pl?s.p
     <div id="bres" style="text-align:center;margin:10px 0"></div><div class="row"><button class="btn ghost grow" id="bskip">Skip</button><button class="btn gold grow" id="bok" disabled>Continue</button></div>`);
   const R=m.querySelector('#rounds'); let i=0, skip=false; const done=()=>{ m.remove(); res(); };
   m.querySelector('#bskip').onclick=()=>{ skip=true; }; m.querySelector('#bok').onclick=done;
+  // pacing: every die tumbles, then lands one after another; hits and losses appear only after a side's dice have settled
+  // a side's dice all tumble together, then land one after another (big fleets land faster so a battle never drags)
+  const SPD={dramatic:{tumble:650,land:300,max:2600,side:500,dead:550,round:1100},normal:{tumble:280,land:120,max:1200,side:220,dead:250,round:600},fast:{tumble:0,land:0,max:0,side:0,dead:0,round:200}}[G.settings.dice||'dramatic'];
+  const pause=ms=>skip||!ms?Promise.resolve():wait(ms);
+  const rollSide=async(spans,rolls)=>{ if(!rolls.length) return; let live=true;
+    if(!skip&&SPD.tumble){ spans.forEach(sp=>{ sp.classList.remove('pending'); sp.classList.add('tumbling'); }); (async()=>{ while(live&&!skip){ spans.forEach((sp,k)=>{ if(sp.classList.contains('tumbling')) sp.innerHTML=ART.die(1+Math.floor(Math.random()*10),false,rolls[k].need); }); await wait(70); } })(); await pause(SPD.tumble); }
+    const gap=Math.min(SPD.land,SPD.max/rolls.length);
+    for(let k=0;k<rolls.length;k++){ const sp=spans[k], r=rolls[k]; sp.classList.remove('tumbling','pending'); sp.innerHTML=ART.die(r.r,r.hit,r.need); if(!skip) sp.classList.add(r.hit?'land-hit':'land'); await pause(gap); }
+    live=false; };
+  const deadName=t=>t==='warden'?'Warden':t==='wtroop'?'Sentinel':U[t].name;
   const step=async()=>{ for(const rd of e.rounds){ i++; const div=document.createElement('div'); div.className='card';
-      div.innerHTML=`<div class="small gold disp">${rd.flak?'FLAK BARRAGE':'ROUND '+(rd.flak?i:e.rounds[0].flak?i-1:i)}</div>`+[e.a,e.d].map(p=>{ const rolls=(rd.rolls[p]||[]); const dead=(rd.dead&&rd.dead[p===e.a?e.d:e.a])||[];
-        return `<div class="row wrap" style="margin-top:6px;gap:3px"><b class="small" style="color:${pcolor(p)};min-width:58px">${esc(NT.pname(s,p).slice(0,9))}</b>${rolls.map((r,k)=>`<span style="animation-delay:${k*60}ms" class="die-w">${ART.die(r.r,r.hit,r.need)}</span>`).join('')}<span class="small">→ ${(rd.hits&&rd.hits[p])||0} hit</span>${dead.length?`<span class="tiny" style="color:#ff8a80"> destroys ${dead.map(t=>t==='warden'?'Warden':t==='wtroop'?'Sentinel':U[t].name).join(', ')}</span>`:''}</div>`; }).join('');
-      R.appendChild(div); div.scrollIntoView({block:'nearest'}); if(!skip) await wait(650); }
+      const sides=[e.a,e.d];
+      div.innerHTML=`<div class="small gold disp">${rd.flak?'FLAK BARRAGE':'ROUND '+(rd.flak?i:e.rounds[0].flak?i-1:i)}</div>`+sides.map((p,si)=>{ const rolls=(rd.rolls[p]||[]);
+        return `<div class="row wrap" style="margin-top:6px;gap:3px" data-side="${si}"><b class="small" style="color:${pcolor(p)};min-width:58px">${esc(NT.pname(s,p).slice(0,9))}</b>${rolls.map((r,k)=>`<span class="die-w pending" data-k="${k}">${ART.die('?',false,r.need)}</span>`).join('')||'<span class="tiny dim">no dice</span>'}<span class="small hitc" style="visibility:hidden">→ ${(rd.hits&&rd.hits[p])||0} hit</span><span class="tiny deadc" style="color:#ff8a80;visibility:hidden"></span></div>`; }).join('');
+      R.appendChild(div); div.scrollIntoView({block:'nearest'});
+      for(let si=0;si<2;si++){ const p=sides[si]; const row=div.querySelector(`[data-side="${si}"]`); const rolls=rd.rolls[p]||[];
+        await rollSide([...row.querySelectorAll('[data-k]')],rolls);
+        const hc=row.querySelector('.hitc'); hc.style.visibility='visible'; if(!skip&&((rd.hits&&rd.hits[p])||0)>0) hc.classList.add('hitpop'); await pause(SPD.side); }
+      for(let si=0;si<2;si++){ const p=sides[si]; const dead=(rd.dead&&rd.dead[p===e.a?e.d:e.a])||[]; if(!dead.length) continue; const dc=div.querySelector(`[data-side="${si}"] .deadc`); dc.textContent=' destroys '+dead.map(deadName).join(', '); dc.style.visibility='visible'; if(!skip) dc.classList.add('hitpop'); await pause(SPD.dead); }
+      div.scrollIntoView({block:'nearest'}); await pause(SPD.round); }
     const w=e.winner; m.querySelector('#bres').innerHTML = w==null?'<b>Mutual destruction.</b>':`<b style="color:${pcolor(w)};font-size:18px" class="disp">${esc(NT.pname(s,w))} VICTORIOUS</b>`+`<div class="side" style="justify-content:center;margin-top:6px">${icons(w===e.a?e.end.a:e.end.d,pcolor(w))}</div>`;
     m.querySelector('#bok').disabled=false; m.querySelector('#bskip').style.display='none'; };
   step(); }); }
 
+// Bulwark volleys get their own short dice reveal so they are hard to miss
+function volleyView(title,sub,rows){ return new Promise(res=>{ const s=G.s; let skip=false;
+  const SPD={dramatic:{tumble:600,land:280,max:2200,end:500},normal:{tumble:260,land:110,max:1000,end:250},fast:{tumble:0,land:0,max:0,end:0}}[G.settings.dice||'dramatic'];
+  const pause=ms=>skip||!ms?Promise.resolve():wait(ms);
+  const m=modal(`<div class="disp small" style="text-align:center;color:#9fd4ff">${title}</div><h3 style="text-align:center;margin:4px 0 10px">${esc(sub)}</h3><div id="vrows"></div>
+    <div class="tiny dim" style="margin:6px 0">Bulwarks fire at enemy ships entering their system (and nearby systems with long-range upgrades), and at troops landing on their planet.</div><div class="row"><button class="btn ghost grow" id="vskip">Skip</button><button class="btn gold grow" id="vok" disabled>Continue</button></div>`);
+  m.querySelector('#vskip').onclick=()=>{ skip=true; }; m.querySelector('#vok').onclick=()=>{ m.remove(); res(); };
+  const V=m.querySelector('#vrows');
+  (async()=>{ for(const r of rows){ const d=document.createElement('div'); d.className='card';
+      d.innerHTML=`<div class="row" style="gap:6px">${r.who>=0?ART.emblem(s.players[r.who].faction,pcolor(r.who),26):''}<b class="small" style="color:${pcolor(r.who)}">${esc(NT.pname(s,r.who))}</b><span class="small dim">fires on ${esc(NT.pname(s,r.target))}</span></div>
+        <div class="row wrap" style="gap:3px;margin-top:6px">${r.rolls.map((x,k)=>`<span class="die-w pending" data-k="${k}">${ART.die('?',false,x.need)}</span>`).join('')}<span class="small hitc" style="visibility:hidden">→ ${r.hits} hit${r.hits===1?'':'s'}</span></div>
+        <div class="tiny deadc" style="color:#ff8a80;visibility:hidden;margin-top:4px">${r.dead&&r.dead.length?esc(NT.pname(s,r.target))+' loses '+r.dead.map(t=>U[t]?U[t].name:t).join(', '):'No losses'}</div>`;
+      V.appendChild(d); const spans=[...d.querySelectorAll('[data-k]')]; let live=true;
+      if(!skip&&SPD.tumble){ spans.forEach(sp=>{ sp.classList.remove('pending'); sp.classList.add('tumbling'); }); (async()=>{ while(live&&!skip){ spans.forEach((sp,k)=>{ if(sp.classList.contains('tumbling')) sp.innerHTML=ART.die(1+Math.floor(Math.random()*10),false,r.rolls[k].need); }); await wait(70); } })(); await pause(SPD.tumble); }
+      const gap=Math.min(SPD.land,SPD.max/Math.max(1,r.rolls.length));
+      for(let k=0;k<r.rolls.length;k++){ const x=r.rolls[k], sp=spans[k]; sp.classList.remove('tumbling','pending'); sp.innerHTML=ART.die(x.r,x.hit,x.need); if(!skip) sp.classList.add(x.hit?'land-hit':'land'); await pause(gap); }
+      live=false; d.querySelector('.hitc').style.visibility='visible'; await pause(SPD.end); const dc=d.querySelector('.deadc'); dc.style.visibility='visible'; if(!skip&&r.dead&&r.dead.length) dc.classList.add('hitpop'); await pause(SPD.end); }
+    m.querySelector('#vok').disabled=false; m.querySelector('#vskip').style.display='none'; })(); }); }
 function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction];
   modal(`<div style="text-align:center">${ART.emblem(f.id,f.color,120)}<div class="disp gold">THE THRONE OF AURELION IS CLAIMED</div><h2 style="color:${f.color}">${esc(P.name)}</h2><p class="dim">${f.name} · Round ${s.round}</p>
   ${s.players.slice().sort((a,b)=>b.vp-a.vp).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.vp} VP</b></div>`).join('')}
@@ -4459,6 +4561,11 @@ function pixelToHex(x,y){ const q=(SQ3/3*x - y/3)/HS, r=(2/3*y)/HS; let rx=Math.
   if(dx>dy&&dx>dz) rx=-ry-rz; else if(dy>dz) ry=-rx-rz; return NT.key(rx,ry); }
 function hexPathW(g,cx,cy,r){ g.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/180*(60*i-30); g.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a)); } g.closePath(); }
 function planetSlots(n){ return n===1?[{x:-0.08,y:-0.18,r:0.3}]:[{x:-0.3,y:-0.22,r:0.22},{x:0.3,y:0.02,r:0.2}]; }
+function buildBlockers(p,k){ const s=G.s; const h=s.hexes[k]; const out=[]; if(h.tokens.includes(p)) out.push(`${NT.hexLabel(s,k)} already has your command token this round.`);
+  if(!s.units.some(u=>u.o===p&&u.hex===k&&u.t==='shipyard')) out.push('You have no Shipyard in this system.');
+  else if(NT.prodCapacity(s,p,k)<=0) out.push('Your Shipyard here can\'t produce anything right now.');
+  if(s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&NT.isShip(s,u))) out.push('Enemy ships are in this system, so you can\'t build until they are gone.');
+  return out; }
 function selectableHexes(){ const s=G.s; const p=activeLocal();
   if(G.mapMode==='activate'){ let ks=Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&s.hexes[k].anomaly!=='pulsar');
     if(G.tacIntent==='move'){ const ok=new Set(moveTargets(p).map(x=>x.k)); ks=ks.filter(k=>ok.has(k)); } if(G.tacIntent==='build') ks=buildHexes(p); return ks; }
@@ -4541,9 +4648,14 @@ function initMapInput(){ const c=mapCanvas; const pts=new Map(); let start=null,
 }
 function tapHex(k){ const s=G.s; if(!s.hexes[k]) return; G.selHex=k;
   const p=activeLocal();
-  if(G.mapMode==='activate'){ if(selectableHexes().includes(k)){ G.actHex=k; render(); return; } }
+  if(G.mapMode==='activate'){ if(selectableHexes().includes(k)){ G.actHex=k; render(); return; }
+    // explain why this system isn't available
+    const p=activeLocal(); if(p!=null){ const why=G.tacIntent==='build'?buildBlockers(p,k):NT.moveBlockers(s,p,k);
+      if(why.length){ modal(`<div class="disp small" style="color:#ff8a80">⚠ CAN'T ${G.tacIntent==='build'?'BUILD':'MOVE'} HERE</div><h3 style="margin:4px 0">${esc(NT.hexLabel(s,k))}</h3>${why.map(w=>`<p class="small">• ${esc(w)}</p>`).join('')}<button class="btn gold" data-close style="width:100%">OK</button>`); return; } } }
   if(s.pending.length&&p!==null){ const i=s.pending[0].opts.findIndex(o=>o.hex===k); if(i>=0){ confirmOpt(i); return; } }
   hexInfo(k); }
+// generic 'this won't help you' check before a choice goes through
+function warnConfirm(title,warn,go,okLabel){ const m=modal(`<div class="disp small" style="color:#ff8a80">⚠ HEADS UP</div><h3 style="margin:4px 0">${esc(title)}</h3><p class="small">${esc(warn)}</p><div class="row" style="margin-top:12px"><button class="btn ghost grow" data-close>Go back</button><button class="btn gold grow" id="wcOk">${esc(okLabel||'Do it anyway')}</button></div>`); m.querySelector('#wcOk').onclick=()=>{ m.remove(); go(); }; }
 function confirmOpt(i){ const o=G.s.pending[0].opts[i]; const m=modal(`<p class="prompt">${esc(G.s.pending[0].prompt)}</p><div class="card"><b>${esc(o.label)}</b>${o.sub?`<div class="small dim">${esc(o.sub)}</div>`:''}</div><div class="row" style="margin-top:12px"><button class="btn ghost grow" data-close>Cancel</button><button class="btn gold grow" id="cok">Confirm</button></div>`);
   m.querySelector('#cok').onclick=()=>{ m.remove(); send({type:'choose',i}); }; }
 function hexInfo(k){ const s=G.s; const h=s.hexes[k];
@@ -4582,7 +4694,13 @@ function renderSheet(){ const s=G.s; const b=$('#sheetBody'); const ap=activeLoc
   else if(ap===null){ const w=waitingFor(); const P=w!=null&&w>=0?s.players[w]:null;
     html=`<div class="row" style="padding:6px 0">${P?ART.emblem(P.faction,P.color,30):''}<div class="grow"><b>${P?esc(P.name):'…'}</b><div class="small dim">${P&&P.net?'is deciding on their device…':G.playing?'Resolving…':'is thinking…'}</div></div></div>`; }
   else if(s.pending.length){ html=renderPending(s.pending[0]); }
-  else if(s.await){ const k=s.await.kind; if(k==='move'&&G.autoSkipMove&&s.await.p===ap){ G.autoSkipMove=false; html='<p class="prompt">Skipping movement…</p>'; setTimeout(()=>send({type:'move',ids:[]}),0); b.innerHTML=html; return; } if(k!=='move') G.autoSkipMove=false; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
+  else if(s.await){ const k=s.await.kind;
+    // carry out the rest of a planned Move/Build once the system is activated
+    if(G.plan&&s.await.p===G.plan.p&&s.await.p===ap&&s.await.hex===G.plan.hex){
+      if(k==='move'&&G.plan.ids){ const ids=G.plan.ids; delete G.plan.ids; if(!G.plan.items) G.plan=null; b.innerHTML='<p class="prompt">Moving your fleet…</p>'; setTimeout(()=>send({type:'move',ids}),0); return; }
+      if(k==='produce'&&G.plan.items){ const items=G.plan.items; G.plan=null; b.innerHTML='<p class="prompt">Building…</p>'; setTimeout(()=>send({type:'produce',items}),0); return; } }
+    if(G.plan&&(s.await.p!==G.plan.p||k==='action')&&!(k==='move'||k==='produce'||k==='busy')) G.plan=null;
+    if(k==='move'&&G.autoSkipMove&&s.await.p===ap){ G.autoSkipMove=false; html='<p class="prompt">Skipping movement…</p>'; setTimeout(()=>send({type:'move',ids:[]}),0); b.innerHTML=html; return; } if(k!=='move') G.autoSkipMove=false; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
   b.innerHTML=html; bindSheet(); }
 function diceRow(rolls){ return (rolls||[]).map(d=>`<span class="die ${d.hit?'hit':''}" title="needs ${d.need}+">${d.r}</span>`).join('')||'<span class="tiny dim">no dice</span>'; }
 function forceLine(c,col,fid){ return Object.entries(c||{}).map(([t,n])=>`<span class="row" style="gap:2px;display:inline-flex;margin-right:6px"><img src="${iconURL(t,col)}" style="width:20px;height:20px">${n}</span>`).join('')||'<span class="tiny dim">none</span>'; }
@@ -4596,7 +4714,7 @@ function renderRoll(pd){ const s=G.s; const x=pd.ctx; const me_=s.players[x.side
     <div class="card"><div class="small"><b style="color:${me_.color}">Your forces</b></div><div style="margin:3px 0 6px">${forceLine(x.mine,me_.color)}</div><div class="small"><b style="color:${fcol}">Enemy</b></div><div style="margin-top:3px">${forceLine(x.theirs,fcol)}</div></div>
     <button class="btn gold rollbtn" data-opt="0">🎲 Roll the dice</button>`; }
 function renderPending(pd){ const s=G.s; let extra=''; if(pd.kind==='roll') return renderRoll(pd);
-  if(pd.kind==='pick'){ return `<p class="prompt">${esc(pd.prompt)}</p>`+pd.opts.map((o,i)=>{ const m=NT.MAN[o.val]; return `<button class="btn opt" data-opt="${i}"><div class="row">${ART.mandateArt(m,44)}<div class="grow"><b>${esc(o.label)}</b><span class="s"><b>Primary:</b> ${m.primary}</span><span class="s"><b>Secondary:</b> ${m.secondary}</span></div></div></button>`; }).join(''); }
+  if(pd.kind==='pick'){ return `<p class="prompt">${esc(pd.prompt)}</p>`+pd.opts.map((o,i)=>{ const m=NT.MAN[o.val]; return `<button class="btn opt" data-opt="${i}" ${o.warn?'style="border-color:#ff8a8088"':''}><div class="row">${ART.mandateArt(m,44)}<div class="grow"><b>${esc(o.label)}</b><span class="s"><b>Primary:</b> ${m.primary}</span><span class="s"><b>Secondary:</b> ${m.secondary}</span>${o.warn?`<span class="s" style="color:#ff8a80">⚠ ${esc(o.warn)}</span>`:''}</div></div></button>`; }).join(''); }
   if(pd.kind==='vote'){ const e=NT.EDI[pd.ctx.edict]; extra=`<div class="card" style="margin-bottom:8px"><div class="disp tiny gold">${e.type.toUpperCase()}</div><b>${e.name}</b><div class="small"><b>For:</b> ${e.forT}</div>${e.againstT?`<div class="small"><b>Against:</b> ${e.againstT}</div>`:''}</div>`; }
   if(pd.kind==='combatCard'||pd.kind==='retreat'){ extra=`<div class="small dim" style="margin-bottom:6px">${s.combat?esc(NT.hexLabel(s,s.combat.hex)):''}</div>`; }
   const hasHex=pd.opts.some(o=>o.hex);
@@ -4604,8 +4722,19 @@ function renderPending(pd){ const s=G.s; let extra=''; if(pd.kind==='roll') retu
   if(conf&&G.pickedKey!==pd.prompt+'|'+(s.evSeq||0)){ G.pickedKey=pd.prompt+'|'+(s.evSeq||0); G.picked=null; }
   if(conf) return `<p class="prompt">${esc(pd.prompt)}</p>${extra}<div class="tiny dim" style="margin-bottom:6px">Tap a technology to select it, then confirm.</div>`+pd.opts.map((o,i)=>`<button class="btn opt ${G.picked===i?'picked':''}" data-opt="${i}" ${o.color?`style="border-color:${o.color}"`:''}>${esc(o.label)}${o.sub?`<span class="s">${esc(o.sub)}</span>`:''}</button>`).join('')
     +`<button class="btn gold" id="optConfirm" style="width:100%;margin-top:8px" ${G.picked==null?'disabled':''}>${G.picked==null?'Select a technology':'✔ Confirm: '+esc(pd.opts[G.picked].label)}</button>`;
-  return `<p class="prompt">${esc(pd.prompt)}</p>${extra}${hasHex?'<div class="small" style="color:var(--cyan);margin-bottom:6px">Tap a highlighted system on the map, or choose below.</div>':''}`+pd.opts.map((o,i)=>`<button class="btn opt" data-opt="${i}" ${o.color?`style="border-color:${o.color}"`:''}>${esc(o.label)}${o.sub?`<span class="s">${esc(o.sub)}</span>`:''}</button>`).join(''); }
+  return `<p class="prompt">${esc(pd.prompt)}</p>${extra}${hasHex?'<div class="small" style="color:var(--cyan);margin-bottom:6px">Tap a highlighted system on the map, or choose below.</div>':''}`+pd.opts.map((o,i)=>`<button class="btn opt" data-opt="${i}" ${o.color?`style="border-color:${o.color}"`:o.warn?'style="border-color:#ff8a8088"':''}>${esc(o.label)}${o.sub?`<span class="s">${esc(o.sub)}</span>`:''}${o.warn?`<span class="s" style="color:#ff8a80">⚠ ${esc(o.warn)}</span>`:''}</button>`).join(''); }
 function renderActionMenu(p){ const s=G.s; const P=s.players[p];
+  // plan first, spend later: Move and Build show the whole order before the tactic token is used
+  if(G.mapMode==='activate'&&G.actHex&&(G.tacIntent==='move'||G.tacIntent==='build')){ const k=G.actHex; const P=s.players[p];
+    const tok=`<span class="pill">⚑ uses 1 of ${P.cmd.tactic} tactic token${P.cmd.tactic===1?'':'s'}</span>`;
+    const back=`<button class="btn ghost grow" data-a="cancelAct">Cancel</button>`;
+    if(G.tacIntent==='move'){ preselectMove(p,k); const b=moveBody(p,k); const yard=NT.prodCapacity(s,p,k);
+      return `<p class="prompt">🚀 Move into ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}<button class="btn sm ghost" data-a="mvClear">Clear</button><button class="btn sm ghost" data-a="mvReset">Reset</button></div>
+        <div class="tiny dim">Choose what goes. Nothing is spent until you tap Move. Tap another highlighted system to change the destination.${NT.invadablePlanets(s,p,k).length?' Troops you bring can invade after any space battle.':''}${yard?' You can also build here afterward.':''}</div>${b.html}
+        <div class="row" style="margin-top:6px">${back}<button class="btn gold grow" data-a="planMove" ${b.err||!b.n?'disabled':''}>🚀 Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
+    if(G.prodHex!==k){ G.prodHex=k; G.prod={}; } const b=prodBody(p,k);
+    return `<p class="prompt">🏭 Build at ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}</div><div class="tiny dim">Choose what to build. Nothing is spent until you tap Build. Movement is skipped for this action.</div>${b.html}
+      <div class="row" style="margin-top:6px">${back}<button class="btn gold grow" data-a="planBuild" ${b.err||!b.count?'disabled':''}>🏭 Build${b.count?' '+b.count+' unit'+(b.count>1?'s':''):''}</button></div>`; }
   if(G.mapMode==='activate'){ const k=G.actHex; let info='<p class="small" style="color:var(--cyan)">Tap the system to activate.</p>';
     if(k){ const mv=NT.movableShips(s,p,k); const yard=NT.prodCapacity(s,p,k); const useless=!mv.length&&!yard&&!(NT.shipsOf(s,p,k).length&&NT.invadablePlanets(s,p,k).length&&NT.groundInSpace(s,p,k).length);
       info=`<div class="card"><b>${esc(NT.hexLabel(s,k))}</b><div class="small dim">${mv.length} of your ships can reach · ${yard?'Shipyard: produce up to '+yard:'no production here'}</div><div class="small" style="margin-top:3px">${esc(hexNote(s,p,k))}</div>${useless?'<div class="small" style="color:#ff8a80;margin-top:4px">⚠ Nothing of yours can move in, land or build here. Activating only spends a token (it does lock the system).</div>':''}</div>`; }
@@ -4625,24 +4754,31 @@ function renderActionMenu(p){ const s=G.s; const P=s.players[p];
    ${unused.length?'<div class="tiny dim" style="margin-top:6px">You must use every Mandate before passing.</div>':''}`; }
 
 function stepper(key,val,max){ return `<div class="stepper"><button data-st="${key}" data-d="-1" ${val<=0?'disabled':''}>−</button><b>${val}</b><button data-st="${key}" data-d="1" ${val>=max?'disabled':''}>+</button></div>`; }
-function moveModel(p){ const s=G.s; const k=s.await.hex; const movers=NT.movableShips(s,p,k); const origins={};
+function moveModel(p,hex){ const s=G.s; const k=hex||s.await.hex; const movers=NT.movableShips(s,p,k); const origins={};
   for(const u of movers){ const o=(origins[u.hex]=origins[u.hex]||{ships:{},cargo:{}}); (o.ships[u.t]=o.ships[u.t]||[]).push(u); }
   for(const o in origins){ const cargo=s.units.filter(u=>u.o===p&&u.hex===o&&(NT.isFighter(s,u)||NT.isGround(s,u))&&(!u.pl||s.planets[u.pl].owner===p)); cargo.sort((a,b)=>(a.pl?1:0)-(b.pl?1:0)); for(const u of cargo) (origins[o].cargo[u.t]=origins[o].cargo[u.t]||[]).push(u); }
   return origins; }
-function moveIds(p){ const om=moveModel(p); const ids=[]; for(const o in G.mv){ const sel=G.mv[o]; const m=om[o]; if(!m) continue; for(const t in sel){ const n=sel[t]; const pool=(m.ships[t]||m.cargo[t]||[]); for(let i=0;i<n&&i<pool.length;i++) ids.push(pool[i].id); } } return ids; }
-function renderMove(p){ const s=G.s; const k=s.await.hex; const om=moveModel(p); const P=s.players[p];
-  let html=`<p class="prompt">Move into ${esc(NT.hexLabel(s,k))}</p><div class="small dim">Fleet pool ${P.cmd.fleet} · already there: ${NT.fleetCount(s,p,k)}</div>`;
+// sensible starting selection: every ship that can reach, plus as much cargo as fits (troops first if there is something to invade)
+function preselectMove(p,k){ const s=G.s; if(G.mvHex===k) return; G.mvHex=k; G.mv={}; const om=moveModel(p,k); const inv=NT.invadablePlanets(s,p,k).length>0;
+  for(const o in om){ const sel=G.mv[o]={}; let cap=0; for(const t in om[o].ships){ sel[t]=om[o].ships[t].length; cap+=sel[t]*(NT.stat(s,p,t).cap||0); }
+    const order=inv?['troop','walker','interceptor']:['interceptor','troop','walker'];
+    for(const t of order){ const pool=(om[o].cargo[t]||[]).filter(u=>!u.pl); const n=Math.min(pool.length,cap); if(n>0){ sel[t]=n; cap-=n; } } } }
+function moveIds(p,hex){ const om=moveModel(p,hex); const ids=[]; for(const o in G.mv){ const sel=G.mv[o]; const m=om[o]; if(!m) continue; for(const t in sel){ const n=sel[t]; const pool=(m.ships[t]||m.cargo[t]||[]); for(let i=0;i<n&&i<pool.length;i++) ids.push(pool[i].id); } } return ids; }
+function renderMove(p){ const s=G.s; const k=s.await.hex; preselectMove(p,k); const b=moveBody(p,k);
+  return `<p class="prompt">Move into ${esc(NT.hexLabel(s,k))}</p>${b.html}<div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${b.err?'disabled':''}>Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
+function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[p];
+  let html=`<div class="small dim">Fleet pool ${P.cmd.fleet} · already there: ${NT.fleetCount(s,p,k)}</div>`;
   if(!Object.keys(om).length) html+=`<p class="small">No ships can reach this system. You may still continue (to produce, for example).</p>`;
   for(const o in om){ const sel=G.mv[o]=G.mv[o]||{}; let cap=0; for(const t in om[o].ships) cap+=(sel[t]||0)*(NT.stat(s,p,t).cap||0); let used=0; for(const t in om[o].cargo) used+=sel[t]||0;
     html+=`<div class="card" style="margin-top:8px"><div class="row"><b class="grow">${esc(NT.hexLabel(s,o))}</b><button class="btn sm" data-all="${o}">All</button></div>`;
     for(const t in om[o].ships){ const n=om[o].ships[t].length; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small"><b>${NT.stat(s,p,t).name}</b> <span class="dim">×${n} · move ${NT.stat(s,p,t).move}${NT.stat(s,p,t).cap?' · cap '+NT.stat(s,p,t).cap:''}</span></div>${stepper(o+'|'+t,sel[t]||0,n)}</div>`; }
     for(const t in om[o].cargo){ const n=om[o].cargo[t].length; const cur=sel[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small"><b>${U[t].name}</b> <span class="dim">×${n} (cargo)</span></div>${stepper(o+'|'+t,cur,Math.min(n,cur+cap-used))}</div>`; }
     html+=`<div class="tiny dim">Capacity used ${used}/${cap}</div></div>`; }
-  const err=NT.validateMove(s,p,k,moveIds(p)); G.lastErr=err||'';
-  const strand=err?{}:NT.strandedBy(s,p,moveIds(p)); const sk=Object.keys(strand);
+  const ids=moveIds(p,k); const err=NT.validateMove(s,p,k,ids); G.lastErr=err||'';
+  const strand=err?{}:NT.strandedBy(s,p,ids); const sk=Object.keys(strand);
   const warn=sk.length?`<div class="small" style="color:#ffb86b;margin:6px 0">⚠ ${sk.map(h=>`${strand[h]} Interceptor/Troop unit${strand[h]>1?'s':''} left in ${esc(NT.hexLabel(s,h))} will have no carrier space and be lost.`).join(' ')} Take them along (add carriers or cargo above) to keep them.</div>`:'';
-  html+=`${warn}<div class="err">${esc(G.lastErr)}</div><div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${err?'disabled':''}>Move</button></div>`;
-  return html; }
+  html+=`${warn}<div class="err">${esc(G.lastErr)}</div>`;
+  return {html,err,n:ids.length}; }
 function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const gr=NT.groundInSpace(s,p,k); const tot={}; gr.forEach(u=>tot[u.t]=(tot[u.t]||0)+1);
   const planets=NT.invadablePlanets(s,p,k);
   if(!G.inv.init){ G.inv={init:true}; const plan=NT_AI.planInvade(s,p,k); for(const pid of planets){ G.inv[pid]={}; for(const id of (plan[pid]||[])){ const u=s.units.find(x=>x.id===id); G.inv[pid][u.t]=(G.inv[pid][u.t]||0)+1; } } }
@@ -4653,37 +4789,45 @@ function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]
     for(const t in tot){ const cur=(G.inv[pid]||{})[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small">${U[t].name}</div>${stepper('inv|'+pid+'|'+t,cur,cur+tot[t]-usedT(t))}</div>`; }
     html+='</div>'; }
   html+=`<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="invSkip">Stay in orbit</button><button class="btn gold grow" data-a="invGo">Land forces</button></div>`; return html; }
-function renderProduce(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k);
+function renderProduce(p){ const s=G.s; const k=s.await.hex; const b=prodBody(p,k);
+  return `<p class="prompt">Production at ${esc(NT.hexLabel(s,k))}</p>`+b.html+`<div class="row"><button class="btn ghost grow" data-a="prodSkip">Build nothing</button><button class="btn gold grow" data-a="prodGo" ${(b.err||!b.count)?'disabled':''}>Build</button></div>`; }
+function prodBody(p,k){ const s=G.s; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k);
   const types=['troop','walker','interceptor','escort','cruiser','carrier','dread','flagship','bastion'].filter(t=>t!=='bastion'||NT.hasTech(s,p,'annihilator'));
   const {cost,count}=NT.prodCost(s,p,G.prod); const err=count?NT.validateProduce(s,p,k,G.prod):null;
-  let html=`<p class="prompt">Production at ${esc(NT.hexLabel(s,k))}</p><div class="row wrap small"><span class="pill">Units ${count}/${cap}</span><span class="pill gold">Cost ${cost} / ${NT.avail(s,p,'res')} ⬢</span><button class="btn sm" data-a="prodSuggest">Suggest</button></div>`;
+  let html=`<div class="row wrap small"><span class="pill">Units ${count}/${cap}</span><span class="pill gold">Cost ${cost} / ${NT.avail(s,p,'res')} ⬢</span><button class="btn sm" data-a="prodSuggest">Suggest</button></div>`;
   for(const t of types){ const st=NT.stat(s,p,t); const per=st.per||1; const cur=G.prod[t]||0; const have=s.units.filter(u=>u.o===p&&u.t===t).length;
     const ph=ART.unitPhoto(t,P.faction);
     html+=`<div class="urow">${ph?`<img src="${ph}" style="width:52px;height:40px;object-fit:contain">`:`<img src="${iconURL(t,P.color)}">`}<div class="grow small"><b>${st.name}</b> <span class="dim">${st.cost}⬢${per>1?' for '+per:''} · ${st.cls==='ground'?'ground '+st.ground:'hit '+st.combat+(st.dice>1?'×'+st.dice:'')}${st.sustain?' · sustain':''}${st.cap?' · cap '+st.cap:''} · ${have}/${st.limit}</span></div>${stepper('prod|'+t+'|'+per,cur,99)}</div>`; }
-  html+=`<div class="err">${esc(err||'')}</div><div class="row"><button class="btn ghost grow" data-a="prodSkip">Build nothing</button><button class="btn gold grow" data-a="prodGo" ${(err||!count)?'disabled':''}>Build</button></div>`; return html; }
+  html+=`<div class="err">${esc(err||'')}</div>`; return {html,err,count}; }
 
 function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
-  b.querySelectorAll('[data-opt]').forEach(x=>x.onclick=()=>{ if(G.confirmOpt&&!x.classList.contains('rollbtn')){ G.picked=+x.dataset.opt; render(); return; } send({type:'choose',i:+x.dataset.opt}); });
+  b.querySelectorAll('[data-opt]').forEach(x=>x.onclick=()=>{ if(G.confirmOpt&&!x.classList.contains('rollbtn')){ G.picked=+x.dataset.opt; render(); return; }
+    const i=+x.dataset.opt; const o=s.pending[0]&&s.pending[0].opts[i]; if(o&&o.warn){ warnConfirm(o.label,o.warn,()=>send({type:'choose',i})); return; } send({type:'choose',i}); });
   { const oc=b.querySelector('#optConfirm'); if(oc) oc.onclick=()=>{ if(G.picked==null) return; const i=G.picked; G.picked=null; send({type:'choose',i}); }; }
   b.querySelectorAll('[data-strat]').forEach(x=>x.onclick=()=>{ const M=NT.MAN[x.dataset.strat]; const m=modal(`<div class="row">${ART.mandateArt(M,60)}<div><h3 style="margin:0">${M.name}</h3><div class="small dim">Initiative ${M.n}</div></div></div><p><b>Primary:</b> ${M.primary}</p><p class="small dim"><b>Others may follow:</b> ${M.secondary}</p>${(()=>{ const w=NT.primaryWarning(G.s,me(),M.id); return w?`<p class="small" style="color:#ff8a80">⚠ ${esc(w)} Playing it still uses this mandate for the round.</p>`:''; })()}<div class="row"><button class="btn ghost grow" data-close>Back</button><button class="btn gold grow" id="sgo">Play primary</button></div>`); m.querySelector('#sgo').onclick=()=>{ m.remove(); send({type:'strategic',m:M.id}); }; });
   b.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ const a=x.dataset.a; const p=activeLocal();
     if(a==='tactical'||a==='tacMove'||a==='tacBuild'){ G.tacIntent=a==='tacMove'?'move':a==='tacBuild'?'build':null; G.mapMode='activate'; G.actHex=null; render(); }
     if(a==='cancelAct'){ G.mapMode=null; G.tacIntent=null; render(); }
-    if(a==='doAct'){ const k=G.actHex; G.actHex=null; G.autoSkipMove=G.tacIntent==='build'; G.tacIntent=null; send({type:'tactical',hex:k}); }
+    if(a==='doAct'){ const k=G.actHex; const go=()=>{ G.actHex=null; G.autoSkipMove=G.tacIntent==='build'; G.tacIntent=null; send({type:'tactical',hex:k}); };
+      const w=NT.activationWarning(s,me(),k); if(w) warnConfirm('Activate '+NT.hexLabel(s,k)+'?',w,go,'Activate anyway'); else go(); }
     if(a==='pass'){ const m=modal(`<p class="prompt">Pass for the rest of this round?</p><div class="row"><button class="btn ghost grow" data-close>No</button><button class="btn red grow" id="pgo">Pass</button></div>`); m.querySelector('#pgo').onclick=()=>{ m.remove(); send({type:'pass'}); }; }
     if(a==='cards'){ G.tab='cards'; renderTabs(); renderPage(); }
     if(a==='trade') tradeDialog();
     if(a==='seek'){ const m=modal(`<div class="disp small" style="color:#c28bff">SPECIES SECRET · 2 VP</div><h3>Seek a Species Secret?</h3><p class="small">Spend <b>${NT.SEEK_COST} influence</b> (exhausting planets or trade goods) to draw one of your species' secret objectives. It stays hidden from other players.</p><p class="small dim">This uses your action for the turn.</p><div class="row"><button class="btn ghost grow" data-close>Not now</button><button class="btn grow" style="border-color:#c28bff" id="sgo">Seek</button></div>`); m.querySelector('#sgo').onclick=()=>{ m.remove(); send({type:'seek'}); }; }
     if(a==='legacy'){ const f=NT.FAC[s.players[p].faction]; const m=modal(`<div class="disp gold small">LEGACY · ONCE PER GAME</div><h3>${esc(f.legacy)}</h3><p>${esc(f.legacyDesc)}</p><p class="small dim">This uses your action for the turn.</p><div class="row"><button class="btn ghost grow" data-close>Not yet</button><button class="btn gold grow" id="lgo">Unleash</button></div>`); m.querySelector('#lgo').onclick=()=>{ m.remove(); send({type:'legacy'}); }; }
     if(a==='moveNone'){ const hasLand=NT.shipsOf(G.s,p,G.s.await.hex||'').length; const m=modal(`<h3 style="margin:0 0 6px">Move nothing?</h3><p class="small dim">No ships will move into this system. ${hasLand?'You go straight on to landing troops and building.':'You go straight on to building here, if you can.'}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Go back</button><button class="btn red grow" id="mnOk">Move nothing</button></div>`); m.querySelector('#mnOk').onclick=()=>{ m.remove(); send({type:'move',ids:[]}); }; }
-    if(a==='moveGo'){ send({type:'move',ids:moveIds(p)}); }
+    if(a==='moveGo'){ G.mvHex=null; send({type:'move',ids:moveIds(p)}); }
+    if(a==='mvClear'){ G.mv={}; renderSheet(); }
+    if(a==='mvReset'){ G.mvHex=null; renderSheet(); }
+    if(a==='planMove'){ const k=G.actHex; const ids=moveIds(p,k); const go=()=>{ G.plan={p,hex:k,ids}; G.actHex=null; G.tacIntent=null; G.mvHex=null; send({type:'tactical',hex:k}); }; const w=NT.activationWarning(s,p,k); if(w) warnConfirm('Activate '+NT.hexLabel(s,k)+'?',w,go,'Move anyway'); else go(); }
+    if(a==='planBuild'){ const k=G.actHex; const items=Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0)); G.plan={p,hex:k,items}; G.actHex=null; G.tacIntent=null; G.prodHex=null; G.autoSkipMove=true; send({type:'tactical',hex:k}); }
     if(a==='invSkip'){ send({type:'skip'}); }
     if(a==='invGo'){ const k=s.await.hex; const gr=NT.groundInSpace(s,p,k); const taken=new Set(); const alloc={};
       for(const pid in G.inv){ if(pid==='init') continue; alloc[pid]=[]; for(const t in G.inv[pid]){ let n=G.inv[pid][t]; for(const u of gr){ if(n<=0) break; if(u.t===t&&!taken.has(u.id)){ taken.add(u.id); alloc[pid].push(u.id); n--; } } } }
       send({type:'invade',alloc}); }
     if(a==='prodSkip'){ const m=modal(`<h3 style="margin:0 0 6px">Build nothing?</h3><p class="small dim">This <b>ends this tactical action</b> without building, and the tactic token stays spent. You can still look around: close this, then use the map and tabs. The build screen stays open until you decide.</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Keep building</button><button class="btn red grow" id="skipOk">Build nothing</button></div>`); m.querySelector('#skipOk').onclick=()=>{ m.remove(); send({type:'skip'}); }; }
     if(a==='prodGo') send({type:'produce',items:Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0))});
-    if(a==='prodSuggest'){ G.prod=NT_AI.planProduce(s,p,s.await.hex); renderSheet(); }
+    if(a==='prodSuggest'){ G.prod=NT_AI.planProduce(s,p,(s.await&&s.await.kind==='produce')?s.await.hex:G.actHex); renderSheet(); }
   });
   b.querySelectorAll('[data-all]').forEach(x=>x.onclick=()=>{ const o=x.dataset.all; const p=activeLocal(); const om=moveModel(p); for(const k in G.mv) if(k!==o) for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) {} const sel=G.mv[o]={}; let cap=0;
     let room=s.players[p].cmd.fleet-NT.fleetCount(s,p,s.await.hex); for(const k in G.mv){ if(k===o) continue; for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) room-=G.mv[k][t]; }
@@ -4763,10 +4907,11 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
       <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label>
+      <div class="row small" style="margin-top:6px;gap:6px">Combat dice: ${[['dramatic','Dramatic'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${(G.settings.dice||'dramatic')===v?'on':''}" data-dicespd="${v}">${l}</button>`).join('')}</div>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
       <label class="row small" style="margin-top:6px"><input type="checkbox" id="setFx" ${G.settings.fx!==false?'checked':''}> Glow &amp; lighting effects (turn off on slow devices)</label>
       <label class="row small" style="margin-top:6px"><input type="checkbox" id="setSpin" ${G.settings.spin===true?'checked':''}> Slowly turn the table when idle (off by default)</label>`:''}
-      <div class="row" style="margin-top:10px;gap:6px">${G.mode==='local'&&s.players.filter(o=>!o.ai).length>1?'<button class="btn sm" id="goOnline">🌐 Host this game online</button>':''}<button class="btn red sm" id="quitBtn">Quit to menu</button></div>`; }
+      <div class="row" style="margin-top:10px;gap:6px">${G.mode==='local'&&s.players.filter(o=>!o.ai).length>1?'<button class="btn sm" id="goOnline">🌐 Host this game online</button>':''}<button class="btn sm ghost" id="dlGame" title="Save a copy of this game as a file (useful for bug reports)">💾 Download game file</button><button class="btn red sm" id="quitBtn">Quit to menu</button></div>`; }
   if(G.tab==='log'){ title='Chronicle'; body=s.log.slice().reverse().map(l=>`<div class="small" style="padding:4px 0;border-bottom:1px solid #ffffff0a;${l.p!=null&&l.p>=0?`border-left:3px solid ${s.players[l.p].color};padding-left:6px`:''}"><span class="dim tiny">R${l.r}</span> ${esc(l.t)}</div>`).join(''); }
   if(G.tab==='codex'){ if(pg.dataset.tab==='codex'&&pg.querySelector('.body')) return; title='Codex'; body=codexHTML(); }
   // keep the reader's place when the page refreshes because someone else acted: scroll position and open sections survive
@@ -4779,8 +4924,10 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const sa=pg.querySelector('#setAIB'); if(sa) sa.onchange=()=>{ G.settings.aiBattles=sa.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const s3=pg.querySelector('#set3D'); if(s3) s3.onchange=()=>{ G.settings.board3d=s3.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} applyBoardMode(); };
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
+  pg.querySelectorAll('[data-dicespd]').forEach(x=>x.onclick=()=>{ G.settings.dice=x.dataset.dicespd; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   const sp=pg.querySelector('#setSpin'); if(sp) sp.onchange=()=>{ G.settings.spin=sp.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
-  const q=pg.querySelector('#quitBtn'); if(q) q.onclick=()=>location.reload(); const go=pg.querySelector('#goOnline'); if(go) go.onclick=()=>hostOnlineChooser(G.s);
+  const q=pg.querySelector('#quitBtn'); if(q) q.onclick=()=>location.reload();
+  const dl=pg.querySelector('#dlGame'); if(dl) dl.onclick=()=>{ try{ const blob=new Blob([JSON.stringify({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s:G.s})],{type:'application/json'}); const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=`Aurelion game R${G.s.round}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast('Game file saved to your downloads'); }catch(e){ toast('Could not save the file'); } }; const go=pg.querySelector('#goOnline'); if(go) go.onclick=()=>hostOnlineChooser(G.s);
   const md2=pg.querySelector('#myDossier'); if(md2) md2.onclick=()=>dossier(NT.FAC[P.faction]); const ikb=pg.querySelector('#iconKeyBtn'); if(ikb) ikb.onclick=showKey;
   pg.querySelectorAll('[data-ruler]').forEach(b=>b.onclick=()=>dossier(NT.FAC[s.players[+b.dataset.ruler].faction]));
 }
