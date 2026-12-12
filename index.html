@@ -294,6 +294,46 @@ table.spec tr.dimr{opacity:.45}
 @keyframes diehit{0%{transform:scale(1.6);filter:drop-shadow(0 0 10px #ff5a5a)}60%{transform:scale(.92)}100%{transform:scale(1);filter:drop-shadow(0 0 4px #ff5a5a88)}}
 .hitpop{display:inline-block;animation:hitpop .35s ease-out}
 @keyframes hitpop{0%{transform:scale(1.4);opacity:.3}100%{transform:scale(1);opacity:1}}
+/* player status strip */
+#pstrip{position:absolute;left:6px;top:calc(54px + var(--sat));display:flex;gap:4px;z-index:6;max-width:calc(100% - 64px);overflow-x:auto;scrollbar-width:none;pointer-events:auto}
+#pstrip::-webkit-scrollbar{display:none}
+.pchip{display:flex;align-items:center;gap:4px;padding:2px 7px 2px 3px;border-radius:14px;background:#0a0f26cc;border:1.5px solid color-mix(in srgb,var(--pc) 55%,transparent);color:#dfe6ff;font-size:11px;white-space:nowrap;position:relative}
+.pchip .nm{max-width:72px;overflow:hidden;text-overflow:ellipsis}
+.pchip b{color:var(--gold);font-weight:700}
+.pchip .st{font-style:normal;font-size:9px;text-transform:uppercase;letter-spacing:.06em;padding:1px 4px;border-radius:6px;background:#ffffff14}
+.pchip .st.go{background:var(--pc);color:#081020}
+.pchip .st.ps{color:#9aa4c8}
+.pchip .st.off{background:#ff5a6a;color:#fff}
+.pchip .st.you{color:var(--gold)}
+.pchip.acting{border-color:var(--pc);box-shadow:0 0 10px var(--pc);animation:chipPulse 1.4s ease-in-out infinite}
+.pchip.passed{opacity:.55}
+.pchip.off{border-style:dashed}
+@keyframes chipPulse{50%{box-shadow:0 0 2px var(--pc)}}
+@media (min-width:900px){#pstrip{right:min(420px,42vw);max-width:none}}
+/* turn recap */
+.recap{background:#151c40;border:1px solid #3a4a8a;border-radius:10px;padding:6px 9px;margin-bottom:8px;font-size:12px}
+.recap summary{font-weight:700;color:var(--gold);cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.recap div{padding:2px 0;border-top:1px solid #ffffff0d;color:#cfd6f5}
+.recap .x{background:none;border:none;color:#9aa4c8;font-size:13px;padding:0 4px}
+.pbar{position:relative;height:16px;border-radius:8px;background:#0b1030;border:1px solid #2c376e;margin-top:5px;overflow:hidden}
+.pbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#3a62ff,#5fe3ff);border-radius:8px}
+.pbar span{position:relative;display:block;text-align:center;font-size:10.5px;line-height:14px;color:#fff;font-weight:600;text-shadow:0 1px 2px #000}
+.pbar.done{border-color:#f5c451}
+.pbar.done i{background:linear-gradient(90deg,#c9932b,#f5c451)}
+.pchip.objchip.ready{background:#3a2a06e6;color:#ffe08a;animation:chipPulse 1.4s ease-in-out infinite;box-shadow:0 0 10px #f5c451}
+/* cinematic moments */
+.moment{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--mc) 22%,transparent),#000a 70%);animation:mIn .35s ease both;cursor:pointer}
+.moment.out{animation:mOut .35s ease forwards}
+.mband{width:100%;display:flex;align-items:center;justify-content:center;gap:16px;padding:18px 20px;background:linear-gradient(90deg,transparent,#05071acc 15%,#05071aee 50%,#05071acc 85%,transparent);border-top:2px solid var(--mc);border-bottom:2px solid var(--mc);box-shadow:0 0 40px color-mix(in srgb,var(--mc) 50%,transparent);animation:mBand .6s cubic-bezier(.2,.9,.3,1.2) both}
+.memb{filter:drop-shadow(0 0 14px var(--mc));animation:mPop .7s .1s cubic-bezier(.2,.9,.3,1.4) both}
+.mtxt{max-width:70vw}
+.mic{font-size:22px;color:var(--mc);text-shadow:0 0 12px var(--mc)}
+.mt{font-family:Orbitron,sans-serif;font-size:clamp(18px,4.6vw,30px);letter-spacing:.08em;color:#fff;text-shadow:0 0 18px var(--mc)}
+.ms{font-size:13px;color:#cfd6f5;margin-top:4px}
+@keyframes mIn{from{opacity:0}}
+@keyframes mOut{to{opacity:0}}
+@keyframes mBand{from{transform:scaleX(.2);opacity:0}}
+@keyframes mPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -305,7 +345,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.13 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.15 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2007,7 +2047,7 @@ function neighbors(s,k){
 }
 
 // ---------- LOG / EVENTS ----------
-function log(s,t,p){ s.log.push({r:s.round,t,p:(p===undefined?null:p)}); if(s.log.length>300) s.log.shift(); }
+function log(s,t,p){ s.logN=(s.logN||0)+1; s.log.push({r:s.round,t,p:(p===undefined?null:p),n:s.logN}); if(s.log.length>300) s.log.shift(); }
 function ev(s,e){ e.seq=++s.evSeq; s.events.push(e); if(s.events.length>30) s.events.shift(); }
 const pname=(s,p)=> p===NEUTRAL?'The Wardens':(s.players[p]?s.players[p].name:'?');
 
@@ -2269,6 +2309,10 @@ function moveOf(s,u){ const st=stat(s,u.o,u.t); let m=st.move||0; const h=s.hexe
   if(P.surge) m+=1;
   if(P.faction==='nhalvesh' && (h.anomaly || neighbors(s,u.hex).some(k=>s.hexes[k].anomaly))) m+=1;
   return m; }
+// where the ships in one system can move: {hex:'all'|'some'} ('some' = only the faster ships get there)
+function rangeFrom(s,p,hex){ const ships=s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&isShip(s,u)&&!isFighter(s,u)&&moveOf(s,u)>0); const out={}; if(!ships.length) return out;
+  for(const k in s.hexes){ if(k===hex) continue; const d=reach(s,p,k)[hex]; if(!d) continue; const n=ships.filter(u=>d.d<=moveOf(s,u)).length; if(n) out[k]=n===ships.length?'all':'some'; }
+  return out; }
 function movableShips(s,p,target){
   const dist=reach(s,p,target);
   return s.units.filter(u=>u.o===p && !u.pl && u.hex!==target && isShip(s,u) && !isFighter(s,u) && !s.hexes[u.hex].tokens.includes(p)
@@ -2516,6 +2560,39 @@ function objMet(s,p,id){ const P=s.players[p]; const o=OBJ[id];
     case 'ironfleet': return cnt('dread')>=4||(cnt('bastion')>=1&&cnt('flagship')>=1);
     case 'heart': { const hs=hexesWithShips(s,p); return hs.includes(s.throneHex) && neighbors(s,s.throneHex).filter(k=>hs.includes(k)).length>=2; }
   } return false; }
+// how close a player is to an objective, for progress bars: {have,need} or null when it isn't a simple count
+function objProgress(s,p,id){ const P=s.players[p]; const own=ownedPlanets(s,p); const nh=nonHomePlanets(s,p); const hs=hexesWithShips(s,p);
+  const cnt=t=>s.units.filter(u=>u.o===p&&u.t===t).length; const traits=t=>own.filter(x=>x.trait===t).length; const pr=(have,need)=>({have:Math.min(have,need),need});
+  const o=OBJ[id];
+  if(o&&o.spend){ if(o.spend.res) return pr(avail(s,p,'res'),o.spend.res); if(o.spend.inf) return pr(avail(s,p,'inf'),o.spend.inf); if(o.spend.tg) return pr(P.tg,o.spend.tg); }
+  switch(id){
+    case 'frontier': return pr(nh.length,5); case 'dominionworlds': return pr(nh.length,10);
+    case 'scholars': return pr(P.techs.filter(t=>!P.startTechs.includes(t)).length,3);
+    case 'picket': return pr(hs.length,4);
+    case 'pathfinders': return pr(['forge','verdant','harmonic'].filter(t=>traits(t)>0).length,2);
+    case 'outposts': return pr(s.units.filter(u=>u.o===p&&isStruct(s,u)&&s.hexes[u.hex].home!==p).length,2);
+    case 'armada': return cnt('bastion')?pr(1,1):pr(cnt('dread'),2);
+    case 'ironfleet': return pr(cnt('dread'),4);
+    case 'charted': { const h2=new Set([...hs,...own.map(x=>x.hex)]); return pr([...h2].filter(k=>s.hexes[k].anomaly||s.hexes[k].gate).length,2); }
+    case 'polymath': return pr(['G','B','R','Y'].filter(c=>techCount(P,c)>=2).length,3);
+    case 'triad': return pr(['forge','verdant','harmonic'].filter(t=>traits(t)>=2).length,3);
+    case 'fortress': return pr(cnt('bulwark'),4); case 'hoard': return pr(P.tg,9);
+    case 'arsenal': return pr(P.techs.filter(t=>TECH[t]&&TECH[t].unit).length,2);
+    case 'specialist': return pr(new Set(own.filter(x=>x.spec).map(x=>x.spec)).size,3);
+    case 'relic': return pr(P.frags,2); case 'throne': return pr(shipsOf(s,p,s.throneHex).length,3);
+    case 'dualfront': return pr(new Set(own.map(x=>x.hex)).size,6);
+    case 'mogul': return pr(own.reduce((a,x)=>a+planetRes(s,x.id),0),12);
+  }
+  const c=SEC[id]&&SEC[id].chk; if(c){ const n=c.n||0; const mine=t=>s.units.filter(u=>u.o===p&&u.t===t);
+    switch(c.k){ case 'units': return pr(mine(c.t).length,n); case 'planets': return pr(own.length,n); case 'trait': return pr(traits(c.trait),n);
+      case 'tg': return pr(P.tg,n); case 'res': return pr(own.reduce((a,x)=>a+planetRes(s,x.id),0),n); case 'votes': return pr(voteCount(s,p),n);
+      case 'hand': return pr(P.hand.length,n); case 'techs': return pr(P.techs.length,n); case 'techColor': return pr(techCount(P,c.c),n);
+      case 'spec': return pr(own.filter(x=>x.spec).length,n); case 'shipSystems': return pr(hs.length,n); case 'planetSystems': return pr(new Set(own.map(x=>x.hex)).size,n);
+      case 'anomalies': return pr(hs.filter(k=>s.hexes[k].anomaly).length,n);
+      case 'troopPlanets': return pr(new Set(mine('troop').filter(u=>u.pl).map(u=>u.pl)).size,n);
+      case 'bulwarkPlanets': return pr(new Set(mine('bulwark').map(u=>u.pl)).size,n);
+      case 'stat': return pr((P.stats||{})[c.s]||0,n); case 'walkerPlanets': return pr(new Set(mine('walker').filter(u=>u.pl).map(u=>u.pl)).size,n); } }
+  return null; }
 function secretMet(s,p,id){ const P=s.players[p]; const own=ownedPlanets(s,p);
   if(SEC[id].ev) return !!P.evFlags[id];
   if(SEC[id].chk) return speciesSecretMet(s,p,SEC[id].chk);
@@ -3131,7 +3208,7 @@ return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, he
   stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveOf, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, rangeFrom, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -3735,6 +3812,11 @@ function shipArt(t,col,fid){ const key=photoKey(t,fid); if(!key) return null; co
   const base=new THREE.Mesh(geo('artbase',()=>new THREE.CircleGeometry(0.42,24)),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.55,depthWrite:false})); base.rotation.x=-Math.PI/2; base.position.y=-0.2; g.add(base);
   const halo=glow(col,1.3,0.55); halo.position.y=-0.18; g.add(halo);
   g.userData.art=true; return g; }
+const badgeCache={};
+function countBadge(n,col){ const key=n+col; let tx=badgeCache[key]; if(!tx){ const c=document.createElement('canvas'); c.width=96; c.height=64; const x=c.getContext('2d');
+    x.fillStyle='rgba(8,12,30,0.85)'; x.strokeStyle=col; x.lineWidth=5; x.beginPath(); x.roundRect(4,4,88,56,26); x.fill(); x.stroke();
+    x.fillStyle='#fff'; x.font='bold 36px system-ui,sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('×'+n,48,34); tx=badgeCache[key]=new THREE.CanvasTexture(c); tx.encoding=THREE.sRGBEncoding; }
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false})); sp.renderOrder=5; sp.scale.set(0.75,0.5,1); return sp; }
 function shipModel(t,col,fid){ if(shipStyle==='art'){ const a=shipArt(t,col,fid); if(a) return a; } const m=(typeof SHIPS3D!=='undefined')?SHIPS3D.build(t,fid,col):oldShip(t,col); m.userData.fxRoot=true; return m; }
 function oldShip(t,col){ const g=new THREE.Group(); const M=shipMat(col), Dk=darkMat(), E=engMat();
   const add=(geom,mat,x,y,z,rx,ry,rz,sx,sy,sz)=>{ const m=new THREE.Mesh(geom,mat); m.position.set(x||0,y||0,z||0); m.rotation.set(rx||0,ry||0,rz||0); if(sx) m.scale.set(sx,sy,sz); g.add(m); return m; };
@@ -3811,7 +3893,7 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
     // planets
     if(h.charted&&h.planets.length){ const slots=h.planets.length===1?[{x:-0.12,z:-0.1}]:[{x:-0.38,z:-0.22},{x:0.36,z:0.14}];
       h.planets.forEach((pid,i)=>{ const pl=s.planets[pid]; const sl=slots[i]; const r=pl.throne?0.46:Math.min(0.4,0.21+0.04*(pl.res+pl.inf))*(h.planets.length>1?0.82:1);
-        const m=planetMesh(pl,s,r); const py=0.45; m.position.set(p.x+sl.x,py,p.z+sl.z); m.userData.bob=pl.seed%10; dyn.add(m);
+        const m=planetMesh(pl,s,r); const py=0.45; m.position.set(p.x+sl.x,py,p.z+sl.z); m.userData.bob=pl.seed%10; m.userData.hk=k; dyn.add(m);
         if(pl.exh){ const sh=new THREE.Mesh(geo('planet',()=>new THREE.SphereGeometry(1,40,28)),mcache.exh||(mcache.exh=new THREE.MeshBasicMaterial({color:'#1a1d26',transparent:true,opacity:0.62,depthWrite:false}))); sh.scale.setScalar(r*1.03); m.add(sh); }
         const oc=pl.owner===null||pl.owner===undefined?null:(pl.owner<0?'#ff4060':s.players[pl.owner].color);
         if(oc){ const orb=new THREE.Mesh(geo('orb',()=>new THREE.TorusGeometry(1,0.018,6,72)),new THREE.MeshBasicMaterial({color:oc,transparent:true,opacity:0.9})); orb.scale.setScalar(r*1.45); orb.rotation.x=Math.PI/2; orb.position.copy(m.position); dyn.add(orb); }
@@ -3825,8 +3907,8 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
     const fl={}; s.units.filter(u=>u.hex===k&&!u.pl).forEach(u=>{ (fl[u.o]=fl[u.o]||{})[u.t]=(fl[u.o][u.t]||0)+1; });
     const owners=Object.keys(fl);
     owners.forEach((o,oi)=>{ const col=+o<0?'#ff4060':s.players[+o].color; const fid=+o<0?null:s.players[+o].faction; const grp=new THREE.Group(); const types=Object.keys(fl[o]).filter(t=>!['troop','walker','wtroop'].includes(t)).sort((a,b)=>NT_DATA.SHIP_ORDER.indexOf(a)-NT_DATA.SHIP_ORDER.indexOf(b));
-      const art=shipStyle==='art'; types.forEach((t,i)=>{ const m=shipModel(t,col,fid); const sc=(m.userData.art?0.36:0.42)*(SHIP_SCALE[t]||1); m.scale.setScalar(sc); const row=Math.floor(i/3), colI=i%3; if(m.userData.art) m.position.set(-row*0.38, row*0.04, (colI-1)*0.44); else m.position.set(-row*0.42-Math.abs(colI-1)*0.16, (colI-1)*0.06, (colI-1)*0.3); m.userData.bob=i+oi; grp.add(m); });
-      const ang=(owners.length>1? oi/owners.length*6.283 : 0.6); const rad=0.55; grp.position.set(p.x+Math.cos(ang)*rad,1.05+oi*0.18,p.z+Math.sin(ang)*rad); grp.rotation.y=-ang-Math.PI/2; grp.userData.orbit={cx:p.x,cz:p.z,ang,rad}; dyn.add(grp);
+      const phone=innerWidth<760; types.forEach((t,i)=>{ const m=shipModel(t,col,fid); const sc=(m.userData.art?(phone?0.32:0.36):0.42)*(SHIP_SCALE[t]||1); m.scale.setScalar(sc); const row=Math.floor(i/3), colI=i%3; if(m.userData.art){ m.position.set(-row*(phone?0.44:0.38), row*0.05, (colI-1)*(phone?0.52:0.44)); const n=fl[o][t]; if(n>1){ const b=countBadge(n,col); b.position.set(0,1.3,0); m.add(b); } } else m.position.set(-row*0.42-Math.abs(colI-1)*0.16, (colI-1)*0.06, (colI-1)*0.3); m.userData.bob=i+oi; grp.add(m); });
+      const ang=(owners.length>1? oi/owners.length*6.283 : 0.6); const rad=0.55; grp.position.set(p.x+Math.cos(ang)*rad,1.05+oi*0.18,p.z+Math.sin(ang)*rad); grp.rotation.y=-ang-Math.PI/2; grp.userData.orbit={cx:p.x,cz:p.z,ang,rad}; grp.userData.hk=k; dyn.add(grp);
       const chips=Object.entries(fl[o]).sort((a,b)=>NT_DATA.SHIP_ORDER.indexOf(a[0])-NT_DATA.SHIP_ORDER.indexOf(b[0])).map(([t,n])=>`<span><img src="${shipIcon(t,col)}">${n>1?n:''}</span>`).join('');
       labels['f'+k+o]={obj:grp,dy:0.32,html:`<div class="l3 fl" style="--oc:${col}">${chips}</div>`}; });
     // command tokens: glowing discs at the hex corner
@@ -3870,8 +3952,11 @@ function initInput(){ const c=R.domElement; const pts=new Map(); let pan=null, p
     else if(pts.size===1&&pan){ if(Math.hypot(e.clientX-pan.x,e.clientY-pan.y)>8) moved=true; if(moved) keepUnder(pan.anchor,e.clientX,e.clientY); } });
   const up=e=>{ const tap=pts.size===1&&!moved; pts.delete(e.pointerId); if(pts.size<2) pinch=null;
     if(pts.size===0&&tap){ const r=c.getBoundingClientRect(); const m=new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1); placeCamera(); ray.setFromCamera(m,cam);
-      const hit=ray.intersectObjects(gridG.children.filter(o=>o.userData.key),false)[0]; const now=performance.now();
-      if(hit){ const k=hit.object.userData.key; if(now-lastTap<320&&lastTap&&k===c._lastKey){ focus(k); } else if(window.NTUI) NTUI.tapHex(k); c._lastKey=k; lastTap=now; } }
+      const now=performance.now(); let k=null;
+      for(const h of ray.intersectObjects(dyn.children,true)){ let o=h.object; while(o&&!o.userData.hk&&o!==dyn) o=o.parent; if(o&&o.userData.hk){ k=o.userData.hk; break; } }
+      if(!k){ const th=ray.intersectObjects(gridG.children.filter(o=>o.userData.key),false)[0]; if(th) k=th.object.userData.key; }
+      if(!k&&e.pointerType!=='mouse'){ const g=groundLocal(e.clientX,e.clientY); if(g){ let best=null,bd=1.6; for(const t of gridG.children){ if(!t.userData.key) continue; const d=Math.hypot(t.position.x-g.x,t.position.z-g.z); if(d<bd){ bd=d; best=t.userData.key; } } k=best; } }
+      if(k){ if(now-lastTap<320&&lastTap&&k===c._lastKey){ focus(k); } else if(window.NTUI) NTUI.tapHex(k); c._lastKey=k; lastTap=now; } }
     if(pts.size===1){ const v=[...pts.values()][0]; pan={x:v.x,y:v.y,anchor:groundLocal(v.x,v.y)}; } };
   c.addEventListener('pointerup',up); c.addEventListener('pointercancel',e=>{ pts.delete(e.pointerId); pinch=null; pan=null; });
   c.addEventListener('wheel',e=>{ e.preventDefault(); const anchor=groundLocal(e.clientX,e.clientY); view.dist=Math.max(3.5,Math.min(48,view.dist*(e.deltaY<0?0.88:1.12))); keepUnder(anchor,e.clientX,e.clientY); lastInput=performance.now(); },{passive:false});
@@ -3889,7 +3974,7 @@ function reset(){ const W=window.innerWidth, H=window.innerHeight; const land=W>
   const mk=(((typeof G!=='undefined'&&G.s&&G.s.mapR)||3)===3)?1:1.45; const fitW=6.4*mk/(tanH*(W-pw)/W), fitH=6.0*mk/(tanV*(land?0.92:0.56)); view.dist=Math.max(8,Math.min(48,Math.max(fitW*0.9,fitH*0.8)));
   view.yaw=0.35; view.pitch=land?0.85:1.02; target.set(0,0,0); anim=null; lastInput=performance.now(); }
 // ---------- frame ----------
-let lastT=0; const v3=new THREE.Vector3();
+let lastT=0; const v3=new THREE.Vector3(); let rangeG=null, rangeKey='';
 function frame(now){ if(!on||!gameRef) return; const t=now/1000, dt=Math.min(0.05,(now-lastT)/1000||0); lastT=now;
   const w=el.clientWidth, h=el.clientHeight; if(R.domElement.width!==Math.round(w*R.getPixelRatio())) resize();
   if(G.settings.spin===true && now-lastInput>9000) view.yaw+=dt*0.04;
@@ -3898,7 +3983,7 @@ function frame(now){ if(!on||!gameRef) return; const t=now/1000, dt=Math.min(0.0
     if(anim.yaw!==undefined) view.yaw=anim.fy+(anim.yaw-anim.fy)*e; if(k>=1) anim=null; }
   placeCamera();
   const mc=window.NTUI&&NTUI.mapCenter?NTUI.mapCenter(w,h):{x:w/2,y:h/2}; cam.setViewOffset(w,h,w/2-mc.x,h/2-mc.y,w,h);
-  const s=gameRef; const sel=new Set(window.NTUI&&NTUI.selectable?NTUI.selectable():[]); const pulse=0.5+0.5*Math.sin(t*4);
+  const s=gameRef; const sel=new Set(window.NTUI&&NTUI.selectable?NTUI.selectable():[]); const pulse=0.5+0.5*Math.sin(t*4); const rng=(window.NTUI&&NTUI.rangeMap&&NTUI.rangeMap())||{};
   for(const tile of gridG.children){ const k=tile.userData.key; if(!k) continue; const b=tile.userData.base||{edge:'#4a6ad8',fillC:'#3a5aff',fillO:0,lineO:0.32}; const ln=tile.userData.line;
     let fc=b.fillC, fo=b.fillO, lc=b.edge, lo=b.lineO;
     if(sel.has(k)){ fc='#5fe3ff'; fo=0.12+pulse*0.18; lc='#5fe3ff'; lo=0.95; }
@@ -3906,6 +3991,13 @@ function frame(now){ if(!on||!gameRef) return; const t=now/1000, dt=Math.min(0.0
     if(s.tac&&s.tac.hex===k){ fc=s.players[s.tac.p].color; fo=0.18+pulse*0.12; lc=fc; lo=1; }
     if(G.flash&&G.flash.hex===k&&now<G.flash.until){ fc=G.flash.color; fo=0.5*(0.5+0.5*Math.sin(t*14)); lc=fc; lo=1; }
     tile.material.color.set(fc); tile.material.opacity=fo; ln.material.color.set(lc); ln.material.opacity=lo; }
+  { const rk=Object.keys(rng).sort().map(k=>k+rng[k]).join(','); if(rk!==rangeKey){ rangeKey=rk; if(rangeG){ world.remove(rangeG); rangeG=null; }
+      if(rk){ rangeG=new THREE.Group(); const rg=geo('rangering',()=>{ const g=new THREE.RingGeometry(0.78,0.93,6); g.rotateX(-Math.PI/2); g.rotateY(Math.PI/6); return g; }); const fg=geo('rangefill',()=>{ const g=new THREE.CircleGeometry(0.78,6); g.rotateX(-Math.PI/2); g.rotateY(Math.PI/6); return g; });
+        const mA=new THREE.MeshBasicMaterial({color:'#0c8a3c',transparent:true,opacity:0.8,depthWrite:false}), mS=new THREE.MeshBasicMaterial({color:'#3f7a57',transparent:true,opacity:0.45,depthWrite:false});
+        const fA=new THREE.MeshBasicMaterial({color:'#1aff6a',transparent:true,opacity:0.1,depthWrite:false}), fS=new THREE.MeshBasicMaterial({color:'#a8ffc8',transparent:true,opacity:0.06,depthWrite:false});
+        for(const k in rng){ const tl=tileOf(k); if(!tl) continue; const all=rng[k]==='all'; const r=new THREE.Mesh(rg,all?mA:mS); r.position.set(tl.position.x,0.03,tl.position.z); r.layers.enable(GLOW); rangeG.add(r); const f=new THREE.Mesh(fg,all?fA:fS); f.position.set(tl.position.x,0.02,tl.position.z); rangeG.add(f); }
+        rangeG.userData.mats=[mA,mS]; world.add(rangeG); } }
+    if(rangeG){ const [mA,mS]=rangeG.userData.mats; mA.opacity=0.6+0.3*pulse; mS.opacity=0.45+0.2*pulse; } }
   dyn.traverse(o=>{ const u=o.userData; if(u.spinY) o.rotation.y+=dt*u.spinY; if(u.spinZ) o.rotation.z+=dt*u.spinZ;
     if(u.bob!==undefined&&o.parent===dyn){ if(u.by===undefined) u.by=o.position.y; o.position.y=u.by+Math.sin(t*1.1+u.bob)*0.035; }
     if(u.orbit){ u.orbit.ang+=dt*0.08; o.position.x=u.orbit.cx+Math.cos(u.orbit.ang)*u.orbit.rad; o.position.z=u.orbit.cz+Math.sin(u.orbit.ang)*u.orbit.rad; o.rotation.y=-u.orbit.ang-Math.PI/2; }
@@ -4177,6 +4269,13 @@ try{ const st=JSON.parse(localStorage.getItem('nt_settings')||'{}'); Object.assi
 // ---------- screens ----------
 function show(id){ document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id)); G.screen=id; if(id==='title') titleAnim(); }
 function toast(t,big){ const w=$('#toasts'); const d=document.createElement('div'); d.className='toast'+(big?' big':''); d.innerHTML=t; w.appendChild(d); setTimeout(()=>d.remove(), big?3200:2200); while(w.children.length>3) w.firstChild.remove(); }
+// big cinematic moment: player-coloured band with emblem, title and line, camera flies to the place it happened
+function moment(p,title,sub,hex,icon){ const s=G.s; const P=p!=null&&p>=0?s.players[p]:null; const col=P?P.color:'#f5c451';
+  if(hex&&G.has3D) try{ BOARD3D.focus(hex); }catch(e){}
+  try{ navigator.vibrate&&localSeats().includes(p)&&navigator.vibrate(60); }catch(e){}
+  const d=document.createElement('div'); d.className='moment'; d.style.setProperty('--mc',col);
+  d.innerHTML=`<div class="mband"><div class="memb">${P?ART.emblem(P.faction,P.color,64):''}</div><div class="mtxt"><div class="mic">${icon||'★'}</div><div class="mt">${title}</div>${sub?`<div class="ms">${sub}</div>`:''}</div></div>`;
+  document.body.appendChild(d); d.onclick=()=>d.remove(); return new Promise(r=>setTimeout(()=>{ d.classList.add('out'); setTimeout(()=>{ d.remove(); r(); },350); },2300)); }
 function banner(t){ const b=document.createElement('div'); b.className='banner'; b.innerHTML=`<div>${t}</div>`; document.body.appendChild(b); setTimeout(()=>b.remove(),1700); }
 function modal(html, onClose){ const m=document.createElement('div'); m.className='modal'; m.innerHTML=`<div class="box">${html}</div>`; document.body.appendChild(m);
   const born=Date.now(); m.addEventListener('click',e=>{ const a=e.target.closest('[data-close]'); if(!a&&e.target===m&&Date.now()-born<450) return; if(a||e.target===m){ m.remove(); onClose&&onClose(); } }); return m; }
@@ -4416,8 +4515,10 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
       else for(const sh of e.shots) toast(`🛡 ${esc(NT.pname(s,sh.p))} Bulwarks fire: ${sh.hits} hit(s) ${sh.dead.length?'— '+esc(NT.pname(s,e.p))+' loses '+sh.dead.map(t=>U[t]?U[t].name:t).join(', '):''}`); }
     else if(e.type==='invasion'){ if(e.bomb) toast(`🔥 Bombardment of ${esc(s.planets[e.pid].name)}: ${e.bomb.hits} hit(s)`); if(e.cannon){ const mine=localSeats().includes(e.p)||localSeats().includes(e.cannon.by); if(mine||G.settings.aiBattles) await volleyView('🛡 PLANETARY DEFENSE',`Bulwarks on ${s.planets[e.pid].name} fire on the landing troops`,[{who:e.cannon.by,target:e.p,rolls:e.cannon.rolls,hits:e.cannon.hits,dead:e.cannon.dead}]); else toast(`🛡 ${esc(s.planets[e.pid].name)} defenses: ${e.cannon.hits} hit(s) on landing forces`); } }
     else if(e.type==='discovery'){ const d=NT.DISC[e.id]; if(localSeats().includes(e.p)) await new Promise(r=>modal(`${ART.asset('battle_6')?`<div style="margin:-16px -16px 10px;height:130px;border-radius:18px 18px 0 0;background:linear-gradient(0deg,#0a0d1f,transparent 60%),url(${ART.asset(e.id==='pirates'?'battle_7':e.id==='derelict'?'battle_4':'battle_6')}) center/cover"></div>`:''}<div class="disp gold small">DISCOVERY</div><h3>${d.name}</h3><p>${d.text}</p><button class="btn gold" data-close style="width:100%">Excellent</button>`,r)); else toast(`🔭 ${esc(NT.pname(s,e.p))} discovered ${d.name}`); }
-    else if(e.type==='vp'){ toast(`★ ${esc(NT.pname(s,e.p))} +${e.n} VP — ${esc(e.why)}`,true); }
+    else if(e.type==='vp'){ if(G.evq.length>8) toast(`★ ${esc(NT.pname(s,e.p))} +${e.n} VP — ${esc(e.why)}`,true); else await moment(e.p,`${esc(NT.pname(s,e.p))} +${e.n} VP`,`${esc(e.why)} · ${s.players[e.p].vp}/${s.cfg.vpGoal}`,null,'★'); }
     else if(G.evq.length>5 && ['capture','tech','card','mandate','cannon','invasion'].includes(e.type)){ /* skip minor events during fast-forward; see Log */ }
+    else if(e.type==='capture'&&(s.planets[e.pid].throne||s.planets[e.pid].homeOf!==undefined&&s.planets[e.pid].homeOf!==e.p)){ const pl=s.planets[e.pid];
+      await moment(e.p, pl.throne?`${esc(NT.pname(s,e.p))} seizes Aurelion`:`${esc(NT.pname(s,e.p))} takes ${esc(pl.name)}`, pl.throne?'The Throne has a new master':`The homeworld of ${esc(NT.pname(s,pl.homeOf))} has fallen`, pl.hex, pl.throne?'👑':'🏴'); }
     else if(e.type==='capture'){ toast(`🏴 ${esc(NT.pname(s,e.p))} took ${esc(s.planets[e.pid].name)}`); }
     else if(e.type==='tech'){ toast(`🧪 ${esc(NT.pname(s,e.p))}: ${NT.TECH[e.id].name}`); }
     else if(e.type==='objective'){ toast(`📜 New objective: ${NT.OBJ[e.id].name}`,true); }
@@ -4427,7 +4528,7 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
     else if(e.type==='mandate'){ toast(`${ART.mandateArt(NT.MAN[e.m],22)} ${esc(NT.pname(s,e.p))} plays ${NT.MAN[e.m].name}`); }
     else if(e.type==='secSkip'){ if(localSeats().includes(e.p)) toast(`You can't follow ${esc(NT.MAN[e.m].name)}: ${esc(e.why)}. No token spent.`); }
     else if(e.type==='seek'){ toast(`✦ ${esc(NT.pname(s,e.p))} seeks a species secret.`); }
-    else if(e.type==='legacy'){ const f=NT.FAC[s.players[e.p].faction]; toast(`✦ ${esc(NT.pname(s,e.p))} unleashes ${esc(f.legacy)}!`,true); }
+    else if(e.type==='legacy'){ const f=NT.FAC[s.players[e.p].faction]; await moment(e.p,`${esc(f.legacy)}`,`${esc(NT.pname(s,e.p))} unleashes their Legacy. ${esc(f.legacyDesc||'')}`,null,'✦'); }
     else if(e.type==='win'){ await wait(600); victory(e.p); }
     }catch(err){ console.error(err); }
   }
@@ -4446,7 +4547,7 @@ function iconKey(color){ color=color||'#9fb4ff';
   const units=UNIT_ORDER.filter(t=>U[t]).map(t=>`<div class="kitem"><img src="${iconURL(t,color)}"><span>${U[t].name}</span></div>`).join('');
   const sym=[['★','Victory points'],['⬢','Resources (build ships)'],['✦','Influence (votes, command tokens)'],['💰','Trade goods (spend as either)'],['📦','Commodities (trade to other players)'],['⚑','Command tokens: Tactic / Fleet / Strategy'],['◆','Unit upgrade tech'],['✦ Name','Species-only tech (in tech lists)']].map(([k,l])=>`<div class="kitem"><b class="ksym">${k}</b><span>${l}</span></div>`).join('');
   return `<div class="kgrid">${units}</div><div class="kgrid" style="margin-top:8px">${sym}</div>`; }
-function goHome(){ const net=G.mode==='host'||G.mode==='guest';
+function goHome(){ { const ps=document.querySelector('#pstrip'); if(ps) ps.remove(); } const net=G.mode==='host'||G.mode==='guest';
   const m=modal(`<h3 style="margin:0 0 6px">Return to main menu?</h3><p class="small dim">${G.mode==='guest'?'You will leave the LAN game. The host keeps the game going.':'Your game is saved automatically. Tap <b>Continue</b> on the title screen to pick up where you left off.'+(net?' LAN players will be disconnected.':'')}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" data-close>Keep playing</button><button class="btn gold grow" id="goHomeOk">Main menu</button></div>`);
   m.querySelector("#goHomeOk").onclick=()=>{ clearInterval(G.hb); clearInterval(G.wd); try{ save(); }catch(e){} location.reload(); }; }
 function hexNote(s,p,k){ const h=s.hexes[k]; const n=[]; const foes=[...new Set(s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&!NT.isGround(s,u)).map(u=>u.o))];
@@ -4677,6 +4778,9 @@ function tapHex(k){ const s=G.s; if(!s.hexes[k]) return; G.selHex=k;
 function warnConfirm(title,warn,go,okLabel){ const m=modal(`<div class="disp small" style="color:#ff8a80">⚠ HEADS UP</div><h3 style="margin:4px 0">${esc(title)}</h3><p class="small">${esc(warn)}</p><div class="row" style="margin-top:12px"><button class="btn ghost grow" data-close>Go back</button><button class="btn gold grow" id="wcOk">${esc(okLabel||'Do it anyway')}</button></div>`); m.querySelector('#wcOk').onclick=()=>{ m.remove(); go(); }; }
 function confirmOpt(i){ const o=G.s.pending[0].opts[i]; const m=modal(`<p class="prompt">${esc(G.s.pending[0].prompt)}</p><div class="card"><b>${esc(o.label)}</b>${o.sub?`<div class="small dim">${esc(o.sub)}</div>`:''}</div><div class="row" style="margin-top:12px"><button class="btn ghost grow" data-close>Cancel</button><button class="btn gold grow" id="cok">Confirm</button></div>`);
   m.querySelector('#cok').onclick=()=>{ m.remove(); send({type:'choose',i}); }; }
+let rangeCache=null;
+function rangeMap(){ const s=G.s; if(!s||G.mapMode||!G.selHex||s.phase==='over') return null; const p=me(); const key=G.selHex+'|'+p+'|'+s.evSeq+'|'+s.units.length;
+  if(rangeCache&&rangeCache.key===key) return rangeCache.map; const map=NT.rangeFrom(s,p,G.selHex); rangeCache={key,map}; return map; }
 function hexInfo(k){ const s=G.s; const h=s.hexes[k];
   const an={debris:'Debris Belt — impassable without Phase Hulls.',veil:'Dust Veil — ships stop on entry; defenders +1.',collapsar:'Collapsar — +1 move through it; 30% loss risk.',pulsar:'Pulsar — impassable.'}[h.anomaly];
   const planets=h.charted? h.planets.map(pid=>{ const pl=s.planets[pid]; const gr=s.units.filter(u=>u.pl===pid); const cnt={}; gr.forEach(u=>{const kk=u.o+':'+u.t; cnt[kk]=(cnt[kk]||0)+1;});
@@ -4685,7 +4789,9 @@ function hexInfo(k){ const s=G.s; const h=s.hexes[k];
       <div class="side">${Object.entries(cnt).map(([kk,n])=>{ const [o,t]=kk.split(':'); return `<span class="row" style="gap:1px"><img src="${iconURL(t,pcolor(+o))}">${n}</span>`; }).join('')}</div></div>`; }).join('') : '<p class="dim">Uncharted. Send ships here (or next to it) to reveal what lies within. The first fleet to enter makes a Discovery.</p>';
   const sh={}; s.units.filter(u=>u.hex===k&&!u.pl).forEach(u=>{ (sh[u.o]=sh[u.o]||{})[u.t]=(sh[u.o][u.t]||0)+1; });
   const fleets=Object.entries(sh).map(([o,c])=>`<div class="row" style="margin:4px 0"><b class="small" style="color:${pcolor(+o)};min-width:70px">${esc(NT.pname(s,+o))}</b><div class="side">${icons(c,pcolor(+o))}</div></div>`).join('');
-  const m=modal(`<h3 style="margin:0 0 4px">${esc(NT.hexLabel(s,k))}</h3>${an?`<div class="small" style="color:#c58cff">${an}</div>`:''}${h.gate?`<div class="small" style="color:#5ff">Rift Gate ${h.gate==='sigma'?'σ':'τ'} — adjacent to the other ${h.gate==='sigma'?'σ':'τ'} gate.</div>`:''}
+  const rg=NT.rangeFrom(s,me(),k); const rgN=Object.keys(rg).length; const rgSome=Object.values(rg).filter(v=>v==='some').length;
+  const rangeLine=rgN?`<div class="small" style="margin:4px 0;color:#7dffa8">◎ Your ships here can reach <b>${rgN}</b> system${rgN===1?'':'s'}, shown in green on the map${rgSome?` (pale green: only your faster ships)`:''}.${h.anomaly==='veil'?' Ships starting in this Dust Veil can only move 1.':''}</div>`:'';
+  const m=modal(`<h3 style="margin:0 0 4px">${esc(NT.hexLabel(s,k))}</h3>${rangeLine}${an?`<div class="small" style="color:#c58cff">${an}</div>`:''}${h.gate?`<div class="small" style="color:#5ff">Rift Gate ${h.gate==='sigma'?'σ':'τ'} — adjacent to the other ${h.gate==='sigma'?'σ':'τ'} gate.</div>`:''}
     ${h.tokens.length?`<div class="small dim">Command tokens: ${h.tokens.map(p=>`<b style="color:${pcolor(p)}">${esc(NT.pname(s,p))}</b>`).join(', ')}</div>`:''}
     <div style="margin-top:8px">${planets}</div>${fleets?`<div class="disp small gold">FLEETS</div>${fleets}`:''}<button class="btn gold" data-close style="width:100%;margin-top:10px">Close</button>`);
   m.querySelectorAll('[data-psp]').forEach(cv=>{ const pl=s.planets[cv.dataset.psp]; const spr=ART.planetSprite(pl,22,pl.homeOf!==undefined?s.players[pl.homeOf].color:null); cv.getContext('2d').drawImage(spr,0,0,54,54); });
@@ -4703,12 +4809,40 @@ function render(){ const s=G.s; if(!s||G.screen!=='game') return;
   { const hb=document.querySelector('#btnHome'); if(hb) hb.onclick=goHome; }
   if(G.mode==='guest'){ const h=$('#hud'); if(h&&!h.querySelector('#netBadge')){ h.insertAdjacentHTML('beforeend','<button id="netBadge" class="btn sm ghost" style="margin-left:6px;padding:4px 8px;font-size:12px">● <span>Live</span></button>'); h.querySelector('#netBadge').onclick=()=>{ if(!NET.guest.open){ guestReconnect(); toast('Reconnecting…'); return; } G.syncAsked=0; guestSync(); guestFlush(); toast('Refreshing the game from the host…'); }; } netBadge(); }
   { const me_=document.querySelector('#hud .me'); if(me_){ me_.style.cursor='pointer'; me_.onclick=()=>showKey(); } }
+  renderStrip(); turnWatch();
   renderSheet(); if(G.tab!=='map') renderPage(); if(G.tab!=='map') renderTabs(); if(use3D()) BOARD3D.sync(s); }
+// ---- player status strip: who is acting, who has passed, who is offline ----
+function seatOnline(i){ const P=G.s.players[i]; if(!P.net) return true; if(G.mode==='host') return NET.host.connected(i); if(G.mode==='guest') return !G.conn||G.conn[i]!==false; return true; }
+function renderStrip(){ const s=G.s; let el=$('#pstrip'); if(!s||G.screen!=='game'){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('div'); el.id='pstrip'; document.body.appendChild(el); }
+  el.style.display=(!sideMode()&&G.tab!=='map')?'none':'';
+  const w=waitingFor(); const order=s.order&&s.order.length?s.order:s.players.map(P=>P.i);
+  el.innerHTML=order.map(i=>{ const P=s.players[i]; if(!P) return ''; const acting=i===w&&s.phase!=='over', off=!seatOnline(i);
+    const st=off?'<i class="st off">offline</i>':acting?'<i class="st go">acting</i>':P.passed&&s.phase==='action'?'<i class="st ps">passed</i>':'';
+    return `<button class="pchip${acting?' acting':''}${P.passed&&s.phase==='action'?' passed':''}${off?' off':''}" data-pchip="${i}" style="--pc:${P.color}" title="${esc(P.name)}">${ART.emblem(P.faction,P.color,20)}<span class="nm">${esc(P.name.length>9?P.name.slice(0,8)+'…':P.name)}</span><b>★${P.vp}</b>${st}${i===me()&&localSeats().length===1?'<i class="st you">you</i>':''}</button>`; }).join('');
+  if(!G.spectator){ const rd=readyObjectives(me()); el.insertAdjacentHTML('beforeend',`<button class="pchip objchip${rd?' ready':''}" data-objchip style="--pc:#f5c451">🎯 ${rd?rd+' ready':'Objectives'}</button>`); el.querySelector('[data-objchip]').onclick=()=>{ G.tab='cards'; renderTabs(); renderPage(); }; }
+  el.querySelectorAll('[data-pchip]').forEach(b=>b.onclick=()=>{ G.tab='rulers'; G.rulerSel=+b.dataset.pchip; renderTabs(); renderPage(); }); }
+// ---- your-turn alert (online): buzz, chime, flash the tab title, recap what happened ----
+function chime(){ try{ const A=G.actx||(G.actx=new (window.AudioContext||window.webkitAudioContext)()); const t=A.currentTime; [[660,0],[880,0.14],[1320,0.28]].forEach(([f,d])=>{ const o=A.createOscillator(), g=A.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+d); g.gain.exponentialRampToValueAtTime(0.18,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.35); o.connect(g).connect(A.destination); o.start(t+d); o.stop(t+d+0.4); }); }catch(e){} }
+function flashTitle(){ if(G.titleT) return; const base=document.title; let on=false; G.titleT=setInterval(()=>{ if(!document.hidden){ clearInterval(G.titleT); G.titleT=null; document.title=base; return; } on=!on; document.title=on?'★ Your turn!':base; },900); }
+function turnWatch(){ const s=G.s; const online=G.mode==='host'||G.mode==='guest'; const key=s.phase==='over'?null:activeLocal();
+  if(key!==G.wasKey){
+    if(G.wasKey!=null) (G.seenLog=G.seenLog||{})[G.wasKey]=logMark();
+    if(key!=null){ const myAction=!s.pending.length&&s.await&&s.await.kind==='action';
+      if(online&&!G.playing){ if(G.settings.alerts!=='off'){ try{ navigator.vibrate&&navigator.vibrate([180,90,180]); }catch(e){} chime(); if(document.hidden) flashTitle(); } toast(myAction?'★ Your turn!':'★ Your decision is needed'); }
+      G.recap=myAction?buildRecap(key):null; } }
+  G.wasKey=key; }
+function logMark(){ const s=G.s; const l=s.log[s.log.length-1]; return l&&l.n?l.n:0; }
+function buildRecap(p){ const s=G.s; const mark=(G.seenLog||{})[p]; if(mark===undefined) return null;
+  if(!mark) return null; const fresh=s.log.filter(l=>l.n>mark);
+  const keep=/takes control|scores|★|claims|activates|plays the|plays [A-Z]|unleashes|destroys|wins|defeats|invades|Legacy|captur|Throne|edict|passes/i;
+  const lines=fresh.filter(l=>l.p!==p&&l.p!=null&&keep.test(l.t)).map(l=>l.t); if(!lines.length) return null;
+  return lines.slice(-8); }
 function handoff(p){ const s=G.s; const P=s.players[p]; const old=document.querySelector('.handoff'); if(old) old.remove();
   const d=document.createElement('div'); d.className='handoff'; d.innerHTML=`${ART.emblem(P.faction,P.color,110)}<div class="disp dim small">PASS THE DEVICE TO</div><h2 style="color:${P.color};margin:0">${esc(P.name)}</h2><div class="dim">${NT.FAC[P.faction].name}</div><button class="btn gold" style="min-width:200px">I'm ${esc(P.name)} — reveal</button>${G.mode==='local'?'<button class="btn ghost sm" data-gohost style="margin-top:14px">🌐 Host this game online instead</button>':''}`;
   document.body.appendChild(d); const gh=d.querySelector('[data-gohost]'); if(gh) gh.onclick=()=>hostOnlineChooser(G.s); d.querySelector('button').onclick=()=>{ d.remove(); G.viewer=p; G.tab='map'; render(); }; }
 
-function renderSheet(){ const s=G.s; const b=$('#sheetBody'); const ap=activeLocal(); let html='';
+function renderSheet(){ const s=G.s; const b=$('#sheetBody'); if(!b._recap){ b._recap=1; b.addEventListener('click',e=>{ if(e.target.closest('[data-recapx]')){ e.preventDefault(); G.recap=null; const r=b.querySelector('.recap'); if(r) r.remove(); } }); } const ap=activeLocal(); let html='';
   if(s.phase==='over'){ html=`<p class="prompt">${esc(NT.pname(s,s.winner))} has claimed the Throne of Aurelion.</p><button class="btn gold" onclick="location.reload()" style="width:100%">Main menu</button>`; }
   else if(ap===null){ const w=waitingFor(); const P=w!=null&&w>=0?s.players[w]:null;
     html=`<div class="row" style="padding:6px 0">${P?ART.emblem(P.faction,P.color,30):''}<div class="grow"><b>${P?esc(P.name):'…'}</b><div class="small dim">${P&&P.net?'is deciding on their device…':G.playing?'Resolving…':'is thinking…'}</div></div></div>`; }
@@ -4763,7 +4897,8 @@ function renderActionMenu(p){ const s=G.s; const P=s.players[p];
     const head={move:'🚀 Move — pick the system to move into',build:'🏭 Build — pick a system with your Shipyard'}[G.tacIntent]||'⚑ Activate a system';
     return `<p class="prompt">${head} <span class="pill">⚑ ${P.cmd.tactic} tactic</span></p><div class="tiny dim" style="margin-bottom:6px">${G.tacIntent==='move'?'Highlighted systems can be reached by your ships, or already hold your ships plus troops that can land on another planet there. You choose which ships go next; combat and invasion follow automatically.':G.tacIntent==='build'?'Only systems where you can produce are highlighted. Movement is skipped and you go straight to production.':'Activate any system you have not already activated this round.'}</div>${info}<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="cancelAct">Cancel</button><button class="btn gold grow" data-a="doAct" ${k?'':'disabled'}>Activate</button></div>`; }
   const unused=P.mand.filter(m=>!P.usedMand.includes(m)); const actCards=P.hand.filter(id=>NT.ACT[id].when==='action'&&!NT.cardBlocked(s,p,id));
-  return `<p class="prompt">Your turn, ${esc(P.name)}</p>
+  const rc=G.recap&&G.recap.length?`<details class="recap" open><summary>📜 Since your last turn <button class="x" data-recapx>✕</button></summary>${G.recap.map(t=>`<div>${esc(t)}</div>`).join('')}</details>`:'';
+  return `${rc}<p class="prompt">Your turn, ${esc(P.name)}</p>
    <div class="disp tiny gold" style="margin:2px 0 6px">⚔ TACTICAL ACTION · ${P.cmd.tactic} tactic token${P.cmd.tactic===1?'':'s'}</div>
    <div class="grid3"><button class="btn gold" data-a="tacMove" ${P.cmd.tactic<1?'disabled':''} data-tip="${esc(moveTip(p))}">🚀 Move<span class="s tiny" style="display:block;font-weight:400">attack · invade</span></button>
    <button class="btn gold" data-a="tacBuild" ${P.cmd.tactic<1||!buildHexes(p).length?'disabled':''} data-tip="${esc(buildTip(p))}">🏭 Build<span class="s tiny" style="display:block;font-weight:400">${buildHexes(p).length} shipyard${buildHexes(p).length===1?'':'s'}</span></button>
@@ -4804,14 +4939,18 @@ function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[
   return {html,err,n:ids.length}; }
 function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const gr=NT.groundInSpace(s,p,k); const tot={}; gr.forEach(u=>tot[u.t]=(tot[u.t]||0)+1);
   const planets=NT.invadablePlanets(s,p,k);
-  if(!G.inv.init){ G.inv={init:true}; const plan=NT_AI.planInvade(s,p,k); for(const pid of planets){ G.inv[pid]={}; for(const id of (plan[pid]||[])){ const u=s.units.find(x=>x.id===id); G.inv[pid][u.t]=(G.inv[pid][u.t]||0)+1; } } }
+  if(!G.inv.init){ G.inv={init:true}; const plan=NT_AI.planInvade(s,p,k); for(const pid of planets){ G.inv[pid]={}; const undefended=!s.units.some(u=>u.pl===pid&&u.o!==p&&NT.isGround(s,u));
+      let ids=plan[pid]||[]; if(undefended&&ids.length>1){ const keep=ids.find(id=>{const u=s.units.find(x=>x.id===id); return u&&u.t==='troop';})||ids[0]; ids=[keep]; } // an empty planet only needs one unit; the rest stay aboard
+      for(const id of ids){ const u=s.units.find(x=>x.id===id); G.inv[pid][u.t]=(G.inv[pid][u.t]||0)+1; } } }
   const usedT=t=>planets.reduce((a,pid)=>a+((G.inv[pid]||{})[t]||0),0);
   let html=`<p class="prompt">Invasion — land ground forces</p><div class="tiny dim" style="margin-bottom:4px">Troops in orbit, and troops on planets you already hold in this system, can be landed.</div><div class="small dim">Available: ${Object.entries(tot).map(([t,n])=>n+' '+U[t].name).join(', ')}</div>`;
   for(const pid of planets){ const pl=s.planets[pid]; const def=s.units.filter(u=>u.pl===pid&&u.o!==p); const dc={}; def.forEach(u=>dc[u.t]=(dc[u.t]||0)+1);
     html+=`<div class="card" style="margin-top:8px"><b>${esc(pl.name)}</b> <span class="small dim">${pl.owner===null?'unclaimed':'held by '+esc(NT.pname(s,pl.owner))}</span><div class="small">Defenders: ${Object.keys(dc).length?Object.entries(dc).map(([t,n])=>n+' '+(t==='wtroop'?'Sentinels':U[t].name)).join(', '):'none'}</div>`;
     for(const t in tot){ const cur=(G.inv[pid]||{})[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small">${U[t].name}</div>${stepper('inv|'+pid+'|'+t,cur,cur+tot[t]-usedT(t))}</div>`; }
     html+='</div>'; }
-  html+=`<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="invSkip">Stay in orbit</button><button class="btn gold grow" data-a="invGo">Land forces</button></div>`; return html; }
+  const landing=planets.reduce((a,pid)=>a+Object.values(G.inv[pid]||{}).reduce((x,y)=>x+y,0),0); const total=gr.length;
+  html+=`<div class="small" style="margin-top:8px">Use <b>−</b> / <b>+</b> to choose how many land on each planet. <b>${total-landing}</b> of ${total} will stay aboard in orbit.</div>`;
+  html+=`<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="invSkip">All stay in orbit</button><button class="btn gold grow" data-a="invGo" ${landing?'':'disabled'}>Land ${landing} unit${landing===1?'':'s'}</button></div>`; return html; }
 function renderProduce(p){ const s=G.s; const k=s.await.hex; const b=prodBody(p,k);
   return `<p class="prompt">Production at ${esc(NT.hexLabel(s,k))}</p>`+b.html+`<div class="row"><button class="btn ghost grow" data-a="prodSkip">Build nothing</button><button class="btn gold grow" data-a="prodGo" ${(b.err||!b.count)?'disabled':''}>Build</button></div>`; }
 function prodBody(p,k){ const s=G.s; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k);
@@ -4902,7 +5041,7 @@ function tradeSend(a){ if(G.mode==='guest'){ guestAct(a); return; } const L=G.s.
 
 // ---------- PAGES ----------
 const TABS=[['map','Map','<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15 M15 6v15" stroke="currentColor" fill="none" stroke-width="1.8"/>'],['empire','Empire','<circle cx="12" cy="12" r="8" stroke="currentColor" fill="none" stroke-width="1.8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16" stroke="currentColor" fill="none" stroke-width="1.5"/>'],['cards','Cards','<rect x="4" y="5" width="11" height="15" rx="2" stroke="currentColor" fill="none" stroke-width="1.8"/><rect x="9" y="3" width="11" height="15" rx="2" stroke="currentColor" fill="none" stroke-width="1.8"/>'],['galaxy','Rulers','<path d="M12 3l2.6 5.6 6 .7-4.5 4 1.3 6L12 16.4 6.6 19.3l1.3-6-4.5-4 6-.7z" stroke="currentColor" fill="none" stroke-width="1.8"/>'],['log','Log','<path d="M5 5h14M5 10h14M5 15h10M5 20h7" stroke="currentColor" stroke-width="1.8"/>'],['codex','Codex','<path d="M4 4h7a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-5a3 3 0 00-3 3" stroke="currentColor" fill="none" stroke-width="1.8"/>']];
-function renderTabs(){ const side=sideMode(); const ping=G.s&&G.tab!=='map'&&activeLocal()!==null;
+function renderTabs(){ try{ if(G.s&&G.screen==='game') renderStrip(); }catch(e){} const side=sideMode(); const ping=G.s&&G.tab!=='map'&&activeLocal()!==null;
   $('#tabs').innerHTML=TABS.map(([id,l,ic])=>`<button class="${G.tab===id?'on':''} ${id==='map'&&ping?'ping':''}" data-tab="${id}"><svg viewBox="0 0 24 24">${id==='map'&&side?'<path d="M5 12l4 4 10-10" stroke="currentColor" fill="none" stroke-width="2"/>':ic}</svg>${id==='map'&&side?'Turn':l}</button>`).join('');
   $('#tabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ G.tab=b.dataset.tab; renderTabs(); $('#page').classList.toggle('on',G.tab!=='map'); renderPage(); }); $('#page').classList.toggle('on',G.tab!=='map'); }
 function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'); const p=me(); const P=s.players[p]; let title='', body='';
@@ -4920,7 +5059,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   if(G.tab==='cards'&&G.spectator){ title='Objectives'; body=`<p class="small dim">👁 Spectators see public objectives only. Hands and secrets stay hidden.</p><div class="disp small gold">PUBLIC OBJECTIVES</div>${objList(null)}`; }
   else if(G.tab==='cards'){ title='Cards & Objectives'; const ap=activeLocal(); const canPlay=ap===p&&s.await&&s.await.kind==='action'&&!s.pending.length;
     body=`${ART.asset('bg_action')?`<div style="height:110px;border-radius:14px;background:linear-gradient(0deg,#05070f,transparent 70%),url(${ART.asset('bg_action')}) center/cover"></div>`:''}<div class="disp small gold">ACTION CARDS (${P.hand.length})</div>${P.hand.length?P.hand.map(id=>{ const c=NT.ACT[id]; const ca=ART.asset('act_'+id); return `<div class="card actc" style="margin-bottom:6px">${ca?`<div class="actimg" style="background-image:url(${ca})"></div>`:''}<div class="row"><b class="grow">${c.name}</b><span class="pill">${c.when==='action'?'Action':c.when==='combat'?'Combat':c.when==='hit'?'Reaction':'Council'}</span></div><div class="small dim">${c.text}</div>${c.when==='action'?(()=>{ const why=NT.cardBlocked(s,p,id); return `<button class="btn sm gold" data-play="${id}" ${canPlay&&!why?'':'disabled'} style="margin-top:6px">Play (uses your action)</button>${why?`<div class="tiny" style="color:#ff8a80;margin-top:4px">${esc(why)}</div>`:''}`; })():''}</div>`; }).join(''):'<p class="dim small">No cards.</p>'}
-      <div class="disp small gold">SECRET OBJECTIVES</div>${P.secrets.map(id=>{ const o=NT.SEC[id]; const met=NT.secretMet(s,p,id); return `<div class="objc" style="border-color:#c28bff"><b>${o.species?'✦ ':''}${o.name}</b> <span class="pill">${o.vp||1} VP${o.species?' · species':''}</span> ${met?'<span class="pill" style="color:#4fd07a">✓ ready</span>':''}<div class="small dim">${o.text}</div></div>`; }).join('')||'<p class="dim small">None.</p>'}
+      <div class="disp small gold">SECRET OBJECTIVES</div>${P.secrets.map(id=>{ const o=NT.SEC[id]; const met=NT.secretMet(s,p,id); return `<div class="objc" style="border-color:#c28bff"><b>${o.species?'✦ ':''}${o.name}</b> <span class="pill">${o.vp||1} VP${o.species?' · species':''}</span> <div class="small dim">${o.text}</div>${progBar(p,id,met)}</div>`; }).join('')||'<p class="dim small">None.</p>'}
       ${P.scored.length?`<div class="disp small gold">SCORED SECRETS</div>${P.scored.map(id=>`<div class="objc"><b>${NT.SEC[id].name}</b></div>`).join('')}`:''}
       <div class="disp small gold">PUBLIC OBJECTIVES</div>${objList(p)}`; }
   if(G.tab==='galaxy'){ title='Rulers of the Galaxy';
@@ -4931,6 +5070,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
       <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label>
+      <div class="row small" style="margin-top:6px;gap:6px">Turn alerts (online): ${[['on','Sound & buzz'],['off','Off']].map(([v,l])=>`<button class="chip ${(G.settings.alerts||'on')===v?'on':''}" data-alerts="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Ships on map: ${[['art','Painted art'],['3d','3D models']].map(([v,l])=>`<button class="chip ${(G.settings.ships||'art')===v?'on':''}" data-shipsty="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Combat dice: ${[['dramatic','Dramatic'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${(G.settings.dice||'dramatic')===v?'on':''}" data-dicespd="${v}">${l}</button>`).join('')}</div>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
@@ -4949,6 +5089,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const sa=pg.querySelector('#setAIB'); if(sa) sa.onchange=()=>{ G.settings.aiBattles=sa.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const s3=pg.querySelector('#set3D'); if(s3) s3.onchange=()=>{ G.settings.board3d=s3.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} applyBoardMode(); };
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
+  pg.querySelectorAll('[data-alerts]').forEach(x=>x.onclick=()=>{ G.settings.alerts=x.dataset.alerts; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(x.dataset.alerts==='on') chime(); renderPage(); });
   pg.querySelectorAll('[data-shipsty]').forEach(x=>x.onclick=()=>{ G.settings.ships=x.dataset.shipsty; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setShipStyle(G.settings.ships); renderPage(); });
   pg.querySelectorAll('[data-dicespd]').forEach(x=>x.onclick=()=>{ G.settings.dice=x.dataset.dicespd; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   const sp=pg.querySelector('#setSpin'); if(sp) sp.onchange=()=>{ G.settings.spin=sp.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
@@ -4957,8 +5098,11 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const md2=pg.querySelector('#myDossier'); if(md2) md2.onclick=()=>dossier(NT.FAC[P.faction]); const ikb=pg.querySelector('#iconKeyBtn'); if(ikb) ikb.onclick=showKey;
   pg.querySelectorAll('[data-ruler]').forEach(b=>b.onclick=()=>dossier(NT.FAC[s.players[+b.dataset.ruler].faction]));
 }
+function progBar(p,id,met){ if(p==null) return ''; const pg=NT.objProgress(G.s,p,id); if(!pg&&!met) return ''; const have=met?(pg?pg.need:1):pg.have, need=pg?pg.need:1; const pct=Math.round(100*have/Math.max(1,need));
+  return `<div class="pbar${met?' done':''}"><i style="width:${pct}%"></i><span>${met?'⭐ Ready to score':have+' / '+need}</span></div>`; }
+function readyObjectives(p){ const s=G.s; if(p==null||!s.players[p]) return 0; const P=s.players[p]; return s.objectives.filter(o=>!o.by.includes(p)&&NT.objMet(s,p,o.id)).length+P.secrets.filter(id=>NT.secretMet(s,p,id)).length; }
 function objList(p){ const s=G.s; return s.objectives.map(o=>{ const O=NT.OBJ[o.id]; const met=p!=null&&!o.by.includes(p)&&NT.objMet(s,p,o.id);
-  return `<div class="objc ${o.stage===2?'s2':''}"><div class="row"><b class="grow">${O.name}</b><span class="pill gold">${O.vp} VP</span></div><div class="small dim">${O.text}</div><div class="row wrap" style="margin-top:4px">${o.by.map(b=>`<span class="pill" style="color:${s.players[b].color}">✓ ${esc(s.players[b].name)}</span>`).join('')}${met?'<span class="pill" style="color:#4fd07a">you qualify</span>':''}</div></div>`; }).join(''); }
+  return `<div class="objc ${o.stage===2?'s2':''}"><div class="row"><b class="grow">${O.name}</b><span class="pill gold">${O.vp} VP</span></div><div class="small dim">${O.text}</div>${o.by.includes(p)?'':progBar(p,o.id,met)}<div class="row wrap" style="margin-top:4px">${o.by.map(b=>`<span class="pill" style="color:${s.players[b].color}">✓ ${esc(s.players[b].name)}</span>`).join('')}${met?'<span class="pill" style="color:#4fd07a">you qualify</span>':''}</div></div>`; }).join(''); }
 
 // ---------- CODEX ----------
 document.addEventListener('click',e=>{ const c=e.target.closest('[data-cdx]'); if(c) dossier(NT.FAC[c.dataset.cdx]); if(e.target.closest('[data-deck]')) speciesBrowser(null); });
@@ -5047,7 +5191,7 @@ function startHosted(){ const pl=G.pendingPlayers; pl.forEach((p,i)=>{ const pee
 // action is never applied twice, and every action is acknowledged.
 function netState(){ const s=G.s; G.netVer=(G.netVer||0)+1; G.netSnap={t:'state',v:G.netVer,s:Object.assign({},s,{log:s.log.slice(-150)})}; return G.netSnap; }
 function hostSnap(){ return G.netSnap&&G.netSnap.v===G.netVer ? G.netSnap : netState(); }
-function startHeartbeat(){ clearInterval(G.hb); G.hb=setInterval(()=>{ if(G.mode==='host'&&G.s) NET.host.broadcast({t:'ping',v:G.netVer||0}); },2500); }
+function startHeartbeat(){ clearInterval(G.hb); G.hb=setInterval(()=>{ if(G.mode==='host'&&G.s) NET.host.broadcast({t:'ping',v:G.netVer||0,on:G.s.players.map(P=>P.net?NET.host.connected(P.i):true)}); try{ renderStrip(); }catch(e){} },2500); }
 function onHostMsg(seat,m,conn){
   if(m.t==='sync'&&G.s){ conn?NET.host.sendConn(conn,hostSnap()):NET.host.send(seat,hostSnap()); return; }
   if(seat<0) return;
@@ -5069,7 +5213,7 @@ function openJoin(){ show('join'); const b=$('#joinBody'); let saved=''; try{ sa
     const name=($('#jname').value||'Guest').trim(); try{ localStorage.setItem('nt_name',name); }catch(e){}
     const btn=$('#jgo'); btn.disabled=true; btn.textContent='Connecting…'; $('#jstat').textContent='';
     NET.guest.onMsg=m=>{ G.heard=Date.now();
-      if(m.t==='ping'){ if((m.v||0)>(G.netV||0)) guestSync(); return; }
+      if(m.t==='ping'){ if(m.on){ const ch=JSON.stringify(m.on)!==JSON.stringify(G.conn); G.conn=m.on; if(ch) renderStrip(); } if((m.v||0)>(G.netV||0)) guestSync(); return; }
       if(m.t==='ack'){ G.outbox=(G.outbox||[]).filter(x=>x.n>m.n); if(!G.outbox.length) G.waitSince=0; netBadge(); return; }
       if(m.t==='state'){ if(m.v&&G.netV&&m.v<G.netV) return; G.netV=m.v||G.netV; G.syncAsked=0; const first=!G.s; G.s=m.s; if(first){ G.seenSeq=Math.max(0,G.s.evSeq-3); centerView(); show('game'); renderTabs(); if(G.spectator) toast('👁 You are spectating'); } for(const e of G.s.events){ if(e.seq>G.seenSeq){ G.evq.push(e); G.seenSeq=e.seq; } } playEvents(); render(); }
       if(m.t==='err') toast('⚠ '+esc(m.msg)); if(m.t==='start'&&m.seat>=0){ G.seat=m.seat; }
@@ -5112,7 +5256,7 @@ function startWatchdog(){ clearInterval(G.wd); G.wd=setInterval(()=>{ if(G.mode!
     if(G.waitSince&&now-G.waitSince>4000){ guestFlush(); guestSync(); G.waitSince=now; } netBadge(); },2000); }
 function netBadge(){ const b=document.querySelector('#netBadge'); if(!b) return; const ok=NET.guest.open&&!G.reconnecting, wait=(G.outbox||[]).length>0;
   b.style.color=!ok?'#ff8a80':wait?'#ffd36b':'#4fd07a'; b.title=!ok?'Reconnecting to the host…':wait?'Sending your move to the host…':'Connected · tap to refresh the game'; b.querySelector('span').textContent=!ok?'Reconnecting':wait?'Sending…':'Live'; }
-window.NTUI={tapHex,render,send,battleView,show,centerView,selectable:()=>G.s?selectableHexes():[],mapCenter,dossier,codexHTML};
+window.NTUI={tapHex,render,send,battleView,show,centerView,selectable:()=>G.s?selectableHexes():[],rangeMap,moment,mapCenter,dossier,codexHTML};
 // ---------- BOOT ----------
 window.addEventListener('load',()=>{
   mapCanvas=$('#map'); mctx=mapCanvas.getContext('2d'); dpr=Math.min(2,window.devicePixelRatio||1); initMapInput(); requestAnimationFrame(mapLoop);
