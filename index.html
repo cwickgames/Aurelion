@@ -295,7 +295,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.1 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3881,6 +3881,15 @@ const PREFIX='aurelion-v2-room-';
 function supported(){ return typeof RTCPeerConnection!=='undefined' && typeof Peer!=='undefined'; }
 function newCode(){ return String(10000+Math.floor(Math.random()*90000)); }
 const MAX_SPECT=12;
+// ---- connection servers. STUN finds a direct route; TURN relays traffic when a network blocks direct connections
+// (common on phones, school/work Wi-Fi and some home routers). Add your own TURN account to TURN_SERVERS for best results.
+const TURN_SERVERS=[];
+const ICE={iceServers:[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},
+  {urls:'stun:stun.cloudflare.com:3478'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
+  ...TURN_SERVERS ], sdpSemantics:'unified-plan'};
+function peerOpts(){ return Object.assign({debug:0,config:ICE},window.NT_PEER_CFG||{}); }
 // ---- framing: every message is JSON text, split into small chunks so big game states never get dropped
 // (some browsers cap a single WebRTC message at 64 KB, and PeerJS's own binary chunking can lose pieces)
 const CHUNK=14000; let fid=0;
@@ -3901,7 +3910,7 @@ const host={ peer:null, code:null, peers:{}, specs:[], onMsg:null, onChange:null
 // preferCode: reopen a room with the same code (host coming back after a disconnect). The old room id can stay
 // reserved on the server for a short while, so keep retrying it instead of picking a new code.
 host.open=function(preferCode){ return new Promise((res,rej)=>{ let tries=0;
-  const attempt=()=>{ const code=preferCode||newCode(); const pr=new Peer(PREFIX+code,Object.assign({debug:0},window.NT_PEER_CFG||{}));
+  const attempt=()=>{ const code=preferCode||newCode(); const pr=new Peer(PREFIX+code,peerOpts());
     pr.on('open',()=>{ host.peer=pr; host.code=code; host.ready=true; host.onChange&&host.onChange(); res(code); });
     pr.on('error',e=>{ if(e.type==='unavailable-id'&&preferCode&&tries++<30){ pr.destroy(); setTimeout(attempt,3000); host.onRetry&&host.onRetry(tries); } else if(e.type==='unavailable-id'&&!preferCode&&tries++<6){ pr.destroy(); attempt(); } else if(!host.ready) rej(new Error(e.type==='network'||e.type==='server-error'?'Could not reach the room server. Check the internet connection.':(e.message||e.type))); });
     pr.on('disconnected',()=>{ try{ pr.reconnect(); }catch(x){} });
@@ -3922,7 +3931,7 @@ host.send=function(seat,msg){ const p=host.peers[seat]; if(p&&p.open) sendF(p.co
 host.sendConn=function(conn,msg){ sendF(conn,msg); };
 host.broadcast=function(msg){ for(const k in host.peers) host.send(+k,msg); host.specs.forEach(x=>sendF(x.conn,msg)); };
 // remove seat i from an open lobby: later seats shift down by one, and each moved player is told their new seat
-host.removeSeat=function(i){ const old=host.peers; const np={}; for(const k in old){ const j=+k; if(j===i){ try{ old[k].conn.close(); }catch(e){} continue; } const t=j>i?j-1:j; np[t]=old[k]; old[k].conn.seat=t; } host.peers=np;
+host.removeSeat=function(i){ const old=host.peers; const np={}; for(const k in old){ const j=+k; if(j===i){ sendF(old[k].conn,{t:'kicked'}); const cc=old[k].conn; setTimeout(()=>{ try{ cc.close(); }catch(e){} },400); continue; } const t=j>i?j-1:j; np[t]=old[k]; old[k].conn.seat=t; } host.peers=np;
   for(const k in np) if(+k>=i) host.send(+k,{t:'seat',seat:+k}); };
 host.connected=function(seat){ return !!(host.peers[seat]&&host.peers[seat].open); };
 host.close=function(){ try{ host.peer&&host.peer.destroy(); }catch(e){} };
@@ -3931,10 +3940,12 @@ host.close=function(){ try{ host.peer&&host.peer.destroy(); }catch(e){} };
 const guest={ peer:null, conn:null, seat:null, role:null, onMsg:null, onChange:null, open:false };
 guest.join=function(code,name){ code=String(code||'').replace(/\D/g,''); guest.code=code; guest.name=name; try{ guest.peer&&guest.peer.destroy(); }catch(e){} return new Promise((res,rej)=>{
   if(code.length!==5) return rej(new Error('Room codes have 5 digits'));
-  const pr=new Peer(Object.assign({debug:0},window.NT_PEER_CFG||{})); guest.peer=pr; let done=false; const to=setTimeout(()=>{ if(!done){ done=true; rej(new Error('No game found with that code. Check the number, and that the host is on the lobby screen.')); try{pr.destroy();}catch(e){} } },12000);
-  pr.on('error',e=>{ if(done) { guest.open=false; guest.onChange&&guest.onChange(); return; } done=true; clearTimeout(to); rej(new Error(e.type==='peer-unavailable'?'No game found with that code.':e.type==='network'||e.type==='server-error'?'Could not reach the room server. Check the internet connection.':(e.message||e.type))); });
-  pr.on('open',()=>{ const c=pr.connect(PREFIX+code,{reliable:true,serialization:'raw'}); guest.conn=c;
-    c.on('open',()=>{ guest.open=true; sendF(c,{t:'join',name}); guest.onChange&&guest.onChange(); });
+  const pr=new Peer(peerOpts()); guest.peer=pr; let done=false, stage='server';
+  // tell apart "no such room" from "found the room but this network could not connect to it"
+  const to=setTimeout(()=>{ if(!done){ done=true; rej(new Error(stage==='server'?'Could not reach the room server. Check your internet connection and try again.':stage==='connecting'?'Found the game, but could not connect to the host. Your network may be blocking direct connections: try turning off any VPN, switching between Wi-Fi and mobile data, or a different network.':'Connected, but the host did not answer. Make sure the host is still on the lobby screen and try again.')); try{pr.destroy();}catch(e){} } },25000);
+  pr.on('error',e=>{ if(done) { guest.open=false; guest.onChange&&guest.onChange(); return; } done=true; clearTimeout(to); rej(new Error(e.type==='peer-unavailable'?'No game found with that code. Check the 5 digits with the host. Codes change every time a new room is opened.':e.type==='network'||e.type==='server-error'?'Could not reach the room server. Check the internet connection.':(e.message||e.type))); });
+  pr.on('open',()=>{ stage='connecting'; const c=pr.connect(PREFIX+code,{reliable:true,serialization:'raw'}); guest.conn=c;
+    c.on('open',()=>{ stage='waiting'; guest.open=true; sendF(c,{t:'join',name}); guest.onChange&&guest.onChange(); });
     c.on('data',raw=>{ const m=recvF(c,raw); if(!m) return;
       if(m.t==='welcome'){ guest.seat=m.seat; guest.role=m.role; if(!done){ done=true; clearTimeout(to); res(m); } }
       else if(m.t==='full'){ if(!done){ done=true; clearTimeout(to); rej(new Error('That game is full.')); } }
@@ -4811,7 +4822,9 @@ function assignSeat(name){ const pl=G.s?G.s.players:G.pendingPlayers; if(!pl) re
     let ai=-1; for(let i=pl.length-1;i>=0;i--) if(pl[i].ai){ ai=i; break; } if(ai>=0){ pl[ai].ai=false; pl[ai].net=true; pl[ai].name=name; return ai; } return -1; }
   const free=lan.filter(i=>!NET.host.connected(i)); if(G.s){ const never=free.find(i=>!NET.host.peers[i]); return never!==undefined?never:-1; } return free.length?free[0]:-1; }
 function lobbyInfo(){ const pl=G.pendingPlayers||[]; return pl.map((p,i)=>{ const pr=NET.host.peers[i]; return {faction:p.faction, ai:!!p.ai, net:!!p.net, name:p.net?(pr&&pr.name||'Open seat'):p.name, joined:p.net?NET.host.connected(i):true, picked:!!p.picked}; }); }
-function sendLobby(){ if(G.mode!=='host'||G.s||!NET.host.ready) return; NET.host.broadcast({t:'lobby',seats:lobbyInfo()}); }
+function sendLobby(){ if(G.mode!=='host'||G.s||!NET.host.ready) return; const seats=lobbyInfo();
+  // every player is told which seat is theirs in each update, so a screen can never show someone else's seat as 'you'
+  for(const k in NET.host.peers) NET.host.send(+k,{t:'lobby',seats,you:+k}); NET.host.specs.forEach(x=>NET.host.sendConn(x.conn,{t:'lobby',seats,you:-1})); }
 // a remote player chose a species: free species are taken; an AI or empty-network seat swaps with them; another player's species is refused
 function lobbyPick(seat,fid){ const pl=G.pendingPlayers; if(!pl||G.s||!pl[seat]||!pl[seat].net||!NT.FAC[fid]) return 'Cannot pick right now';
   const other=pl.findIndex((x,j)=>j!==seat&&x.faction===fid);
@@ -4888,7 +4901,8 @@ function openJoin(){ show('join'); const b=$('#joinBody'); let saved=''; try{ sa
       if(m.t==='state'){ if(m.v&&G.netV&&m.v<G.netV) return; G.netV=m.v||G.netV; G.syncAsked=0; const first=!G.s; G.s=m.s; if(first){ G.seenSeq=Math.max(0,G.s.evSeq-3); centerView(); show('game'); renderTabs(); if(G.spectator) toast('👁 You are spectating'); } for(const e of G.s.events){ if(e.seq>G.seenSeq){ G.evq.push(e); G.seenSeq=e.seq; } } playEvents(); render(); }
       if(m.t==='err') toast('⚠ '+esc(m.msg)); if(m.t==='start'&&m.seat>=0){ G.seat=m.seat; }
       if(m.t==='seat'&&!G.s){ G.seat=m.seat; }
-      if(m.t==='lobby'&&!G.s){ G.guestLobby=m.seats; renderGuestLobby(); } };
+      if(m.t==='kicked'){ G.kicked=true; NET.guest.code=null; const st=$('#jstat'); if(st) st.innerHTML='<b style="color:#ff8a80">The host removed you from the lobby.</b> You can join again with the code.'; const jl=$('#jlobby'); if(jl) jl.innerHTML=''; const btn=$('#jgo'); if(btn){ btn.disabled=false; btn.textContent='Join'; } return; }
+      if(m.t==='lobby'&&!G.s){ G.guestLobby=m.seats; if(typeof m.you==='number'){ G.seat=m.you; if(m.you<0) G.spectator=true; } renderGuestLobby(); } };
     NET.guest.onChange=()=>{ netBadge(); if(!NET.guest.open&&G.screen==='game') guestReconnect(); };
     try{ const w=await NET.guest.join(ci.value,name); G.mode='guest'; G.spectator=w.role==='spectator'; G.seat=w.seat; G.heard=Date.now(); startWatchdog();
       const st=$('#jstat'); if(st) st.innerHTML=G.spectator?'<b style="color:#9fb4ff">👁 Joined as a spectator.</b> The game will appear when it starts.':`<b style="color:#4fd07a">● You're in!</b> Seat ${w.seat+1}. Waiting for the host to start…`;
@@ -4897,6 +4911,7 @@ function openJoin(){ show('join'); const b=$('#joinBody'); let saved=''; try{ sa
 
 // guest: pick your species and see who else is in the lobby
 function renderGuestLobby(){ const box=$('#jlobby'); const L=G.guestLobby; if(!box||G.s||G.mode!=='guest'||!L) return; const mine=G.spectator?null:L[G.seat];
+  { const st=$('#jstat'); if(st&&NET.guest.open) st.innerHTML=G.spectator?'<b style="color:#9fb4ff">👁 Joined as a spectator.</b> The game will appear when it starts.':`<b style="color:#4fd07a">● You're in!</b> Seat ${G.seat+1} of ${L.length}. Waiting for the host to start…`; }
   box.innerHTML=(mine?`<div class="card" style="text-align:center;border-color:${NT.FAC[mine.faction].color}">
       <div class="disp small gold">YOUR SPECIES</div><div style="margin:8px auto;width:72px">${ART.emblem(mine.faction,NT.FAC[mine.faction].color,72)}</div>
       <b style="font-size:20px;color:${NT.FAC[mine.faction].color}">${esc(NT.FAC[mine.faction].name)}</b><div class="small dim">${esc(NT.FAC[mine.faction].role||'')}</div>
