@@ -292,9 +292,10 @@ table.spec tr.dimr{opacity:.45}
   <div class="menu">
     <button class="btn gold" id="btnNew">New Game</button>
     <button class="btn" id="btnContinue">Continue</button>
+    <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.6.11 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3920,6 +3921,9 @@ host.open=function(preferCode){ return new Promise((res,rej)=>{ let tries=0;
 host.send=function(seat,msg){ const p=host.peers[seat]; if(p&&p.open) sendF(p.conn,msg); };
 host.sendConn=function(conn,msg){ sendF(conn,msg); };
 host.broadcast=function(msg){ for(const k in host.peers) host.send(+k,msg); host.specs.forEach(x=>sendF(x.conn,msg)); };
+// remove seat i from an open lobby: later seats shift down by one, and each moved player is told their new seat
+host.removeSeat=function(i){ const old=host.peers; const np={}; for(const k in old){ const j=+k; if(j===i){ try{ old[k].conn.close(); }catch(e){} continue; } const t=j>i?j-1:j; np[t]=old[k]; old[k].conn.seat=t; } host.peers=np;
+  for(const k in np) if(+k>=i) host.send(+k,{t:'seat',seat:+k}); };
 host.connected=function(seat){ return !!(host.peers[seat]&&host.peers[seat].open); };
 host.close=function(){ try{ host.peer&&host.peer.destroy(); }catch(e){} };
 
@@ -4057,7 +4061,7 @@ const CODEX = [
 <h4>Pass &amp; Play</h4>
 <p>Set two or more seats to <b>Human</b>. When it's another human's decision, the screen hides your private cards and shows a "Pass the device" screen. Hand it over and tap to continue.</p>
 <h4>Online / LAN lobby (room code)</h4>
-<ol><li>The host sets seats to <b>Remote player</b> and taps <b>Open game lobby</b>. A 5-digit <b>room code</b> appears.</li>
+<ol><li>The host taps <b>Host Online Game</b> on the title screen. A 5-digit <b>room code</b> appears. A seat opens for each person who joins, up to 10. The host can add or remove AI players and remove anyone from the lobby. When all 10 seats are full, a newcomer takes an AI seat, or watches as a spectator if there are none. (You can still set exact seats to <b>Remote player</b> on the New Game screen.)</li>
 <li>Other players open Aurelion on their own phone or computer, tap <b>Join Game</b>, and type the code and their name.</li>
 <li>Open seats fill in the order people join. Anyone who joins after that becomes a <b>spectator</b> and watches the whole game (up to 12).</li>
 <li>Each remote player taps <b>Choose your species</b> and picks any species no other player has taken (an AI's species can be taken; the AI gets theirs instead). They can change it until the game starts.</li>
@@ -4786,6 +4790,12 @@ function codexHTML(){ return (ART.asset('bg_galaxy')?`<div style="height:140px;b
   return `<details><summary>${c.title}</summary><div>${body}</div></details>`; }).join(''); }
 
 // ---------- ONLINE / LAN (5-digit room codes) ----------
+// ---------- OPEN LOBBY: seats appear as people join (up to 10; the 11th joins as a spectator) ----------
+const MAX_SEATS=10;
+function freeFaction(pl){ const used=new Set(pl.map(p=>p.faction)); const free=D.FACTIONS.map(f=>f.id).filter(id=>!used.has(id)); return free[(Math.random()*free.length)|0]||D.FACTIONS[0].id; }
+function openOnlineLobby(){ const f=freeFaction([]); G.openLobby=true; G.pendingPlayers=[{name:(setup.seats[0]&&setup.seats[0].name)||NT.FAC[f].short, faction:f, ai:false, net:false}]; openHostLobby(); }
+function lobbyAddAI(){ const pl=G.pendingPlayers; if(pl.length>=MAX_SEATS){ toast('All 10 seats are filled'); return; } const f=freeFaction(pl); pl.push({name:NT.FAC[f].short,faction:f,ai:true,net:false}); renderLobby(); }
+function lobbyRemove(i){ const pl=G.pendingPlayers; if(!pl[i]||(!pl[i].ai&&!pl[i].net)) return; NET.host.removeSeat(i); pl.splice(i,1); renderLobby(); }
 function openHostLobby(){ if(!NET.supported()){ toast('This browser does not support online play'); return; }
   G.mode='host'; show('lobby'); NET.host.onChange=renderLobby; NET.host.onMsg=onHostMsg; NET.host.assign=assignSeat; renderLobby();
   if(!NET.host.ready) NET.host.open().then(()=>renderLobby()).catch(e=>{ G.lobbyErr=e.message; renderLobby(); }); }
@@ -4795,6 +4805,10 @@ function assignSeat(name){ const pl=G.s?G.s.players:G.pendingPlayers; if(!pl) re
   // a returning player (same name) always reclaims their seat, even if the old connection has not timed out yet
   const back=lan.find(i=>{ const pr=NET.host.peers[i]; return (pr&&pr.name&&pr.name.toLowerCase()===nm)||(G.s&&pl[i].name.toLowerCase()===nm); });
   if(back!==undefined) return back;
+  if(!G.s&&G.openLobby){ const open=lan.find(i=>!NET.host.peers[i]); if(open!==undefined) return open;
+    if(pl.length<MAX_SEATS){ pl.push({name:name, faction:freeFaction(pl), ai:false, net:true}); return pl.length-1; }
+    // lobby full: a newcomer takes over an AI seat if there is one, otherwise they watch
+    let ai=-1; for(let i=pl.length-1;i>=0;i--) if(pl[i].ai){ ai=i; break; } if(ai>=0){ pl[ai].ai=false; pl[ai].net=true; pl[ai].name=name; return ai; } return -1; }
   const free=lan.filter(i=>!NET.host.connected(i)); if(G.s){ const never=free.find(i=>!NET.host.peers[i]); return never!==undefined?never:-1; } return free.length?free[0]:-1; }
 function lobbyInfo(){ const pl=G.pendingPlayers||[]; return pl.map((p,i)=>{ const pr=NET.host.peers[i]; return {faction:p.faction, ai:!!p.ai, net:!!p.net, name:p.net?(pr&&pr.name||'Open seat'):p.name, joined:p.net?NET.host.connected(i):true, picked:!!p.picked}; }); }
 function sendLobby(){ if(G.mode!=='host'||G.s||!NET.host.ready) return; NET.host.broadcast({t:'lobby',seats:lobbyInfo()}); }
@@ -4819,17 +4833,24 @@ function renderLobby(){ sendLobby(); const b=$('#lobbyBody'); const pl=G.pending
      <div style="font-size:56px;letter-spacing:.18em;font-weight:900;margin:6px 0;color:#fff;text-shadow:0 0 24px #ffcf6a88">${code||'·····'}</div>
      <div class="small dim">${G.lobbyErr?`<span style="color:#ff8a80">${esc(G.lobbyErr)}</span>`:code?'Other players: tap <b>Join Game</b> on the title screen and enter this code.':'Opening a room…'}</div>
      ${code?`<button class="btn sm" id="lobbyCopy" style="margin-top:8px">Share code</button>`:''}${G.lobbyErr?`<button class="btn sm" id="lobbyRetry" style="margin-top:8px">Try again</button>`:''}</div>`+
-   pl.map((p,i)=>{ const f=NT.FAC[p.faction]; if(!p.net) return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(p.name)} <span class="small dim">${f.short}</span></b><span class="pill">${p.ai?'AI':'This device'}</span><button class="btn sm" data-lsp="${i}" style="margin-left:6px">${p.ai?'Change':'Change species'}</button></div>`;
+   (G.openLobby?`<div class="card"><div class="row"><div class="disp small gold grow">PLAYERS ${pl.length}/${MAX_SEATS}</div><span class="tiny dim">${pl.length<=6?'Standard galaxy':'Large galaxy'}${pl.length>=9?' · +2 mandates':''}</span></div>
+      <div class="tiny dim" style="margin-top:2px">A seat opens for each person who joins. When all ${MAX_SEATS} seats are full, a newcomer takes an AI seat, or watches if there are none.</div>
+      <div class="disp small gold" style="margin-top:8px">GAME LENGTH</div><div class="chips">${[[8,'Skirmish'],[10,'Standard'],[12,'Grand'],[14,'Epic']].map(([n,l])=>`<button class="chip ${setup.vp===n?'on':''}" data-lvp="${n}">${l} · ${n} VP</button>`).join('')}</div></div>`:'')+
+   pl.map((p,i)=>{ const f=NT.FAC[p.faction]; if(!p.net) return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(p.name)} <span class="small dim">${f.short}</span></b><span class="pill">${p.ai?'AI':'This device'}</span><button class="btn sm" data-lsp="${i}" style="margin-left:6px">${p.ai?'Change':'Change species'}</button>${G.openLobby&&p.ai?`<button class="btn sm ghost" data-lrm="${i}" title="Remove this AI" style="margin-left:4px">✕</button>`:''}</div>`;
      const pr=NET.host.peers[i]; const ok=NET.host.connected(i);
-     return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(pr&&pr.name||'Open seat')} <span class="small dim">${f.short}${ok?(p.picked?' · chosen':' · choosing…'):''}</span></b><span class="pill" style="color:${ok?'#4fd07a':'#ffcf6a'}">${ok?'● Joined':'waiting…'}</span>${ok?'':`<button class="btn sm ghost" data-lsp="${i}" style="margin-left:6px">Change</button>`}</div>`; }).join('')+
+     return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(pr&&pr.name||'Open seat')} <span class="small dim">${f.short}${ok?(p.picked?' · chosen':' · choosing…'):''}</span></b><span class="pill" style="color:${ok?'#4fd07a':'#ffcf6a'}">${ok?'● Joined':pr?'left':'waiting…'}</span>${ok||G.openLobby?'':`<button class="btn sm ghost" data-lsp="${i}" style="margin-left:6px">Change</button>`}${G.openLobby?`<button class="btn sm ghost" data-lrm="${i}" title="${ok?'Remove this player':'Remove this seat'}" style="margin-left:4px">✕</button>`:''}</div>`; }).join('')+
+   (G.openLobby?`<button class="btn sm" id="lobbyAddAI" style="width:100%;margin-bottom:8px" ${pl.length>=MAX_SEATS?'disabled':''}>+ Add an AI player</button>`:'')+
    `<div class="small dim" style="margin:6px 2px 10px">👁 Spectators: <b>${NET.host.specs.length}</b>${NET.host.specs.length?' ('+NET.host.specs.map(x=>esc(x.name)).join(', ')+')':''}. Anyone who joins after the seats are full watches the game.</div>
-   <button class="btn gold" id="lobbyStart" ${all&&code?'':'disabled'}>Start game</button><button class="btn ghost" id="lobbyLocal">Start without them (empty seats become pass &amp; play)</button>`;
+   <button class="btn gold" id="lobbyStart" ${(G.openLobby?pl.length>=2&&all:all)&&code?'':'disabled'}>${G.openLobby&&pl.length<2?'Waiting for players…':G.openLobby&&!all?'Waiting for everyone to connect…':'Start game · '+pl.length+' players'}</button>${G.openLobby?'':'<button class="btn ghost" id="lobbyLocal">Start without them (empty seats become pass &amp; play)</button>'}`;
   const cp=$('#lobbyCopy'); if(cp) cp.onclick=()=>{ const t=`Join my Aurelion game! Room code: ${code}`; if(navigator.share) navigator.share({title:'Aurelion',text:t}).catch(()=>{}); else { try{ navigator.clipboard.writeText(code); }catch(e){} toast('Code copied'); } };
   const rt=$('#lobbyRetry'); if(rt) rt.onclick=()=>{ G.lobbyErr=null; NET.host.open().then(()=>renderLobby()).catch(e=>{ G.lobbyErr=e.message; renderLobby(); }); renderLobby(); };
   b.querySelectorAll('[data-lsp]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.lsp; const taken=pl.filter((q,j)=>j!==i&&lobbyLocked(j)).map(q=>q.faction);
     speciesBrowser(f=>{ const err=hostLobbyPick(i,f.id); if(err) toast('⚠ '+esc(err)); }, taken, pl[i].faction, pl[i].ai?'ASSIGN AN AI SPECIES':pl[i].net?'ASSIGN A SPECIES TO THIS SEAT':'CHOOSE YOUR SPECIES', (pl[i].ai||pl[i].net)?'Assign species:':'Play as'); });
   $('#lobbyStart').onclick=()=>{ startHosted(); };
-  $('#lobbyLocal').onclick=()=>{ G.pendingPlayers.forEach((p,i)=>{ if(p.net&&!NET.host.connected(i)) p.net=false; }); if(G.pendingPlayers.some(p=>p.net)) startHosted(); else { NET.host.close(); G.mode='local'; newLocalGame(G.pendingPlayers,'local'); } };
+  b.querySelectorAll('[data-lrm]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.lrm; const q=pl[i]; if(q.net&&NET.host.connected(i)){ const m=modal(`<h3>Remove ${esc((NET.host.peers[i]&&NET.host.peers[i].name)||'this player')}?</h3><p class="small dim">They leave the lobby. They can join again with the code.</p><div class="row"><button class="btn ghost grow" data-close>Keep</button><button class="btn red grow" id="rmOk">Remove</button></div>`); m.querySelector('#rmOk').onclick=()=>{ m.remove(); lobbyRemove(i); }; } else lobbyRemove(i); });
+  b.querySelectorAll('[data-lvp]').forEach(x=>x.onclick=()=>{ setup.vp=+x.dataset.lvp; renderLobby(); });
+  { const ad=$('#lobbyAddAI'); if(ad) ad.onclick=lobbyAddAI; }
+  if($('#lobbyLocal')) $('#lobbyLocal').onclick=()=>{ G.pendingPlayers.forEach((p,i)=>{ if(p.net&&!NET.host.connected(i)) p.net=false; }); if(G.pendingPlayers.some(p=>p.net)) startHosted(); else { NET.host.close(); G.mode='local'; newLocalGame(G.pendingPlayers,'local'); } };
 }
 function startHosted(){ const pl=G.pendingPlayers; pl.forEach((p,i)=>{ const peer=NET.host.peers[i]; if(p.net&&peer&&peer.name) p.name=peer.name; });
   const s=NT.newGame({players:pl, vpGoal:setup.vp, seed:(Math.random()*1e9)|0}); G.s=s; G.mode='host'; G.seenSeq=0; centerView(); show('game');
@@ -4866,6 +4887,7 @@ function openJoin(){ show('join'); const b=$('#joinBody'); let saved=''; try{ sa
       if(m.t==='ack'){ G.outbox=(G.outbox||[]).filter(x=>x.n>m.n); if(!G.outbox.length) G.waitSince=0; netBadge(); return; }
       if(m.t==='state'){ if(m.v&&G.netV&&m.v<G.netV) return; G.netV=m.v||G.netV; G.syncAsked=0; const first=!G.s; G.s=m.s; if(first){ G.seenSeq=Math.max(0,G.s.evSeq-3); centerView(); show('game'); renderTabs(); if(G.spectator) toast('👁 You are spectating'); } for(const e of G.s.events){ if(e.seq>G.seenSeq){ G.evq.push(e); G.seenSeq=e.seq; } } playEvents(); render(); }
       if(m.t==='err') toast('⚠ '+esc(m.msg)); if(m.t==='start'&&m.seat>=0){ G.seat=m.seat; }
+      if(m.t==='seat'&&!G.s){ G.seat=m.seat; }
       if(m.t==='lobby'&&!G.s){ G.guestLobby=m.seats; renderGuestLobby(); } };
     NET.guest.onChange=()=>{ netBadge(); if(!NET.guest.open&&G.screen==='game') guestReconnect(); };
     try{ const w=await NET.guest.join(ci.value,name); G.mode='guest'; G.spectator=w.role==='spectator'; G.seat=w.seat; G.heard=Date.now(); startWatchdog();
@@ -4921,6 +4943,7 @@ window.addEventListener('load',()=>{
   $('#btnCodex').onclick=()=>{ show('codexScr'); $('#codexBody').innerHTML=codexHTML(); };
   document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('title'));
   $('#btnStart').onclick=startFromSetup;
+  { const ho=$('#btnHostOnline'); if(ho) ho.onclick=()=>{ if(!setup.seats.length) initSeats(); openOnlineLobby(); }; }
   $('#sheet .grab').onclick=()=>$('#sheet').classList.toggle('min');
   $('#btnRecenter').onclick=()=>{ centerView(); if(use3D()) BOARD3D.reset(); };
   $('#ctl3d').addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c;
