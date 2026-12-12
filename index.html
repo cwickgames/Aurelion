@@ -305,7 +305,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.11 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.13 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3723,7 +3723,19 @@ function build(s){ gameRef=s; while(gridG.children.length) gridG.remove(gridG.ch
 }
 const tileOf=k=>gridG.children.find(c=>c.userData.key===k);
 // ---------- 3D models ----------
-function shipModel(t,col,fid){ const m=(typeof SHIPS3D!=='undefined')?SHIPS3D.build(t,fid,col):oldShip(t,col); m.userData.fxRoot=true; return m; }
+let shipStyle='art';
+function setShipStyle(v){ shipStyle=v==='3d'?'3d':'art'; if(gameRef) sync(gameRef); }
+function photoKey(t,fid){ if(typeof ART==='undefined') return null; if(t==='flagship'&&fid&&ART.asset('flag_'+fid)) return 'flag_'+fid; const fl=fid&&typeof NT_FLEET!=='undefined'&&NT_FLEET[fid]; if(fl&&fl[t]&&ART.asset(fl[t])) return fl[t]; return ART.asset('unit_'+t)?'unit_'+t:null; }
+const artCache={};
+function artTex(key,cb){ let e=artCache[key]; if(e&&e.tex) return cb(e.tex); if(!e){ e=artCache[key]={tex:null,wait:[]}; new THREE.TextureLoader().load(ART.asset(key),tx=>{ tx.encoding=THREE.sRGBEncoding; tx.anisotropy=4; e.tex=tx; e.wait.forEach(f=>f(tx)); e.wait=[]; }); } e.wait.push(cb); }
+// the ship's own painted art as a camera-facing miniature, standing on a glowing base in the player's colour
+function shipArt(t,col,fid){ const key=photoKey(t,fid); if(!key) return null; const g=new THREE.Group();
+  const mat=new THREE.SpriteMaterial({transparent:true,alphaTest:0.35,depthWrite:true}); const sp=new THREE.Sprite(mat); sp.center.set(0.5,0.08); sp.scale.set(1.6,1.1,1); sp.position.y=-0.18; g.add(sp);
+  artTex(key,tx=>{ mat.map=tx; mat.needsUpdate=true; const a=tx.image.width/tx.image.height; const h=1.25; sp.scale.set(h*a,h,1); });
+  const base=new THREE.Mesh(geo('artbase',()=>new THREE.CircleGeometry(0.42,24)),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.55,depthWrite:false})); base.rotation.x=-Math.PI/2; base.position.y=-0.2; g.add(base);
+  const halo=glow(col,1.3,0.55); halo.position.y=-0.18; g.add(halo);
+  g.userData.art=true; return g; }
+function shipModel(t,col,fid){ if(shipStyle==='art'){ const a=shipArt(t,col,fid); if(a) return a; } const m=(typeof SHIPS3D!=='undefined')?SHIPS3D.build(t,fid,col):oldShip(t,col); m.userData.fxRoot=true; return m; }
 function oldShip(t,col){ const g=new THREE.Group(); const M=shipMat(col), Dk=darkMat(), E=engMat();
   const add=(geom,mat,x,y,z,rx,ry,rz,sx,sy,sz)=>{ const m=new THREE.Mesh(geom,mat); m.position.set(x||0,y||0,z||0); m.rotation.set(rx||0,ry||0,rz||0); if(sx) m.scale.set(sx,sy,sz); g.add(m); return m; };
   const box=geo('box',()=>new THREE.BoxGeometry(1,1,1)), cone=geo('cone',()=>new THREE.ConeGeometry(0.5,1,10)), cyl=geo('cyl',()=>new THREE.CylinderGeometry(0.5,0.5,1,12)), sph=geo('sph',()=>new THREE.SphereGeometry(0.5,20,14)), tor=geo('tor',()=>new THREE.TorusGeometry(0.5,0.06,8,40)), oct=geo('oct',()=>new THREE.OctahedronGeometry(0.5,0));
@@ -3813,7 +3825,7 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
     const fl={}; s.units.filter(u=>u.hex===k&&!u.pl).forEach(u=>{ (fl[u.o]=fl[u.o]||{})[u.t]=(fl[u.o][u.t]||0)+1; });
     const owners=Object.keys(fl);
     owners.forEach((o,oi)=>{ const col=+o<0?'#ff4060':s.players[+o].color; const fid=+o<0?null:s.players[+o].faction; const grp=new THREE.Group(); const types=Object.keys(fl[o]).filter(t=>!['troop','walker','wtroop'].includes(t)).sort((a,b)=>NT_DATA.SHIP_ORDER.indexOf(a)-NT_DATA.SHIP_ORDER.indexOf(b));
-      types.forEach((t,i)=>{ const m=shipModel(t,col,fid); const sc=0.42*(SHIP_SCALE[t]||1); m.scale.setScalar(sc); const row=Math.floor(i/3), colI=i%3; m.position.set(-row*0.42-Math.abs(colI-1)*0.16, (colI-1)*0.06, (colI-1)*0.3); m.userData.bob=i+oi; grp.add(m); });
+      const art=shipStyle==='art'; types.forEach((t,i)=>{ const m=shipModel(t,col,fid); const sc=(m.userData.art?0.36:0.42)*(SHIP_SCALE[t]||1); m.scale.setScalar(sc); const row=Math.floor(i/3), colI=i%3; if(m.userData.art) m.position.set(-row*0.38, row*0.04, (colI-1)*0.44); else m.position.set(-row*0.42-Math.abs(colI-1)*0.16, (colI-1)*0.06, (colI-1)*0.3); m.userData.bob=i+oi; grp.add(m); });
       const ang=(owners.length>1? oi/owners.length*6.283 : 0.6); const rad=0.55; grp.position.set(p.x+Math.cos(ang)*rad,1.05+oi*0.18,p.z+Math.sin(ang)*rad); grp.rotation.y=-ang-Math.PI/2; grp.userData.orbit={cx:p.x,cz:p.z,ang,rad}; dyn.add(grp);
       const chips=Object.entries(fl[o]).sort((a,b)=>NT_DATA.SHIP_ORDER.indexOf(a[0])-NT_DATA.SHIP_ORDER.indexOf(b[0])).map(([t,n])=>`<span><img src="${shipIcon(t,col)}">${n>1?n:''}</span>`).join('');
       labels['f'+k+o]={obj:grp,dy:0.32,html:`<div class="l3 fl" style="--oc:${col}">${chips}</div>`}; });
@@ -3930,7 +3942,7 @@ function updateArrow(now){ const a=G.arrows; if(arrowObj&&(!a||now>a.until)){ wo
     const prog=Math.min(1,(1-(a.until-now)/1100)*1.3); arrowObj.children.forEach(c=>{ if(c.userData.curve){ const p=c.userData.curve.getPoint(prog), q=c.userData.curve.getPoint(Math.min(1,prog+0.02)); c.position.copy(p); c.lookAt(q); c.rotateY(-Math.PI/2); } }); }
 }
 function setActive(v){ if(!el) return; el.style.display=v?'block':'none'; }
-return {supported, init, sync, frame, reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
+return {supported, init, sync, frame, setShipStyle, reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
 })();
 
 /* PeerJS 1.5.4 (MIT) — https://peerjs.com */
@@ -4167,7 +4179,7 @@ function show(id){ document.querySelectorAll('.scr').forEach(x=>x.classList.togg
 function toast(t,big){ const w=$('#toasts'); const d=document.createElement('div'); d.className='toast'+(big?' big':''); d.innerHTML=t; w.appendChild(d); setTimeout(()=>d.remove(), big?3200:2200); while(w.children.length>3) w.firstChild.remove(); }
 function banner(t){ const b=document.createElement('div'); b.className='banner'; b.innerHTML=`<div>${t}</div>`; document.body.appendChild(b); setTimeout(()=>b.remove(),1700); }
 function modal(html, onClose){ const m=document.createElement('div'); m.className='modal'; m.innerHTML=`<div class="box">${html}</div>`; document.body.appendChild(m);
-  m.addEventListener('click',e=>{ const a=e.target.closest('[data-close]'); if(a||e.target===m){ m.remove(); onClose&&onClose(); } }); return m; }
+  const born=Date.now(); m.addEventListener('click',e=>{ const a=e.target.closest('[data-close]'); if(!a&&e.target===m&&Date.now()-born<450) return; if(a||e.target===m){ m.remove(); onClose&&onClose(); } }); return m; }
 
 // ---------- TITLE ----------
 let titleRAF=null;
@@ -4706,8 +4718,10 @@ function renderSheet(){ const s=G.s; const b=$('#sheetBody'); const ap=activeLoc
     if(G.plan&&s.await.p===G.plan.p&&s.await.p===ap&&s.await.hex===G.plan.hex){
       if(k==='move'&&G.plan.ids){ const ids=G.plan.ids; delete G.plan.ids; if(!G.plan.items) G.plan=null; b.innerHTML='<p class="prompt">Moving your fleet…</p>'; setTimeout(()=>send({type:'move',ids}),0); return; }
       if(k==='produce'&&G.plan.items){ const items=G.plan.items; G.plan=null; b.innerHTML='<p class="prompt">Building…</p>'; setTimeout(()=>send({type:'produce',items}),0); return; } }
-    if(G.plan&&(s.await.p!==G.plan.p||k==='action')&&!(k==='move'||k==='produce'||k==='busy')) G.plan=null;
-    if(k==='move'&&G.autoSkipMove&&s.await.p===ap){ G.autoSkipMove=false; html='<p class="prompt">Skipping movement…</p>'; setTimeout(()=>send({type:'move',ids:[]}),0); b.innerHTML=html; return; } if(k!=='move') G.autoSkipMove=false; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
+    // online guests briefly see the old state before the host answers, so keep the plan until its activation has come and gone
+    if(G.plan){ if(s.tac&&s.tac.hex===G.plan.hex&&s.tac.p===G.plan.p) G.plan.seen=true;
+      const gone=G.plan.seen ? !(s.tac&&s.tac.hex===G.plan.hex) : Date.now()-(G.plan.at||0)>20000; if(gone) G.plan=null; }
+    if(k==='move'&&G.autoSkipMove&&s.await.p===ap){ G.autoSkipMove=false; html='<p class="prompt">Skipping movement…</p>'; setTimeout(()=>send({type:'move',ids:[]}),0); b.innerHTML=html; return; } if(k!=='move'&&!G.plan) G.autoSkipMove=false; if(k==='action') html=renderActionMenu(ap); else if(k==='move') html=renderMove(ap); else if(k==='invade') html=renderInvade(ap); else if(k==='produce') html=renderProduce(ap); }
   b.innerHTML=html; bindSheet(); }
 function diceRow(rolls){ return (rolls||[]).map(d=>`<span class="die ${d.hit?'hit':''}" title="needs ${d.need}+">${d.r}</span>`).join('')||'<span class="tiny dim">no dice</span>'; }
 function forceLine(c,col,fid){ return Object.entries(c||{}).map(([t,n])=>`<span class="row" style="gap:2px;display:inline-flex;margin-right:6px"><img src="${iconURL(t,col)}" style="width:20px;height:20px">${n}</span>`).join('')||'<span class="tiny dim">none</span>'; }
@@ -4829,8 +4843,8 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='mvClear'){ G.mv={}; renderSheet(); }
     if(a==='mvAll'){ preselectMove(p,G.actHex||s.await.hex,true); renderSheet(); }
     if(a==='planBuildHere'){ const k=G.actHex; G.tacIntent='build'; G.prodHex=null; renderSheet(); }
-    if(a==='planMove'){ const k=G.actHex; const ids=moveIds(p,k); const go=()=>{ G.plan={p,hex:k,ids}; G.actHex=null; G.tacIntent=null; G.mvHex=null; send({type:'tactical',hex:k}); }; const w=NT.activationWarning(s,p,k); if(w) warnConfirm('Activate '+NT.hexLabel(s,k)+'?',w,go,'Move anyway'); else go(); }
-    if(a==='planBuild'){ const k=G.actHex; const items=Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0)); G.plan={p,hex:k,items}; G.actHex=null; G.tacIntent=null; G.prodHex=null; G.autoSkipMove=true; send({type:'tactical',hex:k}); }
+    if(a==='planMove'){ const k=G.actHex; const ids=moveIds(p,k); const go=()=>{ G.plan={p,hex:k,ids,at:Date.now()}; G.actHex=null; G.tacIntent=null; G.mvHex=null; send({type:'tactical',hex:k}); }; const w=NT.activationWarning(s,p,k); if(w) warnConfirm('Activate '+NT.hexLabel(s,k)+'?',w,go,'Move anyway'); else go(); }
+    if(a==='planBuild'){ const k=G.actHex; const items=Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0)); G.plan={p,hex:k,items,at:Date.now()}; G.actHex=null; G.tacIntent=null; G.prodHex=null; G.autoSkipMove=true; send({type:'tactical',hex:k}); }
     if(a==='invSkip'){ send({type:'skip'}); }
     if(a==='invGo'){ const k=s.await.hex; const gr=NT.groundInSpace(s,p,k); const taken=new Set(); const alloc={};
       for(const pid in G.inv){ if(pid==='init') continue; alloc[pid]=[]; for(const t in G.inv[pid]){ let n=G.inv[pid][t]; for(const u of gr){ if(n<=0) break; if(u.t===t&&!taken.has(u.id)){ taken.add(u.id); alloc[pid].push(u.id); n--; } } } }
@@ -4917,6 +4931,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
       <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label>
+      <div class="row small" style="margin-top:6px;gap:6px">Ships on map: ${[['art','Painted art'],['3d','3D models']].map(([v,l])=>`<button class="chip ${(G.settings.ships||'art')===v?'on':''}" data-shipsty="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Combat dice: ${[['dramatic','Dramatic'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${(G.settings.dice||'dramatic')===v?'on':''}" data-dicespd="${v}">${l}</button>`).join('')}</div>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
       <label class="row small" style="margin-top:6px"><input type="checkbox" id="setFx" ${G.settings.fx!==false?'checked':''}> Glow &amp; lighting effects (turn off on slow devices)</label>
@@ -4934,6 +4949,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const sa=pg.querySelector('#setAIB'); if(sa) sa.onchange=()=>{ G.settings.aiBattles=sa.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const s3=pg.querySelector('#set3D'); if(s3) s3.onchange=()=>{ G.settings.board3d=s3.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} applyBoardMode(); };
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
+  pg.querySelectorAll('[data-shipsty]').forEach(x=>x.onclick=()=>{ G.settings.ships=x.dataset.shipsty; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setShipStyle(G.settings.ships); renderPage(); });
   pg.querySelectorAll('[data-dicespd]').forEach(x=>x.onclick=()=>{ G.settings.dice=x.dataset.dicespd; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   const sp=pg.querySelector('#setSpin'); if(sp) sp.onchange=()=>{ G.settings.spin=sp.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const q=pg.querySelector('#quitBtn'); if(q) q.onclick=()=>location.reload();
@@ -5105,7 +5121,7 @@ window.addEventListener('load',()=>{
   if(ART.asset('bg_warroom')){ const st=document.querySelector('#setup'); st.style.background=`linear-gradient(180deg,#04050d55,#04050d 300px),url(${ART.asset('bg_warroom')}) top/100% auto no-repeat #04050d`; }
   G.no3D='';
   try{ if(typeof THREE==='undefined') G.no3D='3D library missing'; else if(!BOARD3D.supported()) G.no3D='this browser has WebGL turned off';
-    else { BOARD3D.init($('#map3d')); G.has3D=true; BOARD3D.reset(); } }catch(e){ console.warn('3D board unavailable',e); G.has3D=false; G.no3D='3D error: '+(e&&e.message||e); }
+    else { BOARD3D.init($('#map3d')); G.has3D=true; BOARD3D.setShipStyle(G.settings.ships||'art'); BOARD3D.reset(); } }catch(e){ console.warn('3D board unavailable',e); G.has3D=false; G.no3D='3D error: '+(e&&e.message||e); }
   { const v=$('#v3d'); if(v) v.textContent = G.has3D? '· 3D ready' : '· 3D off ('+G.no3D+')'; }
   applyBoardMode();
   initSeats(); show('title'); renderTabs();
