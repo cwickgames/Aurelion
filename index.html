@@ -305,7 +305,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.8 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.11 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2125,7 +2125,8 @@ function buildMap(s,n){
   for(const k in s.hexes){ const h=s.hexes[k]; if(h.anomaly||!h.planets.length) h.charted=true; }
 }
 
-function addUnit(s,o,t,hex,pl){ const u={id:s.nid++,o,t,hex,pl:pl||null,d:0}; s.units.push(u); return u; }
+function addUnit(s,o,t,hex,pl){ if(o>=0&&s.players[o]&&UNITS[t]){ const lim=stat(s,o,t).limit; if(lim&&s.units.filter(u=>u.o===o&&u.t===t).length>=lim){ s.capped=s.capped||{}; s.capped[o+'|'+t]=(s.capped[o+'|'+t]||0)+1; return null; } }
+  const u={id:s.nid++,o,t,hex,pl:pl||null,d:0}; s.units.push(u); return u; }
 function removeUnit(s,u){ const i=s.units.indexOf(u); if(i>=0) s.units.splice(i,1); }
 const unitsAt=(s,hex,f)=>s.units.filter(u=>u.hex===hex && (!f||f(u)));
 
@@ -2221,7 +2222,9 @@ function drawAction(s,p,n){ const P=s.players[p];
   for(let i=0;i<n;i++){ if(!s.decks.act.length) s.decks.act=shuffle(s,ACTIONS.flatMap(a=>Array(a.n).fill(a.id))); P.hand.push(s.decks.act.pop()); }
   const lim=handLimit(s,P.i); while(P.hand.length>lim) P.hand.shift(); }
 function handLimit(s,p){ const P=s.players[p]; return 7+(P.faction==='thaliss'?1:0)+(P.techs.includes('deepcover')?2:0)+fxNum(s,p,'hand'); }
-function drawSecret(s,p){ if(s.decks.sec.length) s.players[p].secrets.push(s.decks.sec.pop()); }
+const SECRET_LIMIT=3;
+function heldSecrets(s,p){ return s.players[p].secrets.filter(id=>!(SEC[id]&&SEC[id].species)).length; }
+function drawSecret(s,p){ if(heldSecrets(s,p)>=SECRET_LIMIT){ log(s,`${pname(s,p)} already holds ${SECRET_LIMIT} unscored secret objectives, so draws none.`,p); return; } if(s.decks.sec.length) s.players[p].secrets.push(s.decks.sec.pop()); }
 function gainTokens(s,p,n,pool){ s.players[p].cmd[pool||'tactic']+=n; }
 function gainVP(s,p,n,why){ const P=s.players[p]; P.vp+=n; log(s, `${P.name} gains ${n} VP — ${why}.`, p); ev(s,{type:'vp',p,n,why}); checkWin(s); }
 function checkWin(s){ if(s.phase==='over') return; const w=s.players.filter(p=>p.vp>=s.cfg.vpGoal).sort((a,b)=>b.vp-a.vp)[0];
@@ -2286,7 +2289,8 @@ function moveBlockers(s,p,target){ const h=s.hexes[target]; const out=[]; if(!h)
   for(const k of near){ const us=byHex[k]; const best=Math.max(...us.map(u=>moveOf(s,u)));
     if(s.hexes[k].tokens.includes(p)){ out.push(`Your ships in ${hexLabel(s,k)} can't move out: that system has your command token (${tokNote(k)}). Ships never leave a system holding your token.`); continue; }
     if(!dist[k]){ out.push(`No open route from ${hexLabel(s,k)}: the way is blocked by enemy ships or an anomaly you can't cross.`); continue; }
-    if(dist[k].d>best) out.push(`Your ships in ${hexLabel(s,k)} can move ${best}, but ${hexLabel(s,target)} is ${dist[k].d} systems away${dist[k].d>hexDist(s.hexes[k],h)?' along the only open route':''}.`); }
+    const veil=s.hexes[k].anomaly==='veil'&&!(hasTech(s,p,'weave')||P.faction==='nythal');
+    if(dist[k].d>best) out.push(`Your ships in ${hexLabel(s,k)} can move ${best}${veil?' (ships starting in a Dust Veil can only move 1 system)':''}, but ${hexLabel(s,target)} is ${dist[k].d} systems away${dist[k].d>hexDist(s.hexes[k],h)?' along the only open route':''}.`); }
   if(!out.length) out.push('None of your ships can reach it this turn.');
   return out; }
 function strandedBy(s,p,ids){ const set=new Set(ids); const out={}; const hexes=new Set(s.units.filter(u=>set.has(u.id)).map(u=>u.hex));
@@ -2580,7 +2584,7 @@ RES.vote=(s,pd,v)=>{ const p=pd.p; const P=s.players[p];
   // exhaust planets for votes
   let need=n-voteBonus(s,p); for(const x of readyPlanets(s,p).sort((a,b)=>planetInf(s,b.id)-planetInf(s,a.id))){ if(need<=0) break; if(planetInf(s,x.id)>0){ x.exh=true; need-=planetInf(s,x.id); } }
   if(v.bribe){ P.hand.splice(P.hand.indexOf('bribe'),1); n+=3; }
-  s.council.votes.push({p,o:v.o,n}); log(s,`${P.name} casts ${n} votes ${v.o.startsWith('p')?'for '+pname(s,+v.o.slice(1)):v.o==='for'?'in favor':'against'}${v.bribe?' (Bribery +3)':''}.`,p);
+  s.council.votes.push({p,o:v.o,n}); if(!n){ log(s,`${P.name} has no votes to cast.`,p); } else log(s,`${P.name} casts ${n} vote${n===1?'':'s'} ${v.o.startsWith('p')?'for '+pname(s,+v.o.slice(1)):v.o==='for'?'in favor':'against'}${v.bribe?' (Bribery +3)':''}.`,p);
 };
 RES.secondary=(s,pd,v)=>{ if(!v) return; const p=pd.p; const m=pd.ctx.m; const P=s.players[p];
   const free = freeSecondary(P,m);
@@ -2602,7 +2606,7 @@ function secondaryBlocked(s,p,m){ const P=s.players[p];
     case 'envoy': return ownedPlanets(s,p).some(x=>x.exh) ? null : 'no exhausted planets to ready';
     case 'cartel': return (P.comm||0)<commValue(s,p) ? null : 'commodities are already full';
     case 'muster': { const hp=s.planets[P.homePlanet]; if(!hp||hp.owner!==p) return 'you do not control your home planet'; const lim=stat(s,p,'troop').limit||99; return s.units.filter(u=>u.o===p&&u.t==='troop').length<lim ? null : 'all your Troops are on the board'; }
-    case 'dominion': return s.decks.sec.length ? null : 'the secret objective deck is empty';
+    case 'dominion': return heldSecrets(s,p)>=SECRET_LIMIT ? `you already hold ${SECRET_LIMIT} unscored secret objectives` : s.decks.sec.length ? null : 'the secret objective deck is empty';
     case 'vanguard': return P.passed ? 'you have already passed this round' : null;
   } return null; }
 // warning shown before playing a mandate whose primary would do nothing for you right now
@@ -2615,7 +2619,7 @@ function primaryWarning(s,p,m,ctx){ const P=s.players[p]; const own=ownedPlanets
     case 'envoy': return own.some(x=>x.exh)?null:'None of your planets are exhausted, so only the system lock helps you. The "ready 2 planets" part does nothing right now.';
     case 'muster': { const hp=s.planets[P.homePlanet]; const tok=Object.values(s.hexes).some(h=>h.tokens.includes(p)); const parts=[]; if(!hp||hp.owner!==p) parts.push('you no longer control your home planet, so no Troops are placed'); if(!tok) parts.push('you have no command tokens on the board to take back'); return parts.length===2?'Muster would do nothing: '+parts.join(' and ')+'.':parts.length?'Part of Muster is wasted: '+parts[0]+'.':null; }
     case 'insight': { const hes=P.faction==='hesperine'; const lead=s.players.filter(o=>o.i!==p).sort((a,b)=>hes?(b.tg-a.tg):(b.vp-a.vp||b.tg-a.tg))[0]; return lead&&lead.tg<1?`${lead.name} (the player you would take from) has no trade goods, so you only draw 2 Action cards.`:null; }
-    case 'dominion': { const pubs=(s.objectives||[]).filter(o=>!o.by.includes(p)&&objMet(s,p,o.id)); return pubs.length||s.planets[s.thronePlanet].owner===p?null:'You don\'t meet any public objective right now, so you only draw a secret objective.'; }
+    case 'dominion': { const pubs=(s.objectives||[]).filter(o=>!o.by.includes(p)&&objMet(s,p,o.id)); const full=heldSecrets(s,p)>=SECRET_LIMIT; return pubs.length||s.planets[s.thronePlanet].owner===p?null:full?`You don't meet any public objective right now and already hold ${SECRET_LIMIT} secrets, so Dominion would do nothing.`:'You don\'t meet any public objective right now, so you only draw a secret objective.'; }
   } return null; }
 // shown on the Follow prompt when following would help less than it sounds (blocked cases are never offered)
 function secondaryNote(s,p,m){ const P=s.players[p];
@@ -2752,7 +2756,8 @@ JOBS.cannonOffense=(s,j)=>{ const p=j.p, hex=j.hex; const rep={type:'cannon',hex
     s.combat={hex,mode:'space',a:p,d:o.i,mods:{}};
     const dead=assignHits(s,p,hits,'space'); s.combat=null;
     rep.shots.push({p:o.i,rolls,hits,dead:dead.map(u=>u.t)});
-    log(s,`${o.name}'s Bulwarks fire on ${pname(s,p)}'s ships entering ${hexLabel(s,hex)}: ${hits} hit(s)${dead.length?', destroying '+dead.map(u=>stat(s,p,u.t).name).join(', '):''}.`,o.i);
+    const viaGate=bw.some(b=>b.hex!==hex&&hexDist(s.hexes[b.hex],s.hexes[hex])>1);
+    log(s,`${o.name}'s Bulwarks${viaGate?' (firing through a gate)':''} fire on ${pname(s,p)}'s ships entering ${hexLabel(s,hex)}: ${hits} hit(s)${dead.length?', destroying '+dead.map(u=>stat(s,p,u.t).name).join(', '):''}.`,o.i);
     if(dead.length && !shipsOf(s,p,hex).length && enemyShipOwners(s,hex,o.i).length===0) o.evFlags.scorched=true;
   }
   if(rep.shots.length) ev(s,rep);
@@ -3021,7 +3026,7 @@ CHOICE_HANDLERS.skyfall=(s,p,pid)=>{ const pl=s.planets[pid]; for(let i=0;i<4;i+
 CHOICE_HANDLERS.devour=(s,p,k)=>{ const v=s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u)&&!isFighter(s,u)&&u.t!=='flagship').sort((a,b)=>(stat(s,b.o,b.t).cost||0)-(stat(s,a.o,a.t).cost||0)).slice(0,2);
   v.forEach(u=>removeUnit(s,u)); log(s,`The void devours ${v.length} ship(s) at ${hexLabel(s,k)}.`,p); };
 function useLegacy(s,p){ if(!legacyReady(s,p)) return 'Legacy not available'; const P=s.players[p]; const f=FAC[P.faction]; P.legacyUsed=true;
-  log(s,`★ ${P.name} unleashes their Legacy: ${f.legacy}!`,p); ev(s,{type:'legacy',p}); LEGACY[f.id](s,p); return null; }
+  log(s,`★ ${P.name} unleashes their Legacy: ${f.legacy}! ${f.legacyDesc}`,p); ev(s,{type:'legacy',p}); LEGACY[f.id](s,p); return null; }
 
 // ---------- PUBLIC API: act ----------
 function act(s,p,a){
@@ -3105,9 +3110,11 @@ const ADVANCING=new WeakSet();
 // advance is re-entrant-safe: an act() made from inside an AI turn returns to the running loop instead of nesting a new one
 function pendingKey(pd){ return pd.prompt+'|'+pd.opts.length+'|'+pd.opts.map(o=>String(o.label).length).join('.'); }
 function advance(s){ if(ADVANCING.has(s)) return; ADVANCING.add(s); try{ advanceLoop(s); } finally{ ADVANCING.delete(s); } }
+function flushCapped(s){ if(!s.capped) return; for(const key in s.capped){ const [o,t]=key.split('|'); const n=s.capped[key]; log(s,`${pname(s,+o)} is at the ${UNITS[t].name} limit (${stat(s,+o,t).limit}), so ${n} more could not be placed.`,+o); } s.capped=null; }
 function advanceLoop(s){
-  let guard=0;
+  let guard=0; flushCapped(s);
   while(guard++<5000){
+    if(s.capped) flushCapped(s);
     if(TRACE) TRACE(s);
     if(s.phase==='over') return;
     if(s.pending.length){ const pd=s.pending[0]; if(isAI(s,pd.p)){ const i=AI.choose(s,pd); resolvePending(s,Math.max(0,Math.min(pd.opts.length-1,i))); continue; } return; }
@@ -3124,7 +3131,7 @@ return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, he
   stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -4729,9 +4736,10 @@ function renderActionMenu(p){ const s=G.s; const P=s.players[p];
     const tok=`<span class="pill">⚑ uses 1 of ${P.cmd.tactic} tactic token${P.cmd.tactic===1?'':'s'}</span>`;
     const back=`<button class="btn ghost grow" data-a="cancelAct">Cancel</button>`;
     if(G.tacIntent==='move'){ preselectMove(p,k); const b=moveBody(p,k); const yard=NT.prodCapacity(s,p,k);
-      return `<p class="prompt">🚀 Move into ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}<button class="btn sm ghost" data-a="mvClear">Clear</button><button class="btn sm ghost" data-a="mvReset">Reset</button></div>
-        <div class="tiny dim">Choose what goes. Nothing is spent until you tap Move. Tap another highlighted system to change the destination.${NT.invadablePlanets(s,p,k).length?' Troops you bring can invade after any space battle.':''}${yard?' You can also build here afterward.':''}</div>${b.html}
-        <div class="row" style="margin-top:6px">${back}<button class="btn gold grow" data-a="planMove" ${b.err||!b.n?'disabled':''}>🚀 Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
+      return `<p class="prompt">🚀 Move into ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}<button class="btn sm" data-a="mvAll">Select all that can reach</button><button class="btn sm ghost" data-a="mvClear">Clear</button></div>
+        <div class="tiny dim">Choose which ships go (nothing is selected yet). Nothing is spent until you tap Move. Tap another highlighted system to change the destination.${NT.invadablePlanets(s,p,k).length?' Troops you bring can invade after any space battle.':''}${yard?' You can also build here afterward.':''}</div>${b.html}
+        <div class="tiny" style="color:#ffcf6a;margin-top:4px">Ships that move here stay here for the rest of the round: this system gets your command token, and ships can't leave a system holding your token.</div>
+        <div class="row" style="margin-top:6px">${back}${!b.n&&yard?'<button class="btn grow" data-a="planBuildHere">🏭 Just build here</button>':''}<button class="btn gold grow" data-a="planMove" ${b.err||!b.n?'disabled':''}>🚀 Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
     if(G.prodHex!==k){ G.prodHex=k; G.prod={}; } const b=prodBody(p,k);
     return `<p class="prompt">🏭 Build at ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}</div><div class="tiny dim">Choose what to build. Nothing is spent until you tap Build. Movement is skipped for this action.</div>${b.html}
       <div class="row" style="margin-top:6px">${back}<button class="btn gold grow" data-a="planBuild" ${b.err||!b.count?'disabled':''}>🏭 Build${b.count?' '+b.count+' unit'+(b.count>1?'s':''):''}</button></div>`; }
@@ -4759,19 +4767,20 @@ function moveModel(p,hex){ const s=G.s; const k=hex||s.await.hex; const movers=N
   for(const o in origins){ const cargo=s.units.filter(u=>u.o===p&&u.hex===o&&(NT.isFighter(s,u)||NT.isGround(s,u))&&(!u.pl||s.planets[u.pl].owner===p)); cargo.sort((a,b)=>(a.pl?1:0)-(b.pl?1:0)); for(const u of cargo) (origins[o].cargo[u.t]=origins[o].cargo[u.t]||[]).push(u); }
   return origins; }
 // sensible starting selection: every ship that can reach, plus as much cargo as fits (troops first if there is something to invade)
-function preselectMove(p,k){ const s=G.s; if(G.mvHex===k) return; G.mvHex=k; G.mv={}; const om=moveModel(p,k); const inv=NT.invadablePlanets(s,p,k).length>0;
+function preselectMove(p,k,fill){ const s=G.s; if(G.mvHex===k&&!fill) return; G.mvHex=k; G.mv={}; if(!fill) return; const om=moveModel(p,k); const inv=NT.invadablePlanets(s,p,k).length>0;
   for(const o in om){ const sel=G.mv[o]={}; let cap=0; for(const t in om[o].ships){ sel[t]=om[o].ships[t].length; cap+=sel[t]*(NT.stat(s,p,t).cap||0); }
     const order=inv?['troop','walker','interceptor']:['interceptor','troop','walker'];
     for(const t of order){ const pool=(om[o].cargo[t]||[]).filter(u=>!u.pl); const n=Math.min(pool.length,cap); if(n>0){ sel[t]=n; cap-=n; } } } }
 function moveIds(p,hex){ const om=moveModel(p,hex); const ids=[]; for(const o in G.mv){ const sel=G.mv[o]; const m=om[o]; if(!m) continue; for(const t in sel){ const n=sel[t]; const pool=(m.ships[t]||m.cargo[t]||[]); for(let i=0;i<n&&i<pool.length;i++) ids.push(pool[i].id); } } return ids; }
 function renderMove(p){ const s=G.s; const k=s.await.hex; preselectMove(p,k); const b=moveBody(p,k);
-  return `<p class="prompt">Move into ${esc(NT.hexLabel(s,k))}</p>${b.html}<div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${b.err?'disabled':''}>Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
+  const allBtn=`<button class="btn sm" data-a="mvAll" style="margin-bottom:4px">Select all that can reach</button>`;
+  return `<p class="prompt">Move into ${esc(NT.hexLabel(s,k))}</p>${allBtn}${b.html}<div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${b.err?'disabled':''}>Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
 function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[p];
   let html=`<div class="small dim">Fleet pool ${P.cmd.fleet} · already there: ${NT.fleetCount(s,p,k)}</div>`;
   if(!Object.keys(om).length) html+=`<p class="small">No ships can reach this system. You may still continue (to produce, for example).</p>`;
   for(const o in om){ const sel=G.mv[o]=G.mv[o]||{}; let cap=0; for(const t in om[o].ships) cap+=(sel[t]||0)*(NT.stat(s,p,t).cap||0); let used=0; for(const t in om[o].cargo) used+=sel[t]||0;
     html+=`<div class="card" style="margin-top:8px"><div class="row"><b class="grow">${esc(NT.hexLabel(s,o))}</b><button class="btn sm" data-all="${o}">All</button></div>`;
-    for(const t in om[o].ships){ const n=om[o].ships[t].length; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small"><b>${NT.stat(s,p,t).name}</b> <span class="dim">×${n} · move ${NT.stat(s,p,t).move}${NT.stat(s,p,t).cap?' · cap '+NT.stat(s,p,t).cap:''}</span></div>${stepper(o+'|'+t,sel[t]||0,n)}</div>`; }
+    for(const t in om[o].ships){ const n=om[o].ships[t].length; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small"><b>${NT.stat(s,p,t).name}</b> <span class="dim">×${n} · move ${s.hexes[o].anomaly==='veil'&&om[o].ships[t][0]?NT.moveOf(s,om[o].ships[t][0])+' (Dust Veil)':NT.stat(s,p,t).move}${NT.stat(s,p,t).cap?' · cap '+NT.stat(s,p,t).cap:''}</span></div>${stepper(o+'|'+t,sel[t]||0,n)}</div>`; }
     for(const t in om[o].cargo){ const n=om[o].cargo[t].length; const cur=sel[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small"><b>${U[t].name}</b> <span class="dim">×${n} (cargo)</span></div>${stepper(o+'|'+t,cur,Math.min(n,cur+cap-used))}</div>`; }
     html+=`<div class="tiny dim">Capacity used ${used}/${cap}</div></div>`; }
   const ids=moveIds(p,k); const err=NT.validateMove(s,p,k,ids); G.lastErr=err||'';
@@ -4818,7 +4827,8 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='moveNone'){ const hasLand=NT.shipsOf(G.s,p,G.s.await.hex||'').length; const m=modal(`<h3 style="margin:0 0 6px">Move nothing?</h3><p class="small dim">No ships will move into this system. ${hasLand?'You go straight on to landing troops and building.':'You go straight on to building here, if you can.'}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Go back</button><button class="btn red grow" id="mnOk">Move nothing</button></div>`); m.querySelector('#mnOk').onclick=()=>{ m.remove(); send({type:'move',ids:[]}); }; }
     if(a==='moveGo'){ G.mvHex=null; send({type:'move',ids:moveIds(p)}); }
     if(a==='mvClear'){ G.mv={}; renderSheet(); }
-    if(a==='mvReset'){ G.mvHex=null; renderSheet(); }
+    if(a==='mvAll'){ preselectMove(p,G.actHex||s.await.hex,true); renderSheet(); }
+    if(a==='planBuildHere'){ const k=G.actHex; G.tacIntent='build'; G.prodHex=null; renderSheet(); }
     if(a==='planMove'){ const k=G.actHex; const ids=moveIds(p,k); const go=()=>{ G.plan={p,hex:k,ids}; G.actHex=null; G.tacIntent=null; G.mvHex=null; send({type:'tactical',hex:k}); }; const w=NT.activationWarning(s,p,k); if(w) warnConfirm('Activate '+NT.hexLabel(s,k)+'?',w,go,'Move anyway'); else go(); }
     if(a==='planBuild'){ const k=G.actHex; const items=Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0)); G.plan={p,hex:k,items}; G.actHex=null; G.tacIntent=null; G.prodHex=null; G.autoSkipMove=true; send({type:'tactical',hex:k}); }
     if(a==='invSkip'){ send({type:'skip'}); }
