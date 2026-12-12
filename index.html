@@ -345,7 +345,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.15 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.17 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1883,7 +1883,7 @@ _F.NT_FTECHS.forEach(t=>TECHS.push(Object.assign({unique:true},t)));
 // ---------- MANDATES (strategy cards) ----------
 const MANDATES = [
   {n:1, id:'herald', name:'Herald', color:'#ffcf5a',
-   primary:'Become Speaker. Gain 2 command tokens.',
+   primary:'Become Speaker. Gain 2 command tokens (place them in any pools).',
    secondary:'Spend 3 influence to gain 1 command token (no strategy token needed).'},
   {n:2, id:'envoy', name:'Envoy', color:'#7fd6ff',
    primary:'Choose a system: every other player places a command token there (it is locked to them). Ready 2 of your planets.',
@@ -2265,7 +2265,10 @@ function handLimit(s,p){ const P=s.players[p]; return 7+(P.faction==='thaliss'?1
 const SECRET_LIMIT=3;
 function heldSecrets(s,p){ return s.players[p].secrets.filter(id=>!(SEC[id]&&SEC[id].species)).length; }
 function drawSecret(s,p){ if(heldSecrets(s,p)>=SECRET_LIMIT){ log(s,`${pname(s,p)} already holds ${SECRET_LIMIT} unscored secret objectives, so draws none.`,p); return; } if(s.decks.sec.length) s.players[p].secrets.push(s.decks.sec.pop()); }
-function gainTokens(s,p,n,pool){ s.players[p].cmd[pool||'tactic']+=n; }
+function tokenOpts(n){ const opts=[]; for(let t=n;t>=0;t--) for(let f=n-t;f>=0;f--){ const st=n-t-f; opts.push({label:`Tactic +${t} · Fleet +${f} · Strategy +${st}`,val:[t,f,st]}); } return opts; }
+// new command tokens: the player chooses which pools they go to (tactic, fleet or strategy)
+function gainTokens(s,p,n,pool){ if(n<=0) return; if(pool){ s.players[p].cmd[pool]+=n; return; }
+  choice(s,p,'tokens',`${pname(s,p)}: place ${n} new command token${n===1?'':'s'}`,tokenOpts(n)); }
 function gainVP(s,p,n,why){ const P=s.players[p]; P.vp+=n; log(s, `${P.name} gains ${n} VP — ${why}.`, p); ev(s,{type:'vp',p,n,why}); checkWin(s); }
 function checkWin(s){ if(s.phase==='over') return; const w=s.players.filter(p=>p.vp>=s.cfg.vpGoal).sort((a,b)=>b.vp-a.vp)[0];
   if(w){ s.phase='over'; s.winner=w.i; s.pending=[]; s.queue=[]; s.await=null; log(s, `${w.name} ascends the Throne of Aurelion!`, w.i); ev(s,{type:'win',p:w.i}); } }
@@ -2464,8 +2467,7 @@ JOBS.statusUpkeep=(s)=>{
   for(const id in s.mandates){ s.mandates[id].used=false; }
 };
 JOBS.tokenGain=(s,j)=>{ if(s.phase==='over') return; const p=j.p; const n=2+(hasTech(s,p,'logistic')?1:0)+fxNum(s,p,'tokens');
-  const opts=[]; for(let t=n;t>=0;t--) for(let f=n-t;f>=0;f--){ const st=n-t-f; opts.push({label:`Tactic +${t} · Fleet +${f} · Strategy +${st}`,val:[t,f,st]}); }
-  choice(s,p,'tokens',`${pname(s,p)}: allocate ${n} new command tokens`,opts.slice(0,10));
+  choice(s,p,'tokens',`${pname(s,p)}: allocate ${n} new command tokens`,tokenOpts(n));
 };
 JOBS.statusEnd=(s)=>{ if(s.phase==='over') return;
   if(s.throneTaken){ s.queue.unshift({k:'councilStart'}); } else s.queue.unshift({k:'startRound'}); };
@@ -2652,7 +2654,7 @@ const RES = {};
 RES.pick=(s,pd,v)=>{ const p=pd.p; const m=s.mandates[v]; m.owner=p; s.players[p].mand.push(v); if(m.bonus){ gainTG(s,p,m.bonus); m.bonus=0; } log(s,`${pname(s,p)} takes the ${MAN[v].name} mandate.`,p); };
 RES.scorePublic=(s,pd,v)=>{ if(v) scoreObj(s,pd.p,v); };
 RES.scoreSecret=(s,pd,v)=>{ if(!v) return; const P=s.players[pd.p]; P.secrets=P.secrets.filter(x=>x!==v); P.scored.push(v); gainVP(s,pd.p,SEC[v].vp||1,'Secret: '+SEC[v].name); };
-RES.tokens=(s,pd,v)=>{ const c=s.players[pd.p].cmd; c.tactic+=v[0]; c.fleet+=v[1]; c.strat+=v[2]; };
+RES.tokens=(s,pd,v)=>{ const c=s.players[pd.p].cmd; c.tactic+=v[0]; c.fleet+=v[1]; c.strat+=v[2]; const parts=[['tactic',v[0]],['fleet',v[1]],['strategy',v[2]]].filter(x=>x[1]).map(x=>`+${x[1]} ${x[0]}`); if(parts.length) log(s,`${pname(s,pd.p)} places command tokens: ${parts.join(', ')}.`,pd.p); };
 RES.research=(s,pd,v)=>{ if(!v) return; const p=pd.p; if(!pd.ctx.free) pay(s,p,techCost(s,p,pd.ctx.cost),'res'); grantTech(s,p,v); };
 RES.vote=(s,pd,v)=>{ const p=pd.p; const P=s.players[p];
   if(v.veto){ P.hand.splice(P.hand.indexOf('veto'),1); s.council.vetoed=true; log(s,`${P.name} vetoes the edict!`,p); return; }
@@ -3063,7 +3065,7 @@ function playActionCard(s,p,id){ const P=s.players[p]; const i=P.hand.indexOf(id
   switch(id){
     case 'repairs': s.units.filter(u=>u.o===p).forEach(u=>u.d=0); break;
     case 'windfall': gainTG(s,p,2); break;
-    case 'requisition': gainTokens(s,p,1); break;
+    case 'requisition': gainTokens(s,p,1,'tactic'); break;
     case 'deploy': { const pls=deployPlanets(s,p); if(pls.length===1) CHOICE_HANDLERS.deploy(s,p,pls[0].id); else if(pls.length) chooseThen(s,p,'deploy','Rapid Deployment: choose the planet for 2 Troops',pls.map(pl=>({label:pl.name,sub:hexLabel(s,pl.hex)+' · '+s.units.filter(u=>u.pl===pl.id&&u.o===p&&isGround(s,u)).length+' ground forces there now',val:pl.id,hex:pl.hex}))); break; }
     case 'insider': drawAction(s,p,2); break;
     case 'theft': { const r=theftTarget(s,p); if(r){ const n=Math.min(2,r.tg); r.tg-=n; gainTG(s,p,n); log(s,`${P.name} steals ${n} TG from ${r.name}.`,p);} break; }
@@ -3190,7 +3192,7 @@ function advance(s){ if(ADVANCING.has(s)) return; ADVANCING.add(s); try{ advance
 function flushCapped(s){ if(!s.capped) return; for(const key in s.capped){ const [o,t]=key.split('|'); const n=s.capped[key]; log(s,`${pname(s,+o)} is at the ${UNITS[t].name} limit (${stat(s,+o,t).limit}), so ${n} more could not be placed.`,+o); } s.capped=null; }
 function advanceLoop(s){
   let guard=0; flushCapped(s);
-  while(guard++<5000){
+  while(guard++<60000){
     if(s.capped) flushCapped(s);
     if(TRACE) TRACE(s);
     if(s.phase==='over') return;
@@ -3723,13 +3725,23 @@ function imgTex(key, mat){ const ent=tcache['img'+key]; if(ent&&ent.ready) retur
     new THREE.TextureLoader().load(u,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=4; e.tex=t; e.ready=true; (texWait[key]||[]).forEach(m=>{ if(key==='bg_galaxy'){ t.wrapS=THREE.MirroredRepeatWrapping; t.repeat.set(2,1); m.visible=true; } m.map=t; if(m.userData.tint) m.color.copy(m.userData.tint); if(m.userData.bump){ m.bumpMap=t; m.bumpScale=m.userData.bump; } if(m.userData.lava){ m.emissiveMap=t; } m.needsUpdate=true; }); if(key==='bg_galaxy') makeEnv(t); texWait[key]=[]; }, undefined, ()=>{ e.failed=true; }); }
   return null; }
 function glowTex(col){ return canvasTex('glow'+col,(g,w,h)=>{ const gr=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2); gr.addColorStop(0,col); gr.addColorStop(0.25,col+'aa'); gr.addColorStop(1,col+'00'); g.fillStyle=gr; g.fillRect(0,0,w,h); },64,64); }
-function glow(col,size,op){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(col),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:op??1})); s.scale.set(size,size,1); return s; }
+function glow(col,size,op){ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(col),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:(op??1)*(look?look.glow:1)})); s.scale.set(size,size,1); return s; }
 function geo(key,fn){ return gcache[key]||(gcache[key]=fn()); }
 function shipMat(col){ return mcache['s'+col]||(mcache['s'+col]=new THREE.MeshStandardMaterial({color:col,metalness:0.55,roughness:0.35,emissive:col,emissiveIntensity:0.12})); }
 const darkMat=()=>mcache.dark||(mcache.dark=new THREE.MeshStandardMaterial({color:'#20232e',metalness:0.7,roughness:0.4}));
 const engMat=()=>mcache.eng||(mcache.eng=new THREE.MeshBasicMaterial({color:'#9fe8ff'}));
 
 // ---------- visual effects: bloom glow, reflections, atmospheres, clouds ----------
+// map looks: how bright the galaxy backdrop, nebulae, stars and glow are
+const LOOKS={
+  vivid:{sky:'#8890b0',neb:1,star:1,dust:0.5,bloom:0.6,exp:1.05,bg:'#02030a',glow:1},
+  soft:{sky:'#30364c',neb:0.3,star:0.8,dust:0.25,bloom:0.28,exp:0.95,bg:'#03040c',glow:0.7},
+  deep:{sky:'#1e2232',neb:0.15,star:0.75,dust:0.1,bloom:0.2,exp:0.95,bg:'#010207',glow:0.65},
+  slate:{sky:null,neb:0,star:0.35,dust:0,bloom:0.1,exp:0.92,bg:'#0d1326',glow:0.5},
+  dusk:{sky:'#c47a58',neb:0.22,star:0.55,dust:0.15,bloom:0.25,exp:0.92,bg:'#120806',glow:0.65} };
+var look=LOOKS.vivid; let skyRef=null;
+function setLook(name){ look=LOOKS[name]||LOOKS.vivid; if(!scene) return; scene.background=new THREE.Color(look.bg); if(skyRef&&look.sky){ skyRef.color.set(look.sky); skyRef.userData.tint=new THREE.Color(look.sky); }
+  if(dustPts) dustPts.material.opacity=look.dust; if(R) R.toneMappingExposure=look.exp; if(fx&&fx.bloom) fx.bloom.strength=look.bloom; if(gameRef) sync(gameRef); }
 let fx=null, envDone=false; const nebs=[], comets=[], starLayers=[]; let dustPts=null; const perf={n:0,sum:0,checked:false};
 function fxWanted(){ return !(typeof G!=='undefined'&&G.settings&&G.settings.fx===false); }
 const FinalShader={ uniforms:{tDiffuse:{value:null},exposure:{value:1.05}}, vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -3747,7 +3759,7 @@ function setupFx(){ if(fx||typeof THREE.EffectComposer==='undefined'||!fxWanted(
     const comp=new THREE.EffectComposer(R); const rp=new THREE.RenderPass(scene,cam); comp.addPass(rp);
     const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(w,h),0.6,0.4,0.32); comp.addPass(bloom);
     const add=new THREE.ShaderPass(AddShader); add.material.blending=THREE.AdditiveBlending; add.material.transparent=true; add.material.depthTest=false; comp.addPass(add);
-    fx={comp,bloom,add}; comp.setPixelRatio(Math.min(1,R.getPixelRatio())); comp.setSize(w,h); }catch(e){ console.warn('fx off',e); fx=null; } }
+    fx={comp,bloom,add}; bloom.strength=look.bloom; comp.setPixelRatio(Math.min(1,R.getPixelRatio())); comp.setSize(w,h); }catch(e){ console.warn('fx off',e); fx=null; } }
 // tag glowing things (engines, cores, beams, hex highlights, additive glows) and give ship metal real reflections
 function decorate(root){ (function walk(o,inFx){ inFx=inFx||o.userData.fxRoot; const m=o.material;
     if(m){ if(inFx&&((o.isMesh&&m.type==='MeshBasicMaterial'&&!o.userData.noGlow&&(!m.transparent||m.opacity>=0.6)&&!m.map)||(o.isSprite&&m.blending===THREE.AdditiveBlending&&o.scale.x<=1.0))||o.userData.glow) o.layers.enable(GLOW);
@@ -3773,7 +3785,7 @@ function init(container){
   const fill=new THREE.DirectionalLight('#6a7cff',0.45); fill.position.set(-10,3,-10); scene.add(fill);
   world=new THREE.Group(); scene.add(world);
   // deep-space backdrop: painted galaxy on a giant inside-out sphere + star layers that turn with the board
-  const skyMat=new THREE.MeshBasicMaterial({color:'#8890b0',side:THREE.BackSide,fog:false,visible:false}); { const sky=new THREE.Mesh(new THREE.SphereGeometry(300,48,24),skyMat); world.add(sky); skyMat.userData.tint=new THREE.Color('#8890b0'); const _w=imgTex('bg_galaxy',skyMat); } if(false){ bgt.wrapS=THREE.MirroredRepeatWrapping; bgt.repeat.set(2,1); const sky=new THREE.Mesh(new THREE.SphereGeometry(300,48,24),new THREE.MeshBasicMaterial({map:bgt,side:THREE.BackSide,color:'#8890b0',fog:false})); world.add(sky); }
+  const skyMat=new THREE.MeshBasicMaterial({color:'#8890b0',side:THREE.BackSide,fog:false,visible:false}); skyRef=skyMat; { const sky=new THREE.Mesh(new THREE.SphereGeometry(300,48,24),skyMat); world.add(sky); skyMat.userData.tint=new THREE.Color('#8890b0'); skyRef=skyMat; const _w=imgTex('bg_galaxy',skyMat); } if(false){ bgt.wrapS=THREE.MirroredRepeatWrapping; bgt.repeat.set(2,1); const sky=new THREE.Mesh(new THREE.SphereGeometry(300,48,24),new THREE.MeshBasicMaterial({map:bgt,side:THREE.BackSide,color:'#8890b0',fog:false})); world.add(sky); }
   for(const [n,rad,size,op] of [[1800,140,0.55,0.9],[700,60,0.28,0.7]]){ const g=new THREE.BufferGeometry(); const p=[]; for(let i=0;i<n;i++){ const u=Math.random()*2-1, a=Math.random()*6.283, r=rad*(0.7+Math.random()*0.3), s=Math.sqrt(1-u*u); p.push(r*s*Math.cos(a), r*u*0.8, r*s*Math.sin(a)); }
     g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); { const sp=new THREE.Points(g,new THREE.PointsMaterial({color:'#dfe6ff',size,transparent:true,opacity:op,depthWrite:false})); sp.userData.op=op; starLayers.push(sp); world.add(sp); } }
   // drifting dust around the play area
@@ -4003,9 +4015,10 @@ function frame(now){ if(!on||!gameRef) return; const t=now/1000, dt=Math.min(0.0
     if(u.orbit){ u.orbit.ang+=dt*0.08; o.position.x=u.orbit.cx+Math.cos(u.orbit.ang)*u.orbit.rad; o.position.z=u.orbit.cz+Math.sin(u.orbit.ang)*u.orbit.rad; o.rotation.y=-u.orbit.ang-Math.PI/2; }
     if(u.bob!==undefined&&o.parent!==dyn){ if(u.by===undefined) u.by=o.position.y; o.position.y=u.by+Math.sin(t*2+u.bob)*0.02; } });
   updateArrow(now);
-  for(const n of nebs){ n.material.opacity=n.userData.o*(0.75+0.25*Math.sin(t*0.25+n.userData.ph)); n.material.rotation+=dt*0.01*n.userData.dir; }
+  if(skyRef){ const want=!!look.sky&&!!skyRef.map; if(skyRef.visible!==want) skyRef.visible=want; }
+  for(const n of nebs){ n.material.opacity=look.neb*n.userData.o*(0.75+0.25*Math.sin(t*0.25+n.userData.ph)); n.material.rotation+=dt*0.01*n.userData.dir; }
   if(dustPts) dustPts.rotation.y+=dt*0.006;
-  starLayers.forEach((L,i)=>{ L.material.opacity=L.userData.op*(0.8+0.2*Math.sin(t*(1.3+i*0.7)+i)); });
+  starLayers.forEach((L,i)=>{ L.material.opacity=look.star*L.userData.op*(0.8+0.2*Math.sin(t*(1.3+i*0.7)+i)); });
   for(const c of comets){ const u=c.userData; if(now>u.next){ u.t0=now; u.dur=1400+Math.random()*1200; u.next=now+7000+Math.random()*9000;
       const a=Math.random()*6.283, el_=0.15+Math.random()*0.5, R0=55; u.from=new THREE.Vector3(Math.cos(a)*R0,R0*el_,Math.sin(a)*R0); const b2=a+0.5+Math.random()*0.6; u.to=new THREE.Vector3(Math.cos(b2)*R0,R0*(el_-0.2),Math.sin(b2)*R0); c.scale.set(9,9,9); }
     const k=(now-u.t0)/u.dur; if(k>=0&&k<=1){ c.position.lerpVectors(u.from,u.to,k); c.lookAt(cam.position); const dir=u.to.clone().sub(u.from); c.material.opacity=Math.sin(k*Math.PI)*0.9;
@@ -4034,7 +4047,7 @@ function updateArrow(now){ const a=G.arrows; if(arrowObj&&(!a||now>a.until)){ wo
     const prog=Math.min(1,(1-(a.until-now)/1100)*1.3); arrowObj.children.forEach(c=>{ if(c.userData.curve){ const p=c.userData.curve.getPoint(prog), q=c.userData.curve.getPoint(Math.min(1,prog+0.02)); c.position.copy(p); c.lookAt(q); c.rotateY(-Math.PI/2); } }); }
 }
 function setActive(v){ if(!el) return; el.style.display=v?'block':'none'; }
-return {supported, init, sync, frame, setShipStyle, reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
+return {supported, init, sync, frame, setShipStyle, setLook, lookInfo:()=>[skyRef&&skyRef.color.getHexString(), skyRef&&skyRef.visible, look.bloom, fx&&fx.bloom.strength], reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
 })();
 
 /* PeerJS 1.5.4 (MIT) — https://peerjs.com */
@@ -4992,8 +5005,8 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='prodGo') send({type:'produce',items:Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0))});
     if(a==='prodSuggest'){ G.prod=NT_AI.planProduce(s,p,(s.await&&s.await.kind==='produce')?s.await.hex:G.actHex); renderSheet(); }
   });
-  b.querySelectorAll('[data-all]').forEach(x=>x.onclick=()=>{ const o=x.dataset.all; const p=activeLocal(); const om=moveModel(p); for(const k in G.mv) if(k!==o) for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) {} const sel=G.mv[o]={}; let cap=0;
-    let room=s.players[p].cmd.fleet-NT.fleetCount(s,p,s.await.hex); for(const k in G.mv){ if(k===o) continue; for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) room-=G.mv[k][t]; }
+  b.querySelectorAll('[data-all]').forEach(x=>x.onclick=()=>{ const o=x.dataset.all; const p=activeLocal(); const tgt=G.mvHex||(s.await&&s.await.hex); const om=moveModel(p,tgt); if(!om[o]) return; const sel=G.mv[o]={}; let cap=0;
+    let room=s.players[p].cmd.fleet-NT.fleetCount(s,p,tgt); for(const k in G.mv){ if(k===o) continue; for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) room-=G.mv[k][t]; }
     const order=Object.keys(om[o].ships).sort((a,b)=>(NT.stat(s,p,b).cap||0)-(NT.stat(s,p,a).cap||0)||(NT.stat(s,p,b).cost||0)-(NT.stat(s,p,a).cost||0));
     for(const t of order){ const n=Math.max(0,Math.min(om[o].ships[t].length,room)); sel[t]=n; room-=n; cap+=n*(NT.stat(s,p,t).cap||0);} const selIds=new Set(); for(const t in sel){ (om[o].ships[t]||[]).slice(0,sel[t]).forEach(u=>selIds.add(u.id)); }
     const spaceCargo=s.units.filter(u=>u.o===p&&u.hex===o&&!u.pl&&(NT.isFighter(s,u)||NT.isGround(s,u)));
@@ -5071,6 +5084,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
       <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label>
       <div class="row small" style="margin-top:6px;gap:6px">Turn alerts (online): ${[['on','Sound & buzz'],['off','Off']].map(([v,l])=>`<button class="chip ${(G.settings.alerts||'on')===v?'on':''}" data-alerts="${v}">${l}</button>`).join('')}</div>
+      <div class="row small wrap" style="margin-top:6px;gap:6px">Map look: ${[['vivid','Vivid'],['soft','Soft Galaxy'],['deep','Deep Space'],['slate','Midnight Slate'],['dusk','Dusk']].map(([v,l])=>`<button class="chip ${(G.settings.look||'vivid')===v?'on':''}" data-look="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Ships on map: ${[['art','Painted art'],['3d','3D models']].map(([v,l])=>`<button class="chip ${(G.settings.ships||'art')===v?'on':''}" data-shipsty="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Combat dice: ${[['dramatic','Dramatic'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${(G.settings.dice||'dramatic')===v?'on':''}" data-dicespd="${v}">${l}</button>`).join('')}</div>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
@@ -5090,6 +5104,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const s3=pg.querySelector('#set3D'); if(s3) s3.onchange=()=>{ G.settings.board3d=s3.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} applyBoardMode(); };
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   pg.querySelectorAll('[data-alerts]').forEach(x=>x.onclick=()=>{ G.settings.alerts=x.dataset.alerts; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(x.dataset.alerts==='on') chime(); renderPage(); });
+  pg.querySelectorAll('[data-look]').forEach(x=>x.onclick=()=>{ G.settings.look=x.dataset.look; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setLook(G.settings.look); renderPage(); });
   pg.querySelectorAll('[data-shipsty]').forEach(x=>x.onclick=()=>{ G.settings.ships=x.dataset.shipsty; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setShipStyle(G.settings.ships); renderPage(); });
   pg.querySelectorAll('[data-dicespd]').forEach(x=>x.onclick=()=>{ G.settings.dice=x.dataset.dicespd; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   const sp=pg.querySelector('#setSpin'); if(sp) sp.onchange=()=>{ G.settings.spin=sp.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
@@ -5265,7 +5280,7 @@ window.addEventListener('load',()=>{
   if(ART.asset('bg_warroom')){ const st=document.querySelector('#setup'); st.style.background=`linear-gradient(180deg,#04050d55,#04050d 300px),url(${ART.asset('bg_warroom')}) top/100% auto no-repeat #04050d`; }
   G.no3D='';
   try{ if(typeof THREE==='undefined') G.no3D='3D library missing'; else if(!BOARD3D.supported()) G.no3D='this browser has WebGL turned off';
-    else { BOARD3D.init($('#map3d')); G.has3D=true; BOARD3D.setShipStyle(G.settings.ships||'art'); BOARD3D.reset(); } }catch(e){ console.warn('3D board unavailable',e); G.has3D=false; G.no3D='3D error: '+(e&&e.message||e); }
+    else { BOARD3D.init($('#map3d')); G.has3D=true; BOARD3D.setShipStyle(G.settings.ships||'art'); BOARD3D.setLook(G.settings.look||'vivid'); BOARD3D.reset(); } }catch(e){ console.warn('3D board unavailable',e); G.has3D=false; G.no3D='3D error: '+(e&&e.message||e); }
   { const v=$('#v3d'); if(v) v.textContent = G.has3D? '· 3D ready' : '· 3D off ('+G.no3D+')'; }
   applyBoardMode();
   initSeats(); show('title'); renderTabs();
