@@ -348,7 +348,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.18 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.19 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -4292,7 +4292,8 @@ const CODEX = [
 // ---------- soundtrack: crossfading music by game mood ----------
 // Tracks live in a "music" folder next to index.html. If they are missing the game simply plays silently.
 const MUSIC=(()=>{
-  const BASE='music/';
+  // tracks may sit in a music/ folder or right next to index.html (GitHub's web upload flattens folders)
+  const BASES=['music/',''];  let baseI=0;
   const SETS={
     title:['docking_bay'],
     map:['void_drift','nebula_static','cryo_sleep','solar_flare'],
@@ -4303,7 +4304,8 @@ const MUSIC=(()=>{
   let a=null,b=null, cur=null, mood=null, unlocked=false, vol=0.5, muted=false, broken=false, order={}, pos={}, fadeT=null;
   function load(){ try{ const st=JSON.parse(localStorage.getItem('nt_music')||'{}'); if(typeof st.vol==='number') vol=st.vol; muted=!!st.muted; }catch(e){} }
   function save(){ try{ localStorage.setItem('nt_music',JSON.stringify({vol,muted})); }catch(e){} }
-  function el(){ const x=new Audio(); x.preload='auto'; x.volume=0; x.addEventListener('ended',()=>{ if(x===cur) next(); }); x.addEventListener('error',()=>{ if(x===cur&&x.src){ fails++; if(fails>3) broken=true; else next(); } }); return x; }
+  function el(){ const x=new Audio(); x.preload='auto'; x.volume=0; x.addEventListener('ended',()=>{ if(x===cur) next(); }); x.addEventListener('error',()=>{ if(x!==cur||!x.src) return; if(x.dataset.try!=='1'){ x.dataset.try='1'; baseI=(baseI+1)%BASES.length; x.src=BASES[baseI]+x.dataset.t+'.mp3'; const p=x.play(); if(p&&p.catch) p.catch(()=>{}); return; } fails++; if(fails>3) broken=true; else next(); });
+  x.addEventListener('playing',()=>{ fails=0; }); return x; }
   let fails=0;
   function target(){ return muted?0:vol*0.8; }
   function pick(m){ const set=SETS[m]||SETS.map; if(set.length===1) return set[0];
@@ -4312,7 +4314,7 @@ const MUSIC=(()=>{
     return order[m][pos[m]++]; }
   function play(track){ if(broken||!unlocked) return; if(!a){ a=el(); b=el(); }
     const nx=(cur===a)?b:a, old=cur; if(old&&old.dataset.t===track&&!old.paused) return;
-    nx.dataset.t=track; nx.src=BASE+track+'.mp3'; nx.loop=(mood==='title'||mood==='battle'); nx.volume=0; nx.currentTime=0;
+    nx.dataset.t=track; nx.dataset.try='0'; nx.src=BASES[baseI]+track+'.mp3'; nx.loop=(mood==='title'||mood==='battle'); nx.volume=0; nx.currentTime=0;
     const p=nx.play(); if(p&&p.catch) p.catch(()=>{});
     cur=nx; fade(old,nx); }
   function fade(out,inn){ clearInterval(fadeT); const t0=performance.now(); const v0=out?out.volume:0; const T=target();
@@ -4331,7 +4333,7 @@ const MUSIC=(()=>{
   load();
   ['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,unlock,{once:false,passive:true}));
   document.addEventListener('visibilitychange',()=>{ if(!cur) return; if(document.hidden) cur.pause(); else if(unlocked&&!broken){ const p=cur.play(); if(p&&p.catch) p.catch(()=>{}); } });
-  return {setMood, setVolume, setMuted, get vol(){return vol;}, get muted(){return muted;}, get mood(){return mood;}, get track(){ return cur&&cur.dataset.t; }, get available(){ return !broken; }, next};
+  return {setMood, setVolume, setMuted, get vol(){return vol;}, get muted(){return muted;}, get mood(){return mood;}, get track(){ return cur&&cur.dataset.t; }, get time(){ return cur?cur.currentTime:0; }, get src(){ return cur?cur.src:''; }, get available(){ return !broken; }, next};
 })();
 
 // ================= AURELION — mobile UI =================
