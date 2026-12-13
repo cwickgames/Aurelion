@@ -334,10 +334,13 @@ table.spec tr.dimr{opacity:.45}
 @keyframes mOut{to{opacity:0}}
 @keyframes mBand{from{transform:scaleX(.2);opacity:0}}
 @keyframes mPop{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+.musbtn{position:absolute;left:12px;bottom:calc(12px + var(--sab,0px));z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid #f5c45188;background:#0a0f26cc;color:#f5c451;font-size:18px;cursor:pointer}
+.musbtn.off{color:#8890b0;border-color:#8890b055}
 </style>
 </head><body>
 <div id="title" class="scr">
   <canvas id="titleCanvas"></canvas>
+  <button id="musBtn" class="musbtn" title="Music on/off">♪</button>
   <div class="logo"><h1>AURELION</h1><div class="sub">AFTER THE SUNDERING</div></div>
   <div class="menu">
     <button class="btn gold" id="btnNew">New Game</button>
@@ -345,7 +348,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.17 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.18 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1603,7 +1606,7 @@ const NT_FACTIONS = [
  unique:'Anomalies are their highways and their hunting grounds.',
  ability:'Event Horizon', abilityDesc:'Your ships are never destroyed by Collapsars, and get +1 to combat rolls in anomaly systems.',
  ability2:'Gravity Sling', ability2Desc:'Your ships starting in or next to an anomaly get +1 movement.',
- weakness:'Feared', weaknessDesc:'You cannot form Trade Pacts, and no one can form one with you.',
+ weakness:'Feared', weaknessDesc:'You cannot trade commodities or form Trade Pacts, and no one can do either with you. You can still trade trade goods.',
  ftech:'singularity', legacy:'Devour', legacyDesc:'Choose a system with enemy ships that is, or is next to, an anomaly. Destroy its 2 largest enemy non-Flagship ships.',
  home:[{name:'Umbra', res:3, inf:3}], techs:['phase'], comm:3,
  start:{carrier:2, cruiser:2, interceptor:2, troop:4, shipyard:1, bulwark:1},
@@ -2979,11 +2982,14 @@ JOBS.discover=(s,j)=>{ const p=j.p, hex=j.hex; if(!s.decks.disc.length) s.decks.
   }
 };
 function invadablePlanets(s,p,hex){ return s.hexes[hex].planets.filter(id=>s.planets[id].owner!==p&&!isAlly(s,p,s.planets[id].owner)); }
+// every planet ground forces can land on here: enemy/unclaimed ones to invade, and your own to garrison
+function landablePlanets(s,p,hex){ return s.hexes[hex].planets.filter(id=>!isAlly(s,p,s.planets[id].owner)||s.planets[id].owner===p); }
 // ground forces that can land this turn: those in space, plus your own troops already on another planet you hold in the same system (your ships ferry them across)
 function groundInSpace(s,p,hex){ return s.units.filter(u=>u.o===p&&u.hex===hex&&isGround(s,u)&&(!u.pl||s.planets[u.pl].owner===p)); }
 JOBS.afterCombat=(s,j)=>{ const p=j.p, hex=j.hex; if(s.phase==='over') return;
   const ships=shipsOf(s,p,hex); const foes=enemyShipOwners(s,hex,p);
-  if(ships.length && !foes.length && invadablePlanets(s,p,hex).length && groundInSpace(s,p,hex).length){ s.await={p,kind:'invade',hex}; return; }
+  const orbiting=s.units.some(u=>u.o===p&&u.hex===hex&&!u.pl&&isGround(s,u));
+  if(ships.length && !foes.length && groundInSpace(s,p,hex).length && (invadablePlanets(s,p,hex).length || (orbiting && landablePlanets(s,p,hex).length))){ s.await={p,kind:'invade',hex}; return; }
   s.queue.unshift({k:'toProduce',p,hex}); };
 JOBS.toProduce=(s,j)=>{ if(s.phase==='over') return; const p=j.p,hex=j.hex;
   if(prodCapacity(s,p,hex)>0 && !enemyShipOwners(s,hex,p).length){ s.await={p,kind:'produce',hex}; return; }
@@ -2992,7 +2998,8 @@ JOBS.endTactical=(s,j)=>{ s.players[j.p].surge=false; s.tac=null; s.await={p:j.p
 
 function doInvade(s,p,hex,alloc){ // alloc: {pid:[unitIds]}
   const jobs=[];
-  for(const pid in alloc){ const ids=alloc[pid]; if(!ids.length) continue; const pl=s.planets[pid]; if(pl.hex!==hex||pl.owner===p) continue;
+  for(const pid in alloc){ const ids=alloc[pid]; if(!ids||!ids.length) continue; const pl=s.planets[pid]; if(!pl||pl.hex!==hex) continue;
+    if(pl.owner===p){ let n=0; for(const id of ids){ const u=s.units.find(x=>x.id===id&&x.o===p&&x.hex===hex&&isGround(s,x)); if(u&&u.pl!==pid){ u.pl=pid; n++; } } if(n) log(s,`${pname(s,p)} lands ${n} unit${n===1?'':'s'} on ${pl.name} to garrison it.`,p); continue; }
     jobs.push({k:'landing',p,pid,ids}); }
   s.queue.unshift(...jobs,{k:'toProduce',p,hex});
 }
@@ -3132,7 +3139,9 @@ function act(s,p,a){
     if(a.type!=='move') return 'Expected move'; const ids=a.ids||[];
     err=validateMove(s,p,w.hex,ids); if(err) return err;
     doMove(s,p,w.hex,ids); s.await={p,kind:'busy'};
-    s.queue.unshift({k:'cannonOffense',p,hex:w.hex},{k:'spaceCombat',p,hex:w.hex},{k:'afterCombat',p,hex:w.hex});
+    // discoveries resolve first (they can add colonists or pirates), then combat, then the landing step
+    const disc=(s.queue[0]&&s.queue[0].k==='discover'&&s.queue[0].hex===w.hex)?[s.queue.shift()]:[];
+    s.queue.unshift(...disc,{k:'cannonOffense',p,hex:w.hex},{k:'spaceCombat',p,hex:w.hex},{k:'afterCombat',p,hex:w.hex});
   } else if(w.kind==='invade'){
     if(a.type==='skip'){ s.await={p,kind:'busy'}; s.queue.unshift({k:'toProduce',p,hex:w.hex}); }
     else if(a.type==='invade'){ s.await={p,kind:'busy'}; doInvade(s,p,w.hex,a.alloc||{}); }
@@ -3163,6 +3172,7 @@ function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.a
   const give={tg:Math.max(0,Math.min((a.give&&a.give.tg)||a.tg||0,P.tg)), comm:Math.max(0,Math.min((a.give&&a.give.comm)||a.comm||0,P.comm))};
   const want={tg:Math.max(0,(a.want&&a.want.tg)||0), comm:Math.max(0,(a.want&&a.want.comm)||0)};
   if(!give.tg&&!give.comm&&!want.tg&&!want.comm) return 'Empty offer';
+  if((give.comm||want.comm)&&(P.faction==='nhalvesh'||Q.faction==='nhalvesh')) return 'Commodities cannot be traded with the Nhal\'Vesh. Trade goods only.';
   if(want.tg>Q.tg) return `${Q.name} only has ${Q.tg} trade goods`;
   if(want.comm>(Q.comm||0)) return `${Q.name} only has ${Q.comm||0} commodit${(Q.comm||0)===1?"y":"ies"}`;
   const offer={give,want};
@@ -3172,7 +3182,7 @@ function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.a
   log(s,`${P.name} makes a trade offer to ${Q.name}.`,p); return null; }
 function wantText(w){ const a=[]; if(w.tg) a.push(`${w.tg} of your trade goods`); if(w.comm) a.push(`${w.comm} of your commodities (they become their trade goods)`); return a.join(' + ')||'nothing'; }
 function tradeText(g){ const a=[]; if(g.tg) a.push(`${g.tg} trade good${g.tg>1?'s':''}`); if(g.comm) a.push(`${g.comm} commodit${g.comm>1?'ies':'y'} (they become trade goods)`); return a.join(' + ')||'nothing'; }
-function execTrade(s,p,q,o){ const P=s.players[p], Q=s.players[q];
+function execTrade(s,p,q,o){ const P=s.players[p], Q=s.players[q]; if((P.faction==='nhalvesh'||Q.faction==='nhalvesh')&&(o.pact||(o.give&&o.give.comm)||(o.want&&o.want.comm))) return;
   if(o.ally){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; const k=allyKey(p,q); if(!s.allies.includes(k)) s.allies.push(k); s.allyEnd=s.allyEnd.filter(x=>x!==k); log(s,`🤝 ${P.name} and ${Q.name} are now ALLIES. They cannot attack each other and may share systems.`,p); ev(s,{type:'trade',p,to:q}); return; }
   if(o.pact){ const x=P.comm, y=Q.comm; P.comm=0; Q.comm=0; gainTG(s,q,x); gainTG(s,p,y); log(s,`${P.name} and ${Q.name} sign a trade pact: ${P.name} +${y} TG, ${Q.name} +${x} TG.`,p); ev(s,{type:'trade',p,to:q}); return; }
   const g={tg:Math.min(o.give.tg,P.tg),comm:Math.min(o.give.comm,P.comm)}, w=Math.min(o.want.tg,Q.tg), wc=Math.min(o.want.comm||0,Q.comm||0);
@@ -3210,7 +3220,7 @@ return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, he
   stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveOf, rangeFrom, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, rangeFrom, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -3849,7 +3859,16 @@ function oldShip(t,col){ const g=new THREE.Group(); const M=shipMat(col), Dk=dar
   }
   return g; }
 const SHIP_SCALE={interceptor:0.9,escort:1,cruiser:1,carrier:1,dread:1.05,bastion:1,flagship:1.05,warden:1.2};
-function planetMesh(pl,s,r){ const g=new THREE.Group();
+let planetStyle='art', planetWait=false; const plTexCache={};
+function setPlanetStyle(v){ planetStyle=v==='3d'?'3d':'art'; if(gameRef) sync(gameRef); }
+// the painted planet art (same as the 2D map), as a camera-facing disc with its glow, tinted for homeworlds
+function planetArt(pl,s,r){ if(typeof ART==='undefined') return null; const keys=['planet_barren','planet_forge','planet_harmonic','planet_throne','planet_verdant'];
+  if(keys.some(k=>ART.asset(k)&&!ART.img(k))){ if(!planetWait){ planetWait=true; const t0=performance.now(); const chk=()=>{ if(keys.every(k=>!ART.asset(k)||ART.img(k))){ planetWait=false; for(const k in plTexCache) delete plTexCache[k]; if(gameRef) sync(gameRef); } else if(performance.now()-t0<15000) setTimeout(chk,250); else planetWait=false; }; setTimeout(chk,250); } return null; }
+  const fc=pl.homeOf!==undefined&&s.players[pl.homeOf]?s.players[pl.homeOf].color:null; const ck=pl.id+'|'+(fc||'');
+  let tx=plTexCache[ck]; if(!tx){ const cv=ART.planetSprite(pl,128,fc); tx=plTexCache[ck]=new THREE.CanvasTexture(cv); tx.encoding=THREE.sRGBEncoding; tx.anisotropy=4; }
+  const g=new THREE.Group(); const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false,alphaTest:0.02})); const k=r*2.4; sp.scale.set(k,k,1); g.add(sp); g.userData.art=true; return g; }
+function planetMesh(pl,s,r){ if(planetStyle==='art'){ const a=planetArt(pl,s,r); if(a) return a; } return planetMesh3d(pl,s,r); }
+function planetMesh3d(pl,s,r){ const g=new THREE.Group();
   const key=pl.throne?'eq_throne':pl.homeOf!==undefined?((pl.seed%2)?'eq_verdant':'eq_harmonic'):('eq_'+(pl.trait||'barren'));
   const fc=pl.homeOf!==undefined?s.players[pl.homeOf].color:null;
   const tint=fc? new THREE.Color(fc).lerp(new THREE.Color('#ffffff'),0.45) : new THREE.Color('#ffffff').offsetHSL(((pl.seed%100)/100-0.5)*0.08,0,0);
@@ -4047,7 +4066,7 @@ function updateArrow(now){ const a=G.arrows; if(arrowObj&&(!a||now>a.until)){ wo
     const prog=Math.min(1,(1-(a.until-now)/1100)*1.3); arrowObj.children.forEach(c=>{ if(c.userData.curve){ const p=c.userData.curve.getPoint(prog), q=c.userData.curve.getPoint(Math.min(1,prog+0.02)); c.position.copy(p); c.lookAt(q); c.rotateY(-Math.PI/2); } }); }
 }
 function setActive(v){ if(!el) return; el.style.display=v?'block':'none'; }
-return {supported, init, sync, frame, setShipStyle, setLook, lookInfo:()=>[skyRef&&skyRef.color.getHexString(), skyRef&&skyRef.visible, look.bloom, fx&&fx.bloom.strength], reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
+return {supported, init, sync, frame, setShipStyle, setPlanetStyle, setLook, lookInfo:()=>[skyRef&&skyRef.color.getHexString(), skyRef&&skyRef.visible, look.bloom, fx&&fx.bloom.strength], reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
 })();
 
 /* PeerJS 1.5.4 (MIT) — https://peerjs.com */
@@ -4270,6 +4289,51 @@ const CODEX = [
 <p><i>Note:</i> some embedded web previews block these connections. Use a normal browser tab or the app build.`},
 ];
 
+// ---------- soundtrack: crossfading music by game mood ----------
+// Tracks live in a "music" folder next to index.html. If they are missing the game simply plays silently.
+const MUSIC=(()=>{
+  const BASE='music/';
+  const SETS={
+    title:['docking_bay'],
+    map:['void_drift','nebula_static','cryo_sleep','solar_flare'],
+    late:['orbital_tension','event_horizon','solar_flare'],
+    battle:['sector_nine'],
+    victory:['event_horizon'] };
+  const FADE=2.2; // seconds
+  let a=null,b=null, cur=null, mood=null, unlocked=false, vol=0.5, muted=false, broken=false, order={}, pos={}, fadeT=null;
+  function load(){ try{ const st=JSON.parse(localStorage.getItem('nt_music')||'{}'); if(typeof st.vol==='number') vol=st.vol; muted=!!st.muted; }catch(e){} }
+  function save(){ try{ localStorage.setItem('nt_music',JSON.stringify({vol,muted})); }catch(e){} }
+  function el(){ const x=new Audio(); x.preload='auto'; x.volume=0; x.addEventListener('ended',()=>{ if(x===cur) next(); }); x.addEventListener('error',()=>{ if(x===cur&&x.src){ fails++; if(fails>3) broken=true; else next(); } }); return x; }
+  let fails=0;
+  function target(){ return muted?0:vol*0.8; }
+  function pick(m){ const set=SETS[m]||SETS.map; if(set.length===1) return set[0];
+    if(!order[m]||pos[m]>=order[m].length){ const o=set.slice(); for(let i=o.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]]; }
+      if(cur&&o[0]===cur.dataset.t&&o.length>1) o.push(o.shift()); order[m]=o; pos[m]=0; }
+    return order[m][pos[m]++]; }
+  function play(track){ if(broken||!unlocked) return; if(!a){ a=el(); b=el(); }
+    const nx=(cur===a)?b:a, old=cur; if(old&&old.dataset.t===track&&!old.paused) return;
+    nx.dataset.t=track; nx.src=BASE+track+'.mp3'; nx.loop=(mood==='title'||mood==='battle'); nx.volume=0; nx.currentTime=0;
+    const p=nx.play(); if(p&&p.catch) p.catch(()=>{});
+    cur=nx; fade(old,nx); }
+  function fade(out,inn){ clearInterval(fadeT); const t0=performance.now(); const v0=out?out.volume:0; const T=target();
+    fadeT=setInterval(()=>{ const k=Math.min(1,(performance.now()-t0)/(FADE*1000));
+      if(inn) inn.volume=Math.max(0,Math.min(1,T*k)); if(out){ out.volume=Math.max(0,v0*(1-k)); }
+      if(k>=1){ clearInterval(fadeT); if(out){ out.pause(); out.removeAttribute('src'); try{ out.load(); }catch(e){} } } },50); }
+  function next(){ play(pick(mood)); }
+  function setMood(m){ if(m===mood&&cur&&!cur.paused) return; const prev=mood; mood=m;
+    if(!unlocked) return;
+    // the map playlist keeps going between map and late-game, everything else switches track
+    if((prev==='map'||prev==='late')&&(m==='map'||m==='late')&&cur&&!cur.paused) return;
+    next(); }
+  function unlock(){ if(unlocked) return; unlocked=true; if(mood) next(); }
+  function setVolume(v){ vol=Math.max(0,Math.min(1,v)); save(); if(cur) cur.volume=target(); }
+  function setMuted(m){ muted=!!m; save(); if(cur) cur.volume=target(); }
+  load();
+  ['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,unlock,{once:false,passive:true}));
+  document.addEventListener('visibilitychange',()=>{ if(!cur) return; if(document.hidden) cur.pause(); else if(unlocked&&!broken){ const p=cur.play(); if(p&&p.catch) p.catch(()=>{}); } });
+  return {setMood, setVolume, setMuted, get vol(){return vol;}, get muted(){return muted;}, get mood(){return mood;}, get track(){ return cur&&cur.dataset.t; }, get available(){ return !broken; }, next};
+})();
+
 // ================= AURELION — mobile UI =================
 (function(){
 const D=NT_DATA, U=D.UNITS;
@@ -4280,7 +4344,8 @@ window.G=G;
 try{ const st=JSON.parse(localStorage.getItem('nt_settings')||'{}'); Object.assign(G.settings,st);}catch(e){}
 
 // ---------- screens ----------
-function show(id){ document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id)); G.screen=id; if(id==='title') titleAnim(); }
+function show(id){ document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id)); G.screen=id; if(id==='title') titleAnim(); try{ MUSIC.setMood(id==='game'&&G.s?gameMood():'title'); }catch(e){} }
+function gameMood(){ const s=G.s; if(!s) return 'title'; if(s.phase==='over') return 'victory'; const goal=(s.cfg&&s.cfg.vpGoal)||10; return s.players.some(P=>P.vp>=goal-3)?'late':'map'; }
 function toast(t,big){ const w=$('#toasts'); const d=document.createElement('div'); d.className='toast'+(big?' big':''); d.innerHTML=t; w.appendChild(d); setTimeout(()=>d.remove(), big?3200:2200); while(w.children.length>3) w.firstChild.remove(); }
 // big cinematic moment: player-coloured band with emblem, title and line, camera flies to the place it happened
 function moment(p,title,sub,hex,icon){ const s=G.s; const P=p!=null&&p>=0?s.players[p]:null; const col=P?P.color:'#f5c451';
@@ -4620,7 +4685,8 @@ function fleetSlots(f){ const fl=fleetOf(f.id);
 function icons(counts,color,o){ return Object.entries(counts||{}).map(([t,n])=>`<span class="row" style="gap:1px"><img src="${iconURL(t,color)}">${n>1?`<b class="small">${n}</b>`:''}</span>`).join(''); }
 const iconCache={}; function iconURL(t,color){ const k=t+color; return iconCache[k]||(iconCache[k]=ART.unitIcon(t==='wtroop'?'troop':t,color,64)); }
 function pcolor(p){ return p<0?'#ff4060':G.s.players[p].color; }
-function battleView(e){ return new Promise(res=>{ const s=G.s; const pl=e.pl?s.planets[e.pl]:null;
+function battleView(e){ G.inBattle=true; try{ MUSIC.setMood('battle'); }catch(x){} return battleView0(e).then(r=>{ G.inBattle=false; try{ MUSIC.setMood(gameMood()); }catch(x){} return r; }); }
+function battleView0(e){ return new Promise(res=>{ const s=G.s; const pl=e.pl?s.planets[e.pl]:null;
   const title = e.mode==='space'?`Space Battle · ${esc(NT.hexLabel(s,e.hex))}`:`Ground Battle · ${esc(pl?pl.name:'')}`;
   const shipArt=(p,c)=>{ if(p<0) return ART.asset('unit_warden'); const f=s.players[p].faction; if(c&&c.flagship&&ART.asset('flag_'+f)) return ART.asset('flag_'+f); const fl=fleetOf(f); const order=['bastion','dread','carrier','cruiser','escort','interceptor']; for(const t of order) if(c&&c[t]&&fl[t]) return ART.asset(fl[t]); const any=order.map(t=>fl[t]).filter(Boolean); return any.length?ART.asset(any[e.seq%any.length]):null; };
   const side=(p,c)=>`<div class="col" style="align-items:center;text-align:center">${e.mode==='space'&&shipArt(p,c)?`<img src="${shipArt(p,c)}" style="height:70px;max-width:130px;object-fit:contain;filter:drop-shadow(0 6px 10px #000);${p===e.d?'transform:scaleX(-1)':''}">`:''}${p>=0?ART.emblem(s.players[p].faction,pcolor(p),40):'<div style="font-size:34px">⬡</div>'}<b class="small" style="color:${pcolor(p)}">${esc(NT.pname(s,p))}</b><div class="side" style="justify-content:center">${icons(c,pcolor(p))}</div></div>`;
@@ -4811,7 +4877,7 @@ function hexInfo(k){ const s=G.s; const h=s.hexes[k];
 }
 
 // ---------- HUD & SHEET ----------
-function render(){ const s=G.s; if(!s||G.screen!=='game') return;
+function render(){ const s=G.s; if(!s||G.screen!=='game') return; if(!G.inBattle) try{ MUSIC.setMood(gameMood()); }catch(e){}
   const ap=activeLocal(); const ls=localSeats();
   if(ap!==null && ls.length>1 && G.mode!=='guest' && G.viewer!==ap && !G.playing){ handoff(ap); return; }
   if(ap!==null) G.viewer=ap; if(G.viewer===null) G.viewer=ls[0]??null;
@@ -4930,7 +4996,9 @@ function moveModel(p,hex){ const s=G.s; const k=hex||s.await.hex; const movers=N
   return origins; }
 // sensible starting selection: every ship that can reach, plus as much cargo as fits (troops first if there is something to invade)
 function preselectMove(p,k,fill){ const s=G.s; if(G.mvHex===k&&!fill) return; G.mvHex=k; G.mv={}; if(!fill) return; const om=moveModel(p,k); const inv=NT.invadablePlanets(s,p,k).length>0;
-  for(const o in om){ const sel=G.mv[o]={}; let cap=0; for(const t in om[o].ships){ sel[t]=om[o].ships[t].length; cap+=sel[t]*(NT.stat(s,p,t).cap||0); }
+  let room=s.players[p].cmd.fleet-NT.fleetCount(s,p,k); // never select more ships than the fleet pool allows at the target
+  const rank=t=>(NT.stat(s,p,t).cap||0)*100+(NT.stat(s,p,t).cost||0);
+  for(const o in om){ const sel=G.mv[o]={}; let cap=0; for(const t of Object.keys(om[o].ships).sort((a,b)=>rank(b)-rank(a))){ const n=Math.max(0,Math.min(om[o].ships[t].length,room)); if(n){ sel[t]=n; room-=n; cap+=n*(NT.stat(s,p,t).cap||0); } }
     const order=inv?['troop','walker','interceptor']:['interceptor','troop','walker'];
     for(const t of order){ const pool=(om[o].cargo[t]||[]).filter(u=>!u.pl); const n=Math.min(pool.length,cap); if(n>0){ sel[t]=n; cap-=n; } } } }
 function moveIds(p,hex){ const om=moveModel(p,hex); const ids=[]; for(const o in G.mv){ const sel=G.mv[o]; const m=om[o]; if(!m) continue; for(const t in sel){ const n=sel[t]; const pool=(m.ships[t]||m.cargo[t]||[]); for(let i=0;i<n&&i<pool.length;i++) ids.push(pool[i].id); } } return ids; }
@@ -4951,14 +5019,14 @@ function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[
   html+=`${warn}<div class="err">${esc(G.lastErr)}</div>`;
   return {html,err,n:ids.length}; }
 function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const gr=NT.groundInSpace(s,p,k); const tot={}; gr.forEach(u=>tot[u.t]=(tot[u.t]||0)+1);
-  const planets=NT.invadablePlanets(s,p,k);
-  if(!G.inv.init){ G.inv={init:true}; const plan=NT_AI.planInvade(s,p,k); for(const pid of planets){ G.inv[pid]={}; const undefended=!s.units.some(u=>u.pl===pid&&u.o!==p&&NT.isGround(s,u));
+  const planets=NT.landablePlanets(s,p,k);
+  if(!G.inv.init){ G.inv={init:true}; const plan=NT_AI.planInvade(s,p,k); for(const pid of planets){ G.inv[pid]={}; const undefended=!s.units.some(u=>u.pl===pid&&u.o!==p&&NT.isGround(s,u)); if(s.planets[pid].owner===p) continue;
       let ids=plan[pid]||[]; if(undefended&&ids.length>1){ const keep=ids.find(id=>{const u=s.units.find(x=>x.id===id); return u&&u.t==='troop';})||ids[0]; ids=[keep]; } // an empty planet only needs one unit; the rest stay aboard
       for(const id of ids){ const u=s.units.find(x=>x.id===id); G.inv[pid][u.t]=(G.inv[pid][u.t]||0)+1; } } }
   const usedT=t=>planets.reduce((a,pid)=>a+((G.inv[pid]||{})[t]||0),0);
   let html=`<p class="prompt">Invasion — land ground forces</p><div class="tiny dim" style="margin-bottom:4px">Troops in orbit, and troops on planets you already hold in this system, can be landed.</div><div class="small dim">Available: ${Object.entries(tot).map(([t,n])=>n+' '+U[t].name).join(', ')}</div>`;
   for(const pid of planets){ const pl=s.planets[pid]; const def=s.units.filter(u=>u.pl===pid&&u.o!==p); const dc={}; def.forEach(u=>dc[u.t]=(dc[u.t]||0)+1);
-    html+=`<div class="card" style="margin-top:8px"><b>${esc(pl.name)}</b> <span class="small dim">${pl.owner===null?'unclaimed':'held by '+esc(NT.pname(s,pl.owner))}</span><div class="small">Defenders: ${Object.keys(dc).length?Object.entries(dc).map(([t,n])=>n+' '+(t==='wtroop'?'Sentinels':U[t].name)).join(', '):'none'}</div>`;
+    html+=`<div class="card" style="margin-top:8px"><b>${esc(pl.name)}</b> <span class="small dim">${pl.owner===p?'yours: land troops here to garrison it':pl.owner===null?'unclaimed':'held by '+esc(NT.pname(s,pl.owner))}</span><div class="small">Defenders: ${Object.keys(dc).length?Object.entries(dc).map(([t,n])=>n+' '+(t==='wtroop'?'Sentinels':U[t].name)).join(', '):'none'}</div>`;
     for(const t in tot){ const cur=(G.inv[pid]||{})[t]||0; html+=`<div class="urow"><img src="${iconURL(t,P.color)}"><div class="grow small">${U[t].name}</div>${stepper('inv|'+pid+'|'+t,cur,cur+tot[t]-usedT(t))}</div>`; }
     html+='</div>'; }
   const landing=planets.reduce((a,pid)=>a+Object.values(G.inv[pid]||{}).reduce((x,y)=>x+y,0),0); const total=gr.length;
@@ -4999,7 +5067,7 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='planBuild'){ const k=G.actHex; const items=Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0)); G.plan={p,hex:k,items,at:Date.now()}; G.actHex=null; G.tacIntent=null; G.prodHex=null; G.autoSkipMove=true; send({type:'tactical',hex:k}); }
     if(a==='invSkip'){ send({type:'skip'}); }
     if(a==='invGo'){ const k=s.await.hex; const gr=NT.groundInSpace(s,p,k); const taken=new Set(); const alloc={};
-      for(const pid in G.inv){ if(pid==='init') continue; alloc[pid]=[]; for(const t in G.inv[pid]){ let n=G.inv[pid][t]; for(const u of gr){ if(n<=0) break; if(u.t===t&&!taken.has(u.id)){ taken.add(u.id); alloc[pid].push(u.id); n--; } } } }
+      for(const pid in G.inv){ if(pid==='init') continue; alloc[pid]=[]; const order=gr.slice().sort((x,y)=>((x.pl===pid)-(y.pl===pid))||((!!x.pl)-(!!y.pl))); for(const t in G.inv[pid]){ let n=G.inv[pid][t]; for(const u of order){ if(n<=0) break; if(u.t===t&&!taken.has(u.id)){ taken.add(u.id); alloc[pid].push(u.id); n--; } } } }
       send({type:'invade',alloc}); }
     if(a==='prodSkip'){ const m=modal(`<h3 style="margin:0 0 6px">Build nothing?</h3><p class="small dim">This <b>ends this tactical action</b> without building, and the tactic token stays spent. You can still look around: close this, then use the map and tabs. The build screen stays open until you decide.</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Keep building</button><button class="btn red grow" id="skipOk">Build nothing</button></div>`); m.querySelector('#skipOk').onclick=()=>{ m.remove(); send({type:'skip'}); }; }
     if(a==='prodGo') send({type:'produce',items:Object.fromEntries(Object.entries(G.prod).filter(([t,n])=>n>0))});
@@ -5038,9 +5106,9 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
      <button class="btn sm" data-pact="${o.i}" style="width:100%;margin-top:6px" ${nv||(!P.comm&&!o.comm)?'disabled':''}>🤝 Trade Pact <span class="tiny dim">· you +${o.comm} 💰 · they +${P.comm} 💰${nv?' · Nhal\'Vesh cannot pact':''}</span></button>
      <div class="tiny dim" style="margin:8px 0 2px">Or build an offer:</div>
      <div class="urow"><div class="grow small">Give trade goods 💰</div>${stepper('t|'+o.i+'|tg',t.tg,P.tg)}</div>
-     <div class="urow"><div class="grow small">Give commodities 📦</div>${stepper('t|'+o.i+'|comm',t.comm,P.comm)}</div>
+     ${nv?`<div class="tiny dim" style="margin:2px 0">📦 Commodities can't be traded with the Nhal'Vesh. Trade goods only.</div>`:`<div class="urow"><div class="grow small">Give commodities 📦</div>${stepper('t|'+o.i+'|comm',t.comm,P.comm)}</div>`}
      <div class="urow"><div class="grow small">Ask for their trade goods 💰</div>${stepper('t|'+o.i+'|want',t.want,o.tg)}</div>
-     <div class="urow"><div class="grow small">Ask for their commodities 📦 <span class="tiny dim">(become your trade goods)</span></div>${stepper('t|'+o.i+'|wantc',t.wantc,o.comm)}</div>
+     ${nv?'':`<div class="urow"><div class="grow small">Ask for their commodities 📦 <span class="tiny dim">(become your trade goods)</span></div>${stepper('t|'+o.i+'|wantc',t.wantc,o.comm)}</div>`}
      <button class="btn sm gold" data-offer="${o.i}" style="width:100%;margin-top:4px" ${t.tg+t.comm+t.want+t.wantc?'':'disabled'}>${t.want+t.wantc?(t.tg+t.comm?'Send offer':'Send request'):'Send as a gift'}</button></div>`; }).join('')}
    <button class="btn" data-close style="width:100%;margin-top:10px">Done</button>`;
    box.querySelectorAll('[data-st]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [,i,k]=b.dataset.st.split('|'); st[i][k]=Math.max(0,st[i][k]+(+b.dataset.d)); draw(); });
@@ -5085,7 +5153,10 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label>
       <div class="row small" style="margin-top:6px;gap:6px">Turn alerts (online): ${[['on','Sound & buzz'],['off','Off']].map(([v,l])=>`<button class="chip ${(G.settings.alerts||'on')===v?'on':''}" data-alerts="${v}">${l}</button>`).join('')}</div>
       <div class="row small wrap" style="margin-top:6px;gap:6px">Map look: ${[['vivid','Vivid'],['soft','Soft Galaxy'],['deep','Deep Space'],['slate','Midnight Slate'],['dusk','Dusk']].map(([v,l])=>`<button class="chip ${(G.settings.look||'vivid')===v?'on':''}" data-look="${v}">${l}</button>`).join('')}</div>
+      <div class="row small" style="margin-top:6px;gap:6px">Planets on map: ${[['art','Painted art'],['3d','3D globes']].map(([v,l])=>`<button class="chip ${(G.settings.planets||'art')===v?'on':''}" data-plsty="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Ships on map: ${[['art','Painted art'],['3d','3D models']].map(([v,l])=>`<button class="chip ${(G.settings.ships||'art')===v?'on':''}" data-shipsty="${v}">${l}</button>`).join('')}</div>
+      <div class="row small" style="margin-top:6px;gap:8px;align-items:center">🎵 Music <input type="range" min="0" max="100" value="${Math.round(MUSIC.vol*100)}" data-musvol style="flex:1;max-width:180px"> <button class="chip ${MUSIC.muted?'on':''}" data-musmute>${MUSIC.muted?'Muted':'Mute'}</button> <button class="chip" data-musnext>Next track ⏭</button></div>
+      <div class="tiny dim">${MUSIC.available?(MUSIC.track?'Now playing: '+MUSIC.track.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'Music starts on your first tap.'):'Music files not found (the music folder must sit next to the game file).'}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Combat dice: ${[['dramatic','Dramatic'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${(G.settings.dice||'dramatic')===v?'on':''}" data-dicespd="${v}">${l}</button>`).join('')}</div>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
       <label class="row small" style="margin-top:6px"><input type="checkbox" id="setFx" ${G.settings.fx!==false?'checked':''}> Glow &amp; lighting effects (turn off on slow devices)</label>
@@ -5105,7 +5176,9 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   pg.querySelectorAll('[data-alerts]').forEach(x=>x.onclick=()=>{ G.settings.alerts=x.dataset.alerts; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(x.dataset.alerts==='on') chime(); renderPage(); });
   pg.querySelectorAll('[data-look]').forEach(x=>x.onclick=()=>{ G.settings.look=x.dataset.look; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setLook(G.settings.look); renderPage(); });
+  pg.querySelectorAll('[data-plsty]').forEach(x=>x.onclick=()=>{ G.settings.planets=x.dataset.plsty; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setPlanetStyle(G.settings.planets); renderPage(); });
   pg.querySelectorAll('[data-shipsty]').forEach(x=>x.onclick=()=>{ G.settings.ships=x.dataset.shipsty; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setShipStyle(G.settings.ships); renderPage(); });
+  { const mv=pg.querySelector('[data-musvol]'); if(mv) mv.oninput=()=>{ MUSIC.setVolume(mv.value/100); if(MUSIC.muted) MUSIC.setMuted(false); }; const mm=pg.querySelector('[data-musmute]'); if(mm) mm.onclick=()=>{ MUSIC.setMuted(!MUSIC.muted); renderPage(); }; const mn=pg.querySelector('[data-musnext]'); if(mn) mn.onclick=()=>{ MUSIC.next(); setTimeout(renderPage,300); }; }
   pg.querySelectorAll('[data-dicespd]').forEach(x=>x.onclick=()=>{ G.settings.dice=x.dataset.dicespd; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   const sp=pg.querySelector('#setSpin'); if(sp) sp.onchange=()=>{ G.settings.spin=sp.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const q=pg.querySelector('#quitBtn'); if(q) q.onclick=()=>location.reload();
@@ -5280,7 +5353,7 @@ window.addEventListener('load',()=>{
   if(ART.asset('bg_warroom')){ const st=document.querySelector('#setup'); st.style.background=`linear-gradient(180deg,#04050d55,#04050d 300px),url(${ART.asset('bg_warroom')}) top/100% auto no-repeat #04050d`; }
   G.no3D='';
   try{ if(typeof THREE==='undefined') G.no3D='3D library missing'; else if(!BOARD3D.supported()) G.no3D='this browser has WebGL turned off';
-    else { BOARD3D.init($('#map3d')); G.has3D=true; BOARD3D.setShipStyle(G.settings.ships||'art'); BOARD3D.setLook(G.settings.look||'vivid'); BOARD3D.reset(); } }catch(e){ console.warn('3D board unavailable',e); G.has3D=false; G.no3D='3D error: '+(e&&e.message||e); }
+    else { BOARD3D.init($('#map3d')); G.has3D=true; BOARD3D.setShipStyle(G.settings.ships||'art'); BOARD3D.setPlanetStyle(G.settings.planets||'art'); BOARD3D.setLook(G.settings.look||'vivid'); BOARD3D.reset(); } }catch(e){ console.warn('3D board unavailable',e); G.has3D=false; G.no3D='3D error: '+(e&&e.message||e); }
   { const v=$('#v3d'); if(v) v.textContent = G.has3D? '· 3D ready' : '· 3D off ('+G.no3D+')'; }
   applyBoardMode();
   initSeats(); show('title'); renderTabs();
@@ -5295,6 +5368,7 @@ window.addEventListener('load',()=>{
   $('#btnRecenter').onclick=()=>{ centerView(); if(use3D()) BOARD3D.reset(); };
   $('#ctl3d').addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c;
     if(c==='rl') BOARD3D.rotateBy(-Math.PI/6); if(c==='rr') BOARD3D.rotateBy(Math.PI/6); if(c==='tu') BOARD3D.tiltBy(0.15); if(c==='td') BOARD3D.tiltBy(-0.15); if(c==='zi') BOARD3D.zoomBy(0.8); if(c==='zo') BOARD3D.zoomBy(1.25); });
+  { const mb=$('#musBtn'); if(mb){ const paint=()=>{ mb.textContent=MUSIC.muted?'🔇':'♪'; mb.classList.toggle('off',MUSIC.muted); }; paint(); mb.onclick=e=>{ e.stopPropagation(); MUSIC.setMuted(!MUSIC.muted); paint(); }; } }
   window.addEventListener('resize',()=>{ if(G.screen==='title') titleAnim(); if(G.screen==='game' && G.orient!==isLand()) centerView(); });
 });
 })();
