@@ -117,7 +117,7 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 @media (orientation:landscape){
   #title{flex-direction:row;align-items:stretch}
   #title .logo{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse 60% 55% at 50% 50%,#04050dbb,transparent 75%)}
-  #title .logo img{width:72px!important;height:72px!important}
+  #title .logoicon{width:72px;height:72px;border-radius:18px}
   #title .logo h1{font-size:40px}
   #title .menu{margin:0;width:min(360px,42vw);justify-content:center;padding:16px 22px calc(16px + var(--sab));background:linear-gradient(270deg,#04050df2 65%,transparent);overflow-y:auto}
   #tabs{height:calc(44px + var(--sab))}
@@ -341,6 +341,11 @@ table.spec tr.dimr{opacity:.45}
 
 .logoicon{width:92px;height:92px;border-radius:22px;overflow:hidden;box-shadow:0 8px 30px #000a;margin:0 auto 10px}
 .logoicon img{width:100%;height:100%;object-fit:cover;transform:scale(1.3);display:block}
+.pplist{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:52vh;overflow:auto}
+.ppl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid #2c376e;background:#0d1330;color:#dfe6ff;font-size:14px;text-align:left}
+.ppl .nm{flex:1}
+.ppl b{color:#fff;font-size:15px}
+.ppl.on{border-color:#f5c451;background:#2a2208;box-shadow:0 0 10px #f5c45155}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -353,7 +358,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.22 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.26 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1933,7 +1938,7 @@ const MANDATES = [
    primary:'Gain 1 tactic token. Your next move gets +1 range and ignores the Dust Veil slowdown.',
    secondary:'Your next move gets +1 range.'},
   {n:4, rules:'v2', id:'foundryx', art:'foundry', name:'Foundry', color:'#ff9a4a', cost:{res:2},
-   primary:'Build 1 Shipyard, Bulwark or Barracks on a planet you control, then place up to 2 free units at one of your Shipyards (no activation needed).',
+   primary:'Build 1 Shipyard, Bulwark or Barracks on a planet you control. Then take 2 Troops, 2 Interceptors or 1 ship (Escort, Cruiser or Carrier) for free at one of your Shipyards.',
    secondary:'Build 1 Bulwark or Barracks on a planet you control.'},
   {n:5, rules:'v2', id:'archivex', art:'archive', name:'Archive', color:'#5fa8ff', cost:{},
    primary:'Research 1 technology for free, or swap one of your technologies for another of the same color.',
@@ -1942,7 +1947,7 @@ const MANDATES = [
    primary:'Reveal the next council edict now. Either the council votes on it immediately with your votes doubled, or you bury it and draw 1 Action card.',
    secondary:'+2 votes at the next council.'},
   {n:7, rules:'v2', id:'musterx', art:'muster', name:'Muster', color:'#ff6060', cost:{res:1},
-   primary:'Take your command tokens back from up to 2 systems. Place 2 free Troops on planets with your Barracks.',
+   primary:'Take 2 Troops, 2 Interceptors or 1 ship (Escort, Cruiser or Carrier) for free at a system with your Barracks or Shipyard (Troops go on a Barracks planet). Then take your command tokens back from up to 2 systems.',
    secondary:'Place 1 free Troop on a planet with your Barracks.'},
   {n:8, rules:'v2', id:'salvage', art:'cartel', name:'Salvage', color:'#3fe0b0', big:8, cost:{tg:1},
    primary:'Repair all your units. Gain 1 trade good for each enemy unit you destroyed this round.',
@@ -2284,6 +2289,13 @@ function pay(s,p,amt,kind){
   if(amt<=0) return true;
   const P=s.players[p]; if(avail(s,p,kind)<amt) return false;
   { const c=credit(s,p,kind); if(c>0){ const u=Math.min(c,amt); P.cr[kind]-=u; amt-=u; if(amt<=0) return true; } }
+  if(s._preview&&s._preview.p===p){ const before=readyPlanets(s,p).map(x=>x.id); s._preview.pays.push({kind,amt,tg:P.tg}); const r=payAuto(s,p,amt,kind); s._preview.pays[s._preview.pays.length-1].auto=before.filter(id=>s.planets[id].exh); return r; }
+  const pk=s.payPick&&s.payPick.p===p&&s.payPick[kind];
+  if(pk&&pk.length){ const val=id=>kind==='res'?planetRes(s,id):planetInf(s,id);
+    while(amt>0&&pk.length){ const id=pk.shift(); const x=s.planets[id]; if(!x||x.owner!==p||x.exh||val(id)<=0) continue; x.exh=true; amt-=val(id); }
+    if(amt<=0) return true; const t=Math.min(P.tg,amt); P.tg-=t; amt-=t; if(amt<=0) return true; }
+  return payAuto(s,p,amt,kind); }
+function payAuto(s,p,amt,kind){ const P=s.players[p]; if(amt<=0) return true;
   const val=x=>kind==='res'?planetRes(s,x.id):planetInf(s,x.id); const oth=x=>kind==='res'?planetInf(s,x.id):planetRes(s,x.id);
   let list=readyPlanets(s,p).filter(x=>val(x)>0).sort((a,b)=>(oth(a)-val(a))-(oth(b)-val(b)) || val(b)-val(a));
   let rem=amt; const used=[];
@@ -2706,8 +2718,10 @@ RES.vote=(s,pd,v)=>{ const p=pd.p; const P=s.players[p];
   if(v.veto){ P.hand.splice(P.hand.indexOf('veto'),1); s.council.vetoed=true; log(s,`${P.name} vetoes the edict!`,p); return; }
   if(!v.o){ log(s,`${P.name} abstains.`,p); return; }
   let total=voteCount(s,p); let n=v.full?total:Math.ceil(total/2);
-  // exhaust planets for votes
-  let need=n-voteBonus(s,p); for(const x of readyPlanets(s,p).sort((a,b)=>planetInf(s,b.id)-planetInf(s,a.id))){ if(need<=0) break; if(planetInf(s,x.id)>0){ x.exh=true; need-=planetInf(s,x.id); } }
+  const pk=s.payPick&&s.payPick.p===p&&s.payPick.inf;
+  if(pk&&pk.length){ let sum=0; for(const id of pk){ const x=s.planets[id]; if(x&&x.owner===p&&!x.exh&&planetInf(s,id)>0){ x.exh=true; sum+=planetInf(s,id); } } s.payPick.inf=[]; n=Math.max(0,sum+voteBonus(s,p)); }
+  else { // exhaust planets for votes
+  let need=n-voteBonus(s,p); for(const x of readyPlanets(s,p).sort((a,b)=>planetInf(s,b.id)-planetInf(s,a.id))){ if(need<=0) break; if(planetInf(s,x.id)>0){ x.exh=true; need-=planetInf(s,x.id); } } }
   if(v.bribe){ P.hand.splice(P.hand.indexOf('bribe'),1); n+=3; }
   if(s.council.double===p&&n) n*=2;
   s.council.votes.push({p,o:v.o,n}); if(!n){ log(s,`${P.name} has no votes to cast.`,p); } else log(s,`${P.name} casts ${n} vote${n===1?'':'s'} ${v.o.startsWith('p')?'for '+pname(s,+v.o.slice(1)):v.o==='for'?'in favor':'against'}${v.bribe?' (Bribery +3)':''}.`,p);
@@ -2846,16 +2860,25 @@ PRIMARY.accordx=(s,p)=>{ gainTG(s,p,2); let n=0; s.players.forEach(o=>{ if(o.i!=
 SECONDARY.accordx=(s,p)=>{ s.players[p].comm=commValue(s,p); };
 PRIMARY.vanguardx=(s,p)=>{ const P=s.players[p]; gainTokens(s,p,1,'tactic'); P.surge=true; P.veilFree=true; log(s,`${pname(s,p)} sounds the Vanguard: +1 tactic token, and their next move gets +1 range and ignores the Dust Veil.`,p); };
 SECONDARY.vanguardx=(s,p)=>{ s.players[p].surge=true; log(s,`${pname(s,p)}'s next move gets +1 range.`,p); };
-PRIMARY.foundryx=(s,p)=>{ const o=buildOpts(s,p,['shipyard','bulwark','barracks']); if(o.length){ o.push({label:'Build nothing',val:null}); chooseThen(s,p,'foundryx1','Foundry: build a structure',o); } else foundryFree(s,p,2); };
-CHOICE_HANDLERS.foundryx1=(s,p,v)=>{ placeStruct(s,p,v); foundryFree(s,p,2); };
-function foundryFreeOpts(s,p){ const out=[]; const yards=s.units.filter(u=>u.o===p&&u.t==='shipyard'&&u.pl&&s.planets[u.pl].owner===p);
-  for(const y of yards){ if(enemyShipOwners(s,y.hex,p).length) continue; for(const t of ['escort','interceptor','cruiser','carrier','troop']){ if(!UNITS[t]) continue;
-      const have=s.units.filter(u=>u.o===p&&u.t===t).length; if(have>=stat(s,p,t).limit) continue;
-      if(t==='troop'&&!barracksPlanet(s,p,y.hex)) continue;
-      if(UNITS[t].cls==='ship'&&!UNITS[t].fighter&&fleetCount(s,p,y.hex)>=s.players[p].cmd.fleet) continue;
-      out.push({label:`${UNITS[t].name} at ${hexLabel(s,y.hex)}`,val:{t,hex:y.hex},hex:y.hex}); } } return out; }
-function foundryFree(s,p,left){ if(left<=0) return; const o=foundryFreeOpts(s,p); if(!o.length) return; o.push({label:'Done',val:null}); chooseThen(s,p,'foundryxFree',`Foundry: place a free unit (${left} left)`,o,{left}); }
-CHOICE_HANDLERS.foundryxFree=(s,p,v,ctx)=>{ if(!v) return; const pl=v.t==='troop'?barracksPlanet(s,p,v.hex):null; if(addUnit(s,p,v.t,v.hex,pl)) log(s,`${pname(s,p)} places a free ${UNITS[v.t].name} at ${hexLabel(s,v.hex)}.`,p); foundryFree(s,p,(ctx.left||1)-1); };
+PRIMARY.foundryx=(s,p)=>{ const o=buildOpts(s,p,['shipyard','bulwark','barracks']); if(o.length){ o.push({label:'Build nothing',val:null}); chooseThen(s,p,'foundryx1','Foundry: build a structure',o); } else freePack(s,p,'foundry'); };
+CHOICE_HANDLERS.foundryx1=(s,p,v)=>{ placeStruct(s,p,v); freePack(s,p,'foundry'); };
+const FREE_PACKS=[{t:'troop',n:2,label:'2 Troops'},{t:'interceptor',n:2,label:'2 Interceptors'},{t:'escort',n:1,label:'1 Escort'},{t:'cruiser',n:1,label:'1 Cruiser'},{t:'carrier',n:1,label:'1 Carrier'}];
+// where a free pack can go: Foundry → systems with your Shipyard; Muster → systems with your Barracks or Shipyard. Troops always need a Barracks planet.
+function freeSites(s,p,src){ const types=src==='muster'?['barracks','shipyard']:['shipyard'];
+  return [...new Set(s.units.filter(u=>u.o===p&&types.includes(u.t)&&u.pl&&s.planets[u.pl].owner===p).map(u=>u.hex))].filter(k=>!enemyShipOwners(s,k,p).length); }
+function packFits(s,p,k,pk){ const left=stat(s,p,pk.t).limit-s.units.filter(u=>u.o===p&&u.t===pk.t).length; if(left<1) return false;
+  if(pk.t==='troop') return !!barracksPlanet(s,p,k);
+  if(pk.t==='interceptor') return cargoIn(s,p,k)+pk.n<=capacityIn(s,p,k)+yardFighterBonus(s,p,k);
+  return fleetCount(s,p,k)+1<=s.players[p].cmd.fleet; }
+function freePack(s,p,src){ const sites=freeSites(s,p,src); const label=src==='muster'?'Muster':'Foundry';
+  const opts=FREE_PACKS.filter(pk=>sites.some(k=>packFits(s,p,k,pk))).map(pk=>({label:pk.label,sub:pk.t==='troop'?'Placed on a planet with your Barracks':pk.t==='interceptor'?'Needs carrier or Shipyard space in that system':'Needs room in your fleet pool there',val:pk.t}));
+  if(!opts.length){ log(s,`${pname(s,p)} has nowhere to place free units with ${label}.`,p); return; }
+  opts.push({label:'Take nothing',val:null}); chooseThen(s,p,'freePack',`${label}: take 2 Troops, 2 Interceptors or 1 ship for free`,opts,{src}); }
+CHOICE_HANDLERS.freePack=(s,p,t,ctx)=>{ if(!t) return; const pk=FREE_PACKS.find(x=>x.t===t); const sites=freeSites(s,p,ctx.src).filter(k=>packFits(s,p,k,pk)); if(!sites.length) return;
+  if(sites.length===1) return placePack(s,p,pk,sites[0]); chooseThen(s,p,'freePackSite',`Where should the ${pk.label} go?`,sites.map(k=>({label:hexLabel(s,k),val:k,hex:k})),{t}); };
+CHOICE_HANDLERS.freePackSite=(s,p,k,ctx)=>{ const pk=FREE_PACKS.find(x=>x.t===ctx.t); if(pk&&k&&packFits(s,p,k,pk)) placePack(s,p,pk,k); };
+function placePack(s,p,pk,k){ const pl=pk.t==='troop'?barracksPlanet(s,p,k):null; let n=0; for(let i=0;i<pk.n;i++) if(addUnit(s,p,pk.t,k,pl)) n++;
+  if(n) log(s,`${pname(s,p)} places ${n===pk.n?pk.label:n+' '+UNITS[pk.t].name} for free at ${hexLabel(s,k)}.`,p); }
 SECONDARY.foundryx=(s,p)=>{ const o=buildOpts(s,p,['bulwark','barracks']); if(o.length) chooseThen(s,p,'foundry2','Foundry: build a Bulwark or Barracks',o); };
 PRIMARY.archivex=(s,p)=>{ const P=s.players[p]; const swappable=P.techs.filter(t=>TECH[t]&&!P.startTechs.includes(t)&&!TECH[t].faction);
   if(!swappable.length){ s.queue.unshift({k:'research',p,free:true}); return; }
@@ -2877,7 +2900,7 @@ CHOICE_HANDLERS.edictMode=(s,p,v,ctx)=>{ const id=ctx.edict; const i=s.decks.edi
   const n=s.players.length; const jobs=[]; for(let k=1;k<=n;k++) jobs.push({k:'voteAsk',p:(s.speaker+k)%n}); jobs.push({k:'edictResolve'}); s.queue.unshift(...jobs); };
 SECONDARY.edict=(s,p)=>{ const P=s.players[p]; P.voteNext=(P.voteNext||0)+2; log(s,`${P.name} will have +2 votes at the next council.`,p); };
 PRIMARY.musterx=(s,p)=>{ const hs=Object.values(s.hexes).filter(h=>h.tokens.includes(p)).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
-  musterTroop(s,p,2,()=>{}); if(hs.length){ hs.push({label:'Done',val:null}); chooseThen(s,p,'musterxTok','Muster: take back a command token (up to 2)',hs,{left:2}); } };
+  freePack(s,p,'muster'); if(hs.length){ hs.push({label:'Done',val:null}); chooseThen(s,p,'musterxTok','Muster: take back a command token (up to 2)',hs,{left:2}); } };
 function musterTroop(s,p,n){ if(n<=0) return; const bp=barracksPlanets(s,p); if(!bp.length){ log(s,`${pname(s,p)} has no Barracks to muster Troops at.`,p); return; }
   if(bp.length===1){ for(let i=0;i<n;i++) addUnit(s,p,'troop',bp[0].hex,bp[0].id); log(s,`${pname(s,p)} musters ${n} Troop${n>1?'s':''} on ${bp[0].name}.`,p); return; }
   chooseThen(s,p,'musterxTroop',`Muster: place a free Troop at a Barracks (${n} left)`,bp.map(x=>({label:x.name,val:x.id,hex:x.hex})),{left:n}); }
@@ -3142,7 +3165,7 @@ JOBS.landing=(s,j)=>{ const p=j.p, pl=s.planets[j.pid]; const hex=pl.hex; if(s.p
   // bombard
   if(defs.length && !shielded){ let hits=0; const rolls=[]; for(const u of shipsOf(s,p,hex)){ const st=stat(s,p,u.t); if(!st.bombard) continue; const need=st.bombard[0]-(hasTech(s,p,'siege')?1:0);
       for(let i=0;i<st.bombard[1]+(hasTech(s,p,'pyre')?1:0);i++){ const r=d10(s); rolls.push({t:u.t,r,need,hit:r>=need}); if(r>=need) hits++; } }
-    if(rolls.length){ s.combat={hex,mode:'ground',a:p,d:defender,pl:pl.id,mods:{}}; const dead=assignHits(s,defender,hits,'ground'); s.combat=null; rep.bomb={rolls,hits,dead:dead.map(u=>u.t)}; log(s,`${pname(s,p)} bombards ${pl.name}: ${hits} hit(s).`,p);} }
+    if(rolls.length){ s.combat={hex,mode:'ground',a:p,d:defender,pl:pl.id,mods:{}}; const dead=assignHits(s,defender,hits,'ground'); s.combat=null; rep.bomb={rolls,hits,dead:dead.map(u=>u.t),d:defender}; log(s,`${pname(s,p)} bombards ${pl.name}: ${hits} hit(s).`,p);} }
   // land
   const landing=j.ids.map(id=>s.units.find(u=>u.id===id)).filter(u=>u&&u.hex===hex&&(!u.pl||(u.pl!==j.pid&&s.planets[u.pl].owner===p)));
   landing.forEach(u=>u.pl=pl.id);
@@ -3253,7 +3276,10 @@ function useLegacy(s,p){ if(!legacyReady(s,p)) return 'Legacy not available'; co
   log(s,`★ ${P.name} unleashes their Legacy: ${f.legacy}! ${f.legacyDesc}`,p); ev(s,{type:'legacy',p}); LEGACY[f.id](s,p); return null; }
 
 // ---------- PUBLIC API: act ----------
-function act(s,p,a){
+// a.pay = {res:[planet ids], inf:[planet ids]}: the planets the player chose to exhaust for this action
+function act(s,p,a){ const keep=s.payPick; if(a&&a.pay) s.payPick={p,res:(a.pay.res||[]).slice(),inf:(a.pay.inf||[]).slice()};
+  try{ return act0(s,p,a); } finally { s.payPick=keep; if(!s.payPick) delete s.payPick; } }
+function act0(s,p,a){
   if(s.phase==='over') return 'Game over';
   if(a.type==='choose'){ const pd=s.pending[0]; if(!pd||pd.p!==p) return 'Not your decision'; if(a.i<0||a.i>=pd.opts.length) return 'Bad option';
     if(a.key&&a.key!==pendingKey(pd)) return 'That choice is out of date. The game has been refreshed, so please choose again.'; resolvePending(s,a.i); advance(s); return null; }
@@ -3309,7 +3335,9 @@ function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.a
     log(s,`${P.name} proposes a trade pact to ${Q.name}.`,p); return null; }
   const give={tg:Math.max(0,Math.min((a.give&&a.give.tg)||a.tg||0,P.tg)), comm:Math.max(0,Math.min((a.give&&a.give.comm)||a.comm||0,P.comm))};
   const want={tg:Math.max(0,(a.want&&a.want.tg)||0), comm:Math.max(0,(a.want&&a.want.comm)||0)};
-  if(V2(s)){ give.res=Math.max(0,(a.give&&a.give.res)||0); give.inf=Math.max(0,(a.give&&a.give.inf)||0); want.res=Math.max(0,(a.want&&a.want.res)||0); want.inf=Math.max(0,(a.want&&a.want.inf)||0);
+  if(V2(s)){ const pickSum=(ids,kind)=>{ const ok=(ids||[]).filter((id,i,arr)=>arr.indexOf(id)===i&&s.planets[id]&&s.planets[id].owner===p&&!s.planets[id].exh); return {ids:ok,sum:ok.reduce((t,id)=>t+(kind==='res'?planetRes(s,id):planetInf(s,id)),0)}; };
+    const gr=a.give&&a.give.pl?pickSum(a.give.pl,'res'):null, gi=a.give&&a.give.pli?pickSum(a.give.pli,'inf'):null;
+    give.res=gr?gr.sum:Math.max(0,(a.give&&a.give.res)||0); give.inf=gi?gi.sum:Math.max(0,(a.give&&a.give.inf)||0); if(gr) give.pl=gr.ids; if(gi) give.pli=gi.ids; want.res=Math.max(0,(a.want&&a.want.res)||0); want.inf=Math.max(0,(a.want&&a.want.inf)||0);
     if(give.res>planetPower(s,p,'res')) return `You only have ${planetPower(s,p,'res')} resources on ready planets`; if(give.inf>planetPower(s,p,'inf')) return `You only have ${planetPower(s,p,'inf')} influence on ready planets`;
     if(want.res>planetPower(s,a.to,'res')) return `${Q.name} only has ${planetPower(s,a.to,'res')} resources on ready planets`; if(want.inf>planetPower(s,a.to,'inf')) return `${Q.name} only has ${planetPower(s,a.to,'inf')} influence on ready planets`; }
   if(!give.tg&&!give.comm&&!want.tg&&!want.comm&&!give.res&&!give.inf&&!want.res&&!want.inf) return 'Empty offer';
@@ -3319,7 +3347,7 @@ function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.a
   const offer={give,want};
   if(!want.tg&&!want.comm&&!want.res&&!want.inf){ execTrade(s,p,a.to,offer); return null; } // a gift needs no answer
   if(Q.ai){ const gain=give.tg+give.comm+(give.res||0)*0.8+(give.inf||0)*0.7-want.tg-want.comm*0.6-(want.res||0)*0.9-(want.inf||0)*0.8; const ok=gain>=1||(gain>=0&&rnd(s)<0.5); if(!ok||Q.vp>P.vp+3){ log(s,`${Q.name} turns down ${P.name}'s offer.`,p); return null; } execTrade(s,p,a.to,offer); return null; }
-  chooseThen(s,a.to,'tradeAccept',(give.tg||give.comm)?`${P.name} offers you ${tradeText(give)} in exchange for ${wantText(want)}.`:`${P.name} asks you for ${wantText(want)}.`,[{label:'Accept',val:true},{label:'Decline',val:false}],{from:p,offer}); frontPending(s);
+  chooseThen(s,a.to,'tradeAccept',(give.tg||give.comm||give.res||give.inf)?`${P.name} offers you ${tradeText(give)} in exchange for ${wantText(want)}.`:`${P.name} asks you for ${wantText(want)}.`,[{label:'Accept',val:true},{label:'Decline',val:false}],{from:p,offer}); frontPending(s);
   log(s,`${P.name} makes a trade offer to ${Q.name}.`,p); return null; }
 function wantText(w){ const a=[]; if(w.tg) a.push(`${w.tg} of your trade goods`); if(w.res) a.push(`${w.res} resources from your planets (this round only)`); if(w.inf) a.push(`${w.inf} influence from your planets (this round only)`); if(w.comm) a.push(`${w.comm} of your commodities (they become their trade goods)`); return a.join(' + ')||'nothing'; }
 function tradeText(g){ const a=[]; if(g.tg) a.push(`${g.tg} trade good${g.tg>1?'s':''}`); if(g.res) a.push(`${g.res} resources (this round only)`); if(g.inf) a.push(`${g.inf} influence (this round only)`); if(g.comm) a.push(`${g.comm} commodit${g.comm>1?'ies':'y'} (they become trade goods)`); return a.join(' + ')||'nothing'; }
@@ -3328,17 +3356,29 @@ function execTrade(s,p,q,o){ const P=s.players[p], Q=s.players[q]; if((P.faction
   if(o.pact){ const x=P.comm, y=Q.comm; P.comm=0; Q.comm=0; gainTG(s,q,x); gainTG(s,p,y); log(s,`${P.name} and ${Q.name} sign a trade pact: ${P.name} +${y} TG, ${Q.name} +${x} TG.`,p); ev(s,{type:'trade',p,to:q}); return; }
   const g={tg:Math.min(o.give.tg,P.tg),comm:Math.min(o.give.comm,P.comm)}, w=Math.min(o.want.tg,Q.tg), wc=Math.min(o.want.comm||0,Q.comm||0);
   P.tg-=g.tg; P.comm-=g.comm; gainTG(s,q,g.tg+g.comm); Q.tg-=w; P.tg+=w; Q.comm-=wc; gainTG(s,p,wc);
-  if(V2(s)){ const xfer=(from,to,kind,n)=>{ n=Math.min(n||0,planetPower(s,from,kind)); if(n<=0) return 0; payPlanetsOnly(s,from,n,kind); const T=s.players[to]; T.cr=T.cr||{res:0,inf:0}; T.cr[kind]=(T.cr[kind]||0)+n; return n; };
-    const gr=xfer(p,q,'res',o.give.res), gi=xfer(p,q,'inf',o.give.inf), wr=xfer(q,p,'res',o.want.res), wi=xfer(q,p,'inf',o.want.inf);
+  if(V2(s)){ const used={};
+    const xfer=(from,to,kind,n,ids)=>{ n=n||0; if(n<=0) return 0; const val=id=>kind==='res'?planetRes(s,id):planetInf(s,id);
+      if(ids&&ids.length){ const ok=ids.filter(id=>s.planets[id]&&s.planets[id].owner===from&&!s.planets[id].exh); const sum=ok.reduce((t,id)=>t+val(id),0); n=Math.min(n,sum); if(n<=0) return 0; ok.forEach(id=>s.planets[id].exh=true); used[from]=(used[from]||[]).concat(ok.map(id=>s.planets[id].name)); }
+      else { n=Math.min(n,planetPower(s,from,kind)); if(n<=0) return 0; payPlanetsOnly(s,from,n,kind); }
+      const T=s.players[to]; T.cr=T.cr||{res:0,inf:0}; T.cr[kind]=(T.cr[kind]||0)+n; return n; };
+    const gr=xfer(p,q,'res',o.give.res,o.give.pl), gi=xfer(p,q,'inf',o.give.inf,o.give.pli), wr=xfer(q,p,'res',o.want.res,o.want.pl), wi=xfer(q,p,'inf',o.want.inf,o.want.pli);
     const bits=[]; if(gr) bits.push(`${P.name} → ${Q.name}: ${gr} resource${gr>1?'s':''}`); if(gi) bits.push(`${P.name} → ${Q.name}: ${gi} influence`); if(wr) bits.push(`${Q.name} → ${P.name}: ${wr} resource${wr>1?'s':''}`); if(wi) bits.push(`${Q.name} → ${P.name}: ${wi} influence`);
-    if(bits.length) log(s,`Planet output traded (usable this round only): ${bits.join('; ')}.`,p); }
-  const got=w+wc; log(s,g.tg+g.comm?`${P.name} gives ${Q.name} ${g.tg+g.comm} trade goods${got?` and receives ${got} back`:''}.`:`${Q.name} gives ${P.name} ${got} trade goods.`,p); ev(s,{type:'trade',p,to:q}); }
+    if(bits.length) log(s,`Planet output traded (usable this round only): ${bits.join('; ')}.${Object.keys(used).map(k=>` ${pname(s,+k)} exhausts ${used[k].join(', ')}.`).join('')}`,p); }
+  const got=w+wc; if(g.tg+g.comm||got) log(s,g.tg+g.comm?`${P.name} gives ${Q.name} ${g.tg+g.comm} trade goods${got?` and receives ${got} back`:''}.`:`${Q.name} gives ${P.name} ${got} trade goods.`,p); ev(s,{type:'trade',p,to:q}); }
 // resources/influence from ready planets only (not trade goods or credits), for trading planet output
 function planetPower(s,p,kind){ return readyPlanets(s,p).reduce((a,x)=>a+(kind==='res'?planetRes(s,x.id):planetInf(s,x.id)),0); }
 function payPlanetsOnly(s,p,n,kind){ const P=s.players[p]; const tg=P.tg, cr=P.cr; P.tg=0; P.cr=null; pay(s,p,n,kind); P.tg=tg; P.cr=cr; }
 function frontPending(s){ const pd=s.pending.pop(); if(pd) s.pending.unshift(pd); }
 CHOICE_HANDLERS.tradeAccept=(s,q,v,ctx)=>{ const P=s.players[ctx.from], Q=s.players[q]; if(!v){ log(s,`${Q.name} declines ${P.name}'s offer.`,q); return; }
-  if(ctx.offer.pact&&(P.faction==='nhalvesh'||Q.faction==='nhalvesh')) return; execTrade(s,ctx.from,q,ctx.offer); };
+  if(ctx.offer.pact&&(P.faction==='nhalvesh'||Q.faction==='nhalvesh')) return;
+  const w=ctx.offer.want||{}; if(V2(s)&&!Q.ai&&((w.res&&!w.pl)||(w.inf&&!w.pli))){ tradePlanetPick(s,q,ctx.from,ctx.offer,w.res&&!w.pl?'res':'inf',[]); return; }
+  execTrade(s,ctx.from,q,ctx.offer); };
+function tradePlanetPick(s,q,from,offer,kind,picked){ const need=offer.want[kind]; const val=id=>kind==='res'?planetRes(s,id):planetInf(s,id); const have=picked.reduce((t,id)=>t+val(id),0);
+  const left=ready=>readyPlanets(s,q).filter(x=>!picked.includes(x.id)&&val(x.id)>0);
+  const opts=left().map(x=>({label:`${x.name}: ${val(x.id)} ${kind==='res'?(val(x.id)===1?'resource':'resources'):'influence'}`,sub:`${planetRes(s,x.id)} resources · ${planetInf(s,x.id)} influence`,val:x.id,hex:x.hex}));
+  if(!opts.length||have>=need){ const o2=JSON.parse(JSON.stringify(offer)); o2.want[kind==='res'?'pl':'pli']=picked; if(kind==='res'&&o2.want.inf&&!o2.want.pli&&!s.players[q].ai) return tradePlanetPick(s,q,from,o2,'inf',[]); execTrade(s,from,q,o2); return; }
+  chooseThen(s,q,'tradePlanet',`Choose a planet to exhaust for ${pname(s,from)}: ${have}/${need} ${kind==='res'?'resources':'influence'} so far`,opts,{from,offer,kind,picked}); frontPending(s); }
+CHOICE_HANDLERS.tradePlanet=(s,q,pid,ctx)=>{ tradePlanetPick(s,q,ctx.from,ctx.offer,ctx.kind,ctx.picked.concat([pid])); };
 
 // ---------- ADVANCE LOOP ----------
 let AI=null; function setAI(x){ AI=x; }
@@ -3354,6 +3394,7 @@ function advanceLoop(s){
     if(s.capped) flushCapped(s);
     if(TRACE) TRACE(s);
     if(s.phase==='over') return;
+    if(s._preview&&((s.pending.length&&s.pending[0].p!==s._preview.p)||(!s.pending.length&&!s.queue.length&&s.await&&s.await.p!==s._preview.p))) return;
     if(s.pending.length){ const pd=s.pending[0]; if(isAI(s,pd.p)){ const i=AI.choose(s,pd); resolvePending(s,Math.max(0,Math.min(pd.opts.length-1,i))); continue; } return; }
     if(s.queue.length){ const j=s.queue.shift(); JOBS[j.k](s,j); continue; }
     if(s.await){ if(s.await.kind==='busy'||s.await.kind==='done'){ s.queue.unshift({k:'nextTurn'}); continue; }
@@ -3363,12 +3404,14 @@ function advanceLoop(s){
   log(s,'(engine guard tripped)');
 }
 function start(s){ advance(s); return s; }
+// what an action would cost this player in planet resources/influence: [{kind,amt,auto:[planets the game would pick]}]
+function payPreview(s,p,a){ const c=JSON.parse(JSON.stringify(s)); c._preview={p,pays:[]}; const saveLog=c.log.length; let err=null; try{ err=act(c,p,a); }catch(e){ err=e.message; } return err?{err,pays:[]}:{pays:c._preview.pays}; }
 
 return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, hexDist, newGame, start, act, advance, setAI,
   stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveOf, rangeFrom, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, rangeFrom, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -3424,6 +3467,7 @@ function choose(s,pd){
         const fwd=o.findIndex(x=>x.val&&x.val.t==='barracks'&&s.planets[x.val.pid].hex!==P.home&&s.units.some(u=>u.o===p&&u.t==='shipyard'&&u.hex===s.planets[x.val.pid].hex)); if(fwd>=0) return fwd;
         const sy=o.findIndex(x=>x.val&&x.val.t==='shipyard'&&s.planets[x.val.pid].hex!==P.home); if(sy>=0) return sy;
         const br=o.findIndex(x=>x.val&&x.val.t==='barracks'&&s.planets[x.val.pid].hex!==P.home); if(br>=0) return br; const i=o.findIndex(x=>x.val&&x.val.t==='bulwark'); return i<0?0:i; }
+      if(h==='freePack'){ const pref=E.rnd(s)<0.4?['cruiser','carrier','troop']:['troop','cruiser','interceptor']; for(const t of pref){ const i=o.findIndex(x=>x.val===t); if(i>=0) return i; } return 0; }
       if(h==='archivexMode') return 0;
       if(h==='edictMode') return E.rnd(s)<0.6?0:1;
       if(h==='musterxTok'){ let best=o.length-1,bv=0; o.forEach((op,i)=>{ if(!op.val) return; const v=E.shipsOf(s,p,op.val).length; if(v>bv){bv=v;best=i;} }); return best; }
@@ -4482,7 +4526,7 @@ const MUSIC=(()=>{
     battle:['sector_nine'],
     victory:['event_horizon'] };
   const FADE=2.2; // seconds
-  let a=null,b=null, cur=null, mood=null, unlocked=false, vol=0.5, muted=false, broken=false, order={}, pos={}, fadeT=null;
+  let wanted=null; let a=null,b=null, cur=null, mood=null, unlocked=false, vol=0.5, muted=false, broken=false, order={}, pos={}, fadeT=null;
   function load(){ try{ const st=JSON.parse(localStorage.getItem('nt_music')||'{}'); if(typeof st.vol==='number') vol=st.vol; muted=!!st.muted; }catch(e){} }
   function save(){ try{ localStorage.setItem('nt_music',JSON.stringify({vol,muted})); }catch(e){} }
   function el(){ const x=new Audio(); x.preload='auto'; x.volume=0; x.addEventListener('ended',()=>{ if(x===cur) next(); }); x.addEventListener('error',()=>{ if(x!==cur||!x.src) return; if(x.dataset.try!=='1'){ x.dataset.try='1'; baseI=(baseI+1)%BASES.length; x.src=BASES[baseI]+x.dataset.t+'.mp3'; const p=x.play(); if(p&&p.catch) p.catch(()=>{}); return; } fails++; if(fails>3) broken=true; else next(); });
@@ -4493,27 +4537,29 @@ const MUSIC=(()=>{
     if(!order[m]||pos[m]>=order[m].length){ const o=set.slice(); for(let i=o.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]]; }
       if(cur&&o[0]===cur.dataset.t&&o.length>1) o.push(o.shift()); order[m]=o; pos[m]=0; }
     return order[m][pos[m]++]; }
-  function play(track){ if(broken||!unlocked) return; if(!a){ a=el(); b=el(); }
+  function play(track){ if(broken||!unlocked) return; if(muted){ wanted=track; return; } if(!a){ a=el(); b=el(); }
     const nx=(cur===a)?b:a, old=cur; if(old&&old.dataset.t===track&&!old.paused) return;
     nx.dataset.t=track; nx.dataset.try='0'; nx.src=BASES[baseI]+track+'.mp3'; nx.loop=(mood==='title'||mood==='battle'); nx.volume=0; nx.currentTime=0;
     const p=nx.play(); if(p&&p.catch) p.catch(()=>{});
     cur=nx; fade(old,nx); }
-  function fade(out,inn){ clearInterval(fadeT); const t0=performance.now(); const v0=out?out.volume:0; const T=target();
+  function fade(out,inn){ clearInterval(fadeT); const t0=performance.now(); const v0=out?out.volume:0;
     fadeT=setInterval(()=>{ const k=Math.min(1,(performance.now()-t0)/(FADE*1000));
-      if(inn) inn.volume=Math.max(0,Math.min(1,T*k)); if(out){ out.volume=Math.max(0,v0*(1-k)); }
+      if(inn) inn.volume=Math.max(0,Math.min(1,target()*k)); // read the volume live, so muting mid-fade sticks if(out){ out.volume=Math.max(0,v0*(1-k)); }
       if(k>=1){ clearInterval(fadeT); if(out){ out.pause(); out.removeAttribute('src'); try{ out.load(); }catch(e){} } } },50); }
   function next(){ play(pick(mood)); }
-  function setMood(m){ if(m===mood&&cur&&!cur.paused) return; const prev=mood; mood=m;
+  function setMood(m){ if(m===mood&&(muted||cur&&!cur.paused)) return; const prev=mood; mood=m;
     if(!unlocked) return;
     // the map playlist keeps going between map and late-game, everything else switches track
     if((prev==='map'||prev==='late')&&(m==='map'||m==='late')&&cur&&!cur.paused) return;
     next(); }
   function unlock(){ if(unlocked) return; unlocked=true; if(mood) next(); }
   function setVolume(v){ vol=Math.max(0,Math.min(1,v)); save(); if(cur) cur.volume=target(); }
-  function setMuted(m){ muted=!!m; save(); if(cur) cur.volume=target(); }
+  // muting stops the music outright (and it stays stopped across screens and games); unmuting picks it back up
+  function setMuted(m){ muted=!!m; save(); if(muted){ clearInterval(fadeT); [a,b].forEach(x=>{ if(x){ x.volume=0; x.pause(); } }); }
+    else if(unlocked&&!broken){ const t=wanted||(cur&&cur.dataset.t); wanted=null; if(cur&&t===cur.dataset.t&&cur.src){ cur.volume=0; const p=cur.play(); if(p&&p.catch) p.catch(()=>{}); fade(null,cur); } else if(mood) next(); } }
   load();
   ['pointerdown','keydown','touchend'].forEach(ev=>addEventListener(ev,unlock,{once:false,passive:true}));
-  document.addEventListener('visibilitychange',()=>{ if(!cur) return; if(document.hidden) cur.pause(); else if(unlocked&&!broken){ const p=cur.play(); if(p&&p.catch) p.catch(()=>{}); } });
+  document.addEventListener('visibilitychange',()=>{ if(!cur) return; if(document.hidden) cur.pause(); else if(unlocked&&!broken&&!muted){ const p=cur.play(); if(p&&p.catch) p.catch(()=>{}); } });
   return {setMood, setVolume, setMuted, get vol(){return vol;}, get muted(){return muted;}, get mood(){return mood;}, get track(){ return cur&&cur.dataset.t; }, get time(){ return cur?cur.currentTime:0; }, get src(){ return cur?cur.src:''; }, get available(){ return !broken; }, next};
 })();
 
@@ -4749,7 +4795,36 @@ function waitingFor(){ const s=G.s; if(s.pending.length) return s.pending[0].p; 
 function me(){ const ls=localSeats(); if(G.viewer!==null&&ls.includes(G.viewer)) return G.viewer; if(G.spectator&&G.s) return G.s.speaker; return ls[0]!==undefined?ls[0]:0; }
 
 // ---------- ACT ----------
-function send(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toast('Not your turn'); return 'no'; }
+// ---- choose which planets to exhaust: shown before any action that spends resources/influence or casts votes ----
+function send(a){ return sendNow(a); }
+function sendWithPicker(a){ const p=activeLocal(); if(p===null||a.pay||a.type==='trade'||G.settings.autoPay==='on') return sendNow(a);
+  const s=G.s; const pd=a.type==='choose'?s.pending[0]:null;
+  if(pd&&pd.kind==='vote'){ const v=pd.opts[a.i]&&pd.opts[a.i].val; if(v&&v.o&&!v.veto){ const ready=NT.readyPlanets(s,p).filter(x=>NT.planetInf(s,x.id)>0);
+      if(ready.length){ const total=NT.voteCount(s,p); const want=v.full?total:Math.ceil(total/2); let need=want-NT.voteBonus(s,p); const pre=[];
+        for(const x of ready.slice().sort((a,b)=>NT.planetInf(s,b.id)-NT.planetInf(s,a.id))){ if(need<=0) break; pre.push(x.id); need-=NT.planetInf(s,x.id); }
+        planetPicker({p,title:'Cast your votes',kind:'inf',vote:true,need:0,pre,label:pd.opts[a.i].label.split(' — ')[0]},ids=>sendNow(Object.assign({},a,{pay:{inf:ids}}))); return null; } } }
+  if(!['produce','seek','choose','strategic','score','card','scoreSecret'].includes(a.type)) return sendNow(a);
+  const pv=NT.payPreview(s,p,a); if(pv.err) return sendNow(a);
+  const need={res:0,inf:0}, pre={res:[],inf:[]}; for(const x of pv.pays){ need[x.kind]+=x.amt; (x.auto||[]).forEach(id=>{ if(!pre[x.kind].includes(id)) pre[x.kind].push(id); }); }
+  const kinds=['res','inf'].filter(k=>need[k]>0&&NT.readyPlanets(s,p).some(x=>(k==='res'?NT.planetRes(s,x.id):NT.planetInf(s,x.id))>0));
+  if(!kinds.length) return sendNow(a);
+  const picks={}; const step=i=>{ if(i>=kinds.length) return sendNow(Object.assign({},a,{pay:picks})); const k=kinds[i];
+    planetPicker({p,title:k==='res'?'Pay resources':'Pay influence',kind:k,need:need[k],pre:pre[k]},ids=>{ picks[k]=ids; step(i+1); }); };
+  step(0); return null; }
+function planetPicker(o,done){ const s=G.s, p=o.p, P=s.players[p]; const val=id=>o.kind==='res'?NT.planetRes(s,id):NT.planetInf(s,id); const oth=id=>o.kind==='res'?NT.planetInf(s,id):NT.planetRes(s,id);
+  const list=NT.readyPlanets(s,p).filter(x=>val(x.id)>0).sort((a,b)=>val(b.id)-val(a.id)); let sel=new Set(o.pre||[]);
+  const sym=o.kind==='res'?'⬢':'✦'; const word=o.kind==='res'?'resources':'influence';
+  const m=modal(`<h3 style="margin:0 0 2px">${o.title}</h3><div class="small dim" id="ppSub"></div><div class="pplist" id="ppList"></div><div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost grow" data-close>Cancel</button><button class="btn gold grow" id="ppOk">Confirm</button></div>`);
+  const draw=()=>{ const sum=[...sel].reduce((t,id)=>t+val(id),0); const cr=(P.cr&&P.cr[o.kind])||0;
+    let sub, ok=true;
+    if(o.vote){ const n=sum+NT.voteBonus(s,p); sub=`Exhaust planets to vote <b>${esc(o.label)}</b>: <b>${n}</b> vote${n===1?'':'s'}${NT.voteBonus(s,p)?` (incl. ${NT.voteBonus(s,p)>0?'+':''}${NT.voteBonus(s,p)} bonus)`:''}.`; }
+    else { const short=Math.max(0,o.need-cr-sum); ok=short<=P.tg; sub=`Cost: <b>${o.need}</b> ${word}${cr?` · ${Math.min(cr,o.need)} from traded credit`:''} · selected <b>${sum}</b>${short?` · <span style="color:${ok?'#f5c451':'#ff6b6b'}">${short} from trade goods${ok?'':' (not enough)'}</span>`:''}${sum+cr>o.need?` · <span class="dim">${sum+cr-o.need} wasted</span>`:''}`; }
+    m.querySelector('#ppSub').innerHTML=sub;
+    m.querySelector('#ppList').innerHTML=list.map(x=>`<button class="ppl ${sel.has(x.id)?'on':''}" data-ppl="${x.id}"><span class="nm">${esc(x.name)}</span><b>${val(x.id)}${sym}</b><span class="dim tiny">${oth(x.id)}${o.kind==='res'?'✦':'⬢'}</span></button>`).join('');
+    const okb=m.querySelector('#ppOk'); okb.disabled=!ok; okb.textContent=o.vote?'Cast votes':'Pay';
+    m.querySelectorAll('[data-ppl]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ppl; if(sel.has(id)) sel.delete(id); else sel.add(id); draw(); }); };
+  draw(); m.querySelector('#ppOk').onclick=()=>{ m.remove(); done([...sel]); }; }
+function sendNow(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toast('Not your turn'); return 'no'; }
   const seat = a.type==='trade'? me() : p;
   if(a.type==='choose'&&G.s.pending[0]&&!a.key) a=Object.assign({},a,{key:NT.pendingKey(G.s.pending[0])});
   if(G.mode==='guest'){ guestAct(a); G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; render(); return null; }
@@ -4775,7 +4850,9 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
     else if(e.type==='cannon'){ const mine=localSeats().includes(e.p)||e.shots.some(sh=>localSeats().includes(sh.p));
       if(mine||G.settings.aiBattles) await volleyView('🛡 BULWARK FIRE',`Ships entering ${NT.hexLabel(s,e.hex)}`,e.shots.map(sh=>({who:sh.p,target:e.p,rolls:sh.rolls,hits:sh.hits,dead:sh.dead})));
       else for(const sh of e.shots) toast(`🛡 ${esc(NT.pname(s,sh.p))} Bulwarks fire: ${sh.hits} hit(s) ${sh.dead.length?'— '+esc(NT.pname(s,e.p))+' loses '+sh.dead.map(t=>U[t]?U[t].name:t).join(', '):''}`); }
-    else if(e.type==='invasion'){ if(e.bomb) toast(`🔥 Bombardment of ${esc(s.planets[e.pid].name)}: ${e.bomb.hits} hit(s)`); if(e.cannon){ const mine=localSeats().includes(e.p)||localSeats().includes(e.cannon.by); if(mine||G.settings.aiBattles) await volleyView('🛡 PLANETARY DEFENSE',`Bulwarks on ${s.planets[e.pid].name} fire on the landing troops`,[{who:e.cannon.by,target:e.p,rolls:e.cannon.rolls,hits:e.cannon.hits,dead:e.cannon.dead}]); else toast(`🛡 ${esc(s.planets[e.pid].name)} defenses: ${e.cannon.hits} hit(s) on landing forces`); } }
+    else if(e.type==='invasion'){ if(e.bomb){ const d=e.bomb.d!=null?e.bomb.d:s.planets[e.pid].owner; const mine=localSeats().includes(e.p)||localSeats().includes(d);
+        if(mine||G.settings.aiBattles) await volleyView('🔥 BOMBARDMENT',`${NT.pname(s,e.p)} bombards ${s.planets[e.pid].name} before landing`,[{who:e.p,target:d,rolls:e.bomb.rolls,hits:e.bomb.hits,dead:e.bomb.dead}],'Ships with Bombard fire at the planet before troops land. Each hit destroys one defending ground unit.');
+        else toast(`🔥 Bombardment of ${esc(s.planets[e.pid].name)}: ${e.bomb.hits} hit(s)`); } if(e.cannon){ const mine=localSeats().includes(e.p)||localSeats().includes(e.cannon.by); if(mine||G.settings.aiBattles) await volleyView('🛡 PLANETARY DEFENSE',`Bulwarks on ${s.planets[e.pid].name} fire on the landing troops`,[{who:e.cannon.by,target:e.p,rolls:e.cannon.rolls,hits:e.cannon.hits,dead:e.cannon.dead}]); else toast(`🛡 ${esc(s.planets[e.pid].name)} defenses: ${e.cannon.hits} hit(s) on landing forces`); } }
     else if(e.type==='discovery'){ const d=NT.DISC[e.id]; if(localSeats().includes(e.p)) await new Promise(r=>modal(`${ART.asset('battle_6')?`<div style="margin:-16px -16px 10px;height:130px;border-radius:18px 18px 0 0;background:linear-gradient(0deg,#0a0d1f,transparent 60%),url(${ART.asset(e.id==='pirates'?'battle_7':e.id==='derelict'?'battle_4':'battle_6')}) center/cover"></div>`:''}<div class="disp gold small">DISCOVERY</div><h3>${d.name}</h3><p>${d.text}</p><button class="btn gold" data-close style="width:100%">Excellent</button>`,r)); else toast(`🔭 ${esc(NT.pname(s,e.p))} discovered ${d.name}`); }
     else if(e.type==='vp'){ if(G.evq.length>8) toast(`★ ${esc(NT.pname(s,e.p))} +${e.n} VP — ${esc(e.why)}`,true); else await moment(e.p,`${esc(NT.pname(s,e.p))} +${e.n} VP`,`${esc(e.why)} · ${s.players[e.p].vp}/${s.cfg.vpGoal}`,null,'★'); }
     else if(G.evq.length>5 && ['capture','tech','card','mandate','cannon','invasion'].includes(e.type)){ /* skip minor events during fast-forward; see Log */ }
@@ -4905,17 +4982,17 @@ function battleView0(e){ return new Promise(res=>{ const s=G.s; const pl=e.pl?s.
   step(); }); }
 
 // Bulwark volleys get their own short dice reveal so they are hard to miss
-function volleyView(title,sub,rows){ return new Promise(res=>{ const s=G.s; let skip=false;
+function volleyView(title,sub,rows,note){ return new Promise(res=>{ const s=G.s; let skip=false;
   const SPD={dramatic:{tumble:600,land:280,max:2200,end:500},normal:{tumble:260,land:110,max:1000,end:250},fast:{tumble:0,land:0,max:0,end:0}}[G.settings.dice||'dramatic'];
   const pause=ms=>skip||!ms?Promise.resolve():wait(ms);
   const m=modal(`<div class="disp small" style="text-align:center;color:#9fd4ff">${title}</div><h3 style="text-align:center;margin:4px 0 10px">${esc(sub)}</h3><div id="vrows"></div>
-    <div class="tiny dim" style="margin:6px 0">Bulwarks fire at enemy ships entering their system (and nearby systems with long-range upgrades), and at troops landing on their planet.</div><div class="row"><button class="btn ghost grow" id="vskip">Skip</button><button class="btn gold grow" id="vok" disabled>Continue</button></div>`);
+    <div class="tiny dim" style="margin:6px 0">${note||'Bulwarks fire at enemy ships entering their system (and nearby systems with long-range upgrades), and at troops landing on their planet.'}</div><div class="row"><button class="btn ghost grow" id="vskip">Skip</button><button class="btn gold grow" id="vok" disabled>Continue</button></div>`);
   m.querySelector('#vskip').onclick=()=>{ skip=true; }; m.querySelector('#vok').onclick=()=>{ m.remove(); res(); };
   const V=m.querySelector('#vrows');
   (async()=>{ for(const r of rows){ const d=document.createElement('div'); d.className='card';
       d.innerHTML=`<div class="row" style="gap:6px">${r.who>=0?ART.emblem(s.players[r.who].faction,pcolor(r.who),26):''}<b class="small" style="color:${pcolor(r.who)}">${esc(NT.pname(s,r.who))}</b><span class="small dim">fires on ${esc(NT.pname(s,r.target))}</span></div>
         <div class="row wrap" style="gap:3px;margin-top:6px">${r.rolls.map((x,k)=>`<span class="die-w pending" data-k="${k}">${ART.die('?',false,x.need)}</span>`).join('')}<span class="small hitc" style="visibility:hidden">→ ${r.hits} hit${r.hits===1?'':'s'}</span></div>
-        <div class="tiny deadc" style="color:#ff8a80;visibility:hidden;margin-top:4px">${r.dead&&r.dead.length?esc(NT.pname(s,r.target))+' loses '+r.dead.map(t=>U[t]?U[t].name:t).join(', '):'No losses'}</div>`;
+        <div class="tiny deadc" style="color:#ff8a80;visibility:hidden;margin-top:4px">${r.dead&&r.dead.length?esc(NT.pname(s,r.target))+' loses '+Object.entries(r.dead.reduce((m,t)=>(m[t]=(m[t]||0)+1,m),{})).map(([t,n])=>(n>1?n+' ':'')+(U[t]?U[t].name:t)).join(', '):'No losses'}</div>`;
       V.appendChild(d); const spans=[...d.querySelectorAll('[data-k]')]; let live=true;
       if(!skip&&SPD.tumble){ spans.forEach(sp=>{ sp.classList.remove('pending'); sp.classList.add('tumbling'); }); (async()=>{ while(live&&!skip){ spans.forEach((sp,k)=>{ if(sp.classList.contains('tumbling')) sp.innerHTML=ART.die(1+Math.floor(Math.random()*10),false,r.rolls[k].need); }); await wait(70); } })(); await pause(SPD.tumble); }
       const gap=Math.min(SPD.land,SPD.max/Math.max(1,r.rolls.length));
@@ -5286,7 +5363,9 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
     ${NT.allHuman(s)?'🛡 <b>Alliance</b> (all-human games only): both sides must agree. Allies cannot attack each other, and their ships may share and fly through each other\'s systems. Either side can end it; it lasts until the start of the next round.<br>':''}
     Trading is free and never uses up your turn.</div>
    <div class="small">You have <b>💰 ${P.tg}</b> trade goods and <b>📦 ${P.comm}</b> commodities.</div>
-   ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0,wantc:0,res:0,inf:0,wantr:0,wanti:0}; const v2=NT.V2(s); const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
+   ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0,wantc:0,res:0,inf:0,wantr:0,wanti:0,gpl:[],gpli:[]}; const v2=NT.V2(s);
+     const myReady=v2?NT.readyPlanets(s,p):[]; t.res=t.gpl.reduce((a,id)=>a+NT.planetRes(s,id),0); t.inf=t.gpli.reduce((a,id)=>a+NT.planetInf(s,id),0);
+     const chips=(list,kind)=>myReady.filter(x=>kind==='res'?NT.planetRes(s,x.id)>0:NT.planetInf(s,x.id)>0).map(x=>{ const on=list.includes(x.id); const v=kind==='res'?NT.planetRes(s,x.id):NT.planetInf(s,x.id); return `<button class="chip ${on?'on':''}" data-gpl="${o.i}|${kind}|${x.id}">${esc(x.name)} ${v}${kind==='res'?'⬢':'✦'}</button>`; }).join('')||'<span class="tiny dim">No ready planets</span>'; const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
      return `<div class="card" style="margin-top:8px;border-left:3px solid ${o.color}"><div class="row"><b style="color:${o.color}" class="grow">${esc(o.name)}</b><span class="small dim">💰${o.tg} 📦${o.comm}${o.ai?' · AI':''}</span></div>
      ${NT.allHuman(s)?(NT.isAlly(s,p,o.i)?`<div class="small" style="margin-top:6px;color:#7dffa3">🤝 Allied${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?' · ending next round':''}</div>${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?'':`<button class="btn sm red" data-unally="${o.i}" style="width:100%;margin-top:4px">End alliance (takes effect next round)</button>`}`:`<button class="btn sm" data-ally="${o.i}" style="width:100%;margin-top:6px;border-color:#7dffa3">🤝 Propose alliance <span class="tiny dim">· no attacks, shared systems</span></button>`):''}
      <button class="btn sm" data-pact="${o.i}" style="width:100%;margin-top:6px" ${nv||(!P.comm&&!o.comm)?'disabled':''}>🤝 Trade Pact <span class="tiny dim">· you +${o.comm} 💰 · they +${P.comm} 💰${nv?' · Nhal\'Vesh cannot pact':''}</span></button>
@@ -5296,17 +5375,18 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
      <div class="urow"><div class="grow small">Ask for their trade goods 💰</div>${stepper('t|'+o.i+'|want',t.want,o.tg)}</div>
      ${nv?'':`<div class="urow"><div class="grow small">Ask for their commodities 📦 <span class="tiny dim">(become your trade goods)</span></div>${stepper('t|'+o.i+'|wantc',t.wantc,o.comm)}</div>`}
      ${v2?`<div class="tiny dim" style="margin:8px 0 2px">Planet output <span class="dim">(exhausts the giver's planets; the receiver can spend it this round only)</span></div>
-     <div class="urow"><div class="grow small">Give resources ⬢ <span class="tiny dim">(you have ${NT.planetPower(s,p,'res')} ready)</span></div>${stepper('t|'+o.i+'|res',t.res,NT.planetPower(s,p,'res'))}</div>
-     <div class="urow"><div class="grow small">Give influence ✦ <span class="tiny dim">(you have ${NT.planetPower(s,p,'inf')} ready)</span></div>${stepper('t|'+o.i+'|inf',t.inf,NT.planetPower(s,p,'inf'))}</div>
+     <div class="small" style="margin-top:4px">Give resources ⬢ <b>${t.res}</b> <span class="tiny dim">· tap the planets to exhaust</span></div><div class="row wrap" style="gap:4px;margin:3px 0 6px">${chips(t.gpl,'res')}</div>
+     <div class="small">Give influence ✦ <b>${t.inf}</b> <span class="tiny dim">· tap the planets to exhaust</span></div><div class="row wrap" style="gap:4px;margin:3px 0 6px">${chips(t.gpli,'inf')}</div>
      <div class="urow"><div class="grow small">Ask for their resources ⬢ <span class="tiny dim">(they have ${NT.planetPower(s,o.i,'res')})</span></div>${stepper('t|'+o.i+'|wantr',t.wantr,NT.planetPower(s,o.i,'res'))}</div>
      <div class="urow"><div class="grow small">Ask for their influence ✦ <span class="tiny dim">(they have ${NT.planetPower(s,o.i,'inf')})</span></div>${stepper('t|'+o.i+'|wanti',t.wanti,NT.planetPower(s,o.i,'inf'))}</div>`:''}
      <button class="btn sm gold" data-offer="${o.i}" style="width:100%;margin-top:4px" ${t.tg+t.comm+t.want+t.wantc+t.res+t.inf+t.wantr+t.wanti?'':'disabled'}>${t.want+t.wantc+t.wantr+t.wanti?(t.tg+t.comm+t.res+t.inf?'Send offer':'Send request'):'Send as a gift'}</button></div>`; }).join('')}
    <button class="btn" data-close style="width:100%;margin-top:10px">Done</button>`;
+   box.querySelectorAll('[data-gpl]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [i,kind,id]=b.dataset.gpl.split('|'); const L=kind==='res'?st[i].gpl:st[i].gpli; const j=L.indexOf(id); if(j>=0) L.splice(j,1); else L.push(id); draw(); });
    box.querySelectorAll('[data-st]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const [,i,k]=b.dataset.st.split('|'); st[i][k]=Math.max(0,st[i][k]+(+b.dataset.d)); draw(); });
    box.querySelectorAll('[data-ally]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.ally,ally:true}); });
    box.querySelectorAll('[data-unally]').forEach(b=>b.onclick=()=>{ if(!confirm('End this alliance? It ends at the start of the next round, after which you may fight.')) return; m.remove(); tradeSend({type:'trade',to:+b.dataset.unally,unally:true}); });
    box.querySelectorAll('[data-pact]').forEach(b=>b.onclick=()=>{ m.remove(); tradeSend({type:'trade',to:+b.dataset.pact,pact:true}); });
-   box.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.offer, t=st[i]; m.remove(); tradeSend({type:'trade',to:i,give:{tg:t.tg,comm:t.comm,res:t.res||0,inf:t.inf||0},want:{tg:t.want,comm:t.wantc,res:t.wantr||0,inf:t.wanti||0}}); }); };
+   box.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.offer, t=st[i]; m.remove(); tradeSend({type:'trade',to:i,give:{tg:t.tg,comm:t.comm,res:t.res||0,inf:t.inf||0,pl:t.gpl.slice(),pli:t.gpli.slice()},want:{tg:t.want,comm:t.wantc,res:t.wantr||0,inf:t.wanti||0}}); }); };
   draw(); }
 function tradeSend(a){ if(G.mode==='guest'){ guestAct(a); return; } const L=G.s.log, mark=L[L.length-1]; const err=NT.act(G.s,me(),a); if(err){ toast('⚠ '+esc(err)); return; }
   const fresh=G.s.log.slice(G.s.log.lastIndexOf(mark)+1); fresh.slice(-2).forEach(l=>toast(esc(l.t))); afterUpdate(); }
@@ -5365,6 +5445,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   const sa=pg.querySelector('#setAIB'); if(sa) sa.onchange=()=>{ G.settings.aiBattles=sa.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const s3=pg.querySelector('#set3D'); if(s3) s3.onchange=()=>{ G.settings.board3d=s3.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} applyBoardMode(); };
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
+  pg.querySelectorAll('[data-autopay]').forEach(x=>x.onclick=()=>{ G.settings.autoPay=x.dataset.autopay; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   pg.querySelectorAll('[data-alerts]').forEach(x=>x.onclick=()=>{ G.settings.alerts=x.dataset.alerts; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(x.dataset.alerts==='on') chime(); renderPage(); });
   pg.querySelectorAll('[data-look]').forEach(x=>x.onclick=()=>{ G.settings.look=x.dataset.look; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setLook(G.settings.look); renderPage(); });
   pg.querySelectorAll('[data-plsty]').forEach(x=>x.onclick=()=>{ G.settings.planets=x.dataset.plsty; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} if(G.has3D) BOARD3D.setPlanetStyle(G.settings.planets); renderPage(); });
@@ -5535,7 +5616,7 @@ function startWatchdog(){ clearInterval(G.wd); G.wd=setInterval(()=>{ if(G.mode!
     if(G.waitSince&&now-G.waitSince>4000){ guestFlush(); guestSync(); G.waitSince=now; } netBadge(); },2000); }
 function netBadge(){ const b=document.querySelector('#netBadge'); if(!b) return; const ok=NET.guest.open&&!G.reconnecting, wait=(G.outbox||[]).length>0;
   b.style.color=!ok?'#ff8a80':wait?'#ffd36b':'#4fd07a'; b.title=!ok?'Reconnecting to the host…':wait?'Sending your move to the host…':'Connected · tap to refresh the game'; b.querySelector('span').textContent=!ok?'Reconnecting':wait?'Sending…':'Live'; }
-window.NTUI={tapHex,render,send,battleView,show,centerView,selectable:()=>G.s?selectableHexes():[],rangeMap,moment,mapCenter,dossier,codexHTML};
+window.NTUI={tapHex,render,send,battleView,afterUpdate,show,centerView,selectable:()=>G.s?selectableHexes():[],rangeMap,moment,mapCenter,dossier,codexHTML};
 // ---------- BOOT ----------
 window.addEventListener('load',()=>{
   mapCanvas=$('#map'); mctx=mapCanvas.getContext('2d'); dpr=Math.min(2,window.devicePixelRatio||1); initMapInput(); requestAnimationFrame(mapLoop);
