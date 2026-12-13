@@ -358,7 +358,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.28 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.30 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2060,6 +2060,169 @@ return {SSECRETS, LORE, COLORS, COLOR_NAMES, TRAITS, UNITS, SHIP_ORDER, UPGRADES
 })();
 if (typeof module!=='undefined') module.exports = NT_DATA;
 
+// ================= AURELION — TEST BUILD CONTENT ONLY =================
+// Bundled into every build so site players can join TEST games, but everything here is marked v2 and only
+// appears in TEST-rules games, which only the TEST app can host.
+// It adds: the Lancer and Dropship, Assault Bays, Afterburner Wings, and four new species.
+(function(){
+const D = (typeof NT_DATA!=='undefined') ? NT_DATA : require('./data.js');
+if(D.__testExt) return; D.__testExt=true;
+const {UNITS, SHIP_ORDER, TECHS, FACTIONS, SSECRETS} = D;
+
+// ---------- NEW SHIPS ----------
+UNITS.lancer={name:'Lancer', cls:'ship', cost:3, per:1, combat:6, dice:1, r1dice:1, move:2, cap:0, limit:4, v2:true,
+  desc:'Attack ship. Rolls 1 extra die in the first round of every space battle.'};
+UNITS.dropship={name:'Dropship', cls:'ship', cost:2, per:1, combat:9, dice:1, move:2, cap:4, tcap:4, nopool:true, drop:true, limit:4, v2:true,
+  desc:'Troop transport. Carries 4 Troops or Walkers (not Interceptors). Does not count against your fleet pool. Troops invading where you have a Dropship get +1 in the first round of ground combat.'};
+SHIP_ORDER.splice(SHIP_ORDER.indexOf('carrier'),0,'lancer');
+SHIP_ORDER.splice(SHIP_ORDER.indexOf('cruiser'),0,'dropship');
+
+// ---------- NEW SHARED TECH ----------
+TECHS.push({id:'assaultbays', name:'Assault Bays', c:'B', req:{B:1}, v2:true,
+  desc:'Your Carriers get +2 capacity that can only carry Troops and Walkers.', fx:{st:[{u:'carrier',add:{cap:2,tcap:2}}]}});
+
+// Afterburner Wings: one copy per species that can research it (Zhal start with theirs)
+const AB=(id,f)=>({id, faction:f, unique:true, name:'Afterburner Wings', c:'B', req:{B:1}, v2:true,
+  desc:'Your Interceptors get move 1 and can fly without a Carrier. Interceptors not carried count as 1 fleet pool slot for every 2.',
+  fx:{st:[{u:'interceptor',add:{move:1}}]}});
+TECHS.push(AB('afterburner_vrex','vrex'), AB('afterburner_velkari','velkari'));
+
+// ---------- FOUR NEW SPECIES ----------
+const NEW=[
+{id:'ravvik', shipStyle:'brutal', accent:'#ff7a4a', ratings:[4,3,1,2,2], name:'Ravvik Warhost', short:'Ravvik', color:'#c2563a', archetype:'reptile', role:'Invader', difficulty:1,
+ tagline:'Every world is a battlefield they have not finished yet.',
+ history:[
+  'The Ravvik come from Gorrath, a hot world of salt flats and endless border wars. For ten thousand years their clans fought over every well and ridge, and the clans that survived were the ones that learned to take ground and hold it.',
+  'During the Dimming, a Concord troop-ark crashed on Gorrath. The clans fought over it for a century, then finally united to fly it. Their first act as a spacefaring people was to invade the nearest inhabited moon.',
+  'The Ravvik don\'t want to rule Aurelion from a council chamber. They want to plant their banner on its surface, and they have the legions to do it.'],
+ homeworld:'Gorrath is a scorched world of salt flats and fortress-cities dug into red cliffs.',
+ society:'A war-council of clan chiefs. Rank is earned by planets taken, and every Ravvik serves a term in the legions.',
+ unique:'No species lands troops better. The Ravvik win by taking planets, and they keep the factories they capture.',
+ ability:'Born Legions', abilityDesc:'Your Troops are 1 better in ground combat.',
+ ability2:'Spoils of War', ability2Desc:'When you capture a planet, its enemy Shipyards, Bulwarks and Barracks become yours instead of being destroyed.',
+ weakness:'Cracked Hulls', weaknessDesc:'Your Cruisers are 1 worse in space combat.',
+ ftech:'dropdoctrine', legacy:'Blood Tide', legacyDesc:'Place 6 Troops on your home planet and 2 Dropships in your home system.',
+ home:[{name:'Gorrath', res:4, inf:2}], techs:['plating'], comm:2,
+ start:{carrier:1, dropship:1, cruiser:1, escort:1, interceptor:2, troop:6, shipyard:1, bulwark:1},
+ flag:{name:'Banner of Gorrath', combat:5, dice:2, move:1, cap:6, text:'Capacity 6.'},
+ fx:{spoils:true, st:[{u:'troop',add:{ground:-1}},{u:'cruiser',add:{combat:1}}]},
+ style:'Heavy rust-red hulls with spiked prows and drop-bay doors along their bellies.',
+ howto:['Land early and often: your Troops beat everyone else\'s.','Dropships carry troops without using your fleet pool.','Capture enemy Shipyards to build at the front.','Avoid long space battles with Cruisers; use Lancers and Dreadnoughts.'],
+ strengths:'Ground combat, captured infrastructure, momentum', weaknesses:'Space combat, the Council', rivals:'Kethari Forgeclans (fortress worlds they long to crack)'},
+
+{id:'zhal', shipStyle:'sleek', accent:'#7fffd4', ratings:[3,4,2,2,4], name:'Zhal Corsairs', short:'Zhal', color:'#3fd6a6', archetype:'avian', role:'Raider', difficulty:2,
+ tagline:'Gone before the alarm stops ringing.',
+ history:[
+  'The Zhal were never a nation. They are the crews of a thousand drifting ships that hid in the asteroid wakes during the Dimming, raiding anyone who strayed too far from home.',
+  'Over twelve centuries the crews became clans, and the clans became a people with one rule: take what you need and never stay to be caught. Their ships are fast, light and cheap to lose.',
+  'The Zhal don\'t want to sit on the Throne. They want to be paid by whoever does, and they intend to make every other species pay along the way.'],
+ homeworld:'Zhal Drift is a ring of hollowed asteroids lashed together by cables, with its moon Blackwake as a hidden dock.',
+ society:'Ship-clans led by captains who keep their place only as long as the raids pay.',
+ unique:'Their Interceptors fly on their own, and they can slip out of any battle.',
+ ability:'Hit and Fade', abilityDesc:'You can retreat after any round of space combat, even when you are defending.',
+ ability2:'Plunder', ability2Desc:'When you win a space combat, take 1 trade good from the loser.',
+ weakness:'Glass Hulls', weaknessDesc:'Your Dreadnoughts cost 5.',
+ ftech:'corsairwings', legacy:'The Grand Raid', legacyDesc:'Take up to 2 trade goods from every other player.',
+ home:[{name:'Zhal Drift', res:2, inf:2},{name:'Blackwake', res:1, inf:1}], techs:['afterburner'], comm:3,
+ start:{carrier:1, cruiser:1, escort:2, interceptor:6, troop:3, shipyard:1, bulwark:1},
+ flag:{name:'Black Gale', combat:5, dice:2, move:3, cap:4, text:'Move 3.'},
+ fx:{fade:true, plunder:true, st:[{u:'dread',set:{cost:5}}]},
+ style:'Sleek green-black raiders with swept wings and patchwork armor.',
+ howto:['Interceptors fly on their own, so swarm wide and strike weak systems.','Retreat when a battle turns; you lose less than they do.','Every win steals a trade good.','Avoid slugging matches with Dreadnought fleets.'],
+ strengths:'Speed, raids, trade goods', weaknesses:'Heavy ships, holding ground', rivals:'Orrin Syndicate (their favorite prey)'},
+
+{id:'myrr', shipStyle:'crystal', accent:'#f0c8ff', ratings:[3,3,2,3,4], name:'Myrr Wayfarers', short:'Myrr', color:'#e7a6ff', archetype:'ethereal', role:'Nomad', difficulty:3,
+ tagline:'Home is the ship beneath your feet.',
+ history:[
+  'When the Sundering came, the Myrr homeworld was already dying. They built the Wandering Ark, a ship the size of a city, and left before their sun failed.',
+  'For twelve centuries the Ark has drifted between the stars, trading, repairing and recruiting. Only a small outpost at Last Harbor remembers the idea of a fixed home.',
+  'The Myrr don\'t need a throne world. They need a galaxy safe enough to keep wandering, and Aurelion\'s return threatens to fence the stars in.'],
+ homeworld:'Last Harbor is a modest outpost moon. The real heart of the Myrr is the Ark itself.',
+ society:'Ship-families aboard the Ark, led by an elected Pilot-Mother. Every child learns to repair the hull.',
+ unique:'Their Flagship, the Worldship, is a moving factory: it builds units wherever it goes.',
+ ability:'The Worldship', abilityDesc:'Your Flagship starts in play and can produce up to 3 units in any system it is in, including Troops (they ride aboard).',
+ ability2:'Ark Holds', ability2Desc:'Your Flagship has capacity 8.',
+ weakness:'Thin Roots', weaknessDesc:'Your home is one small planet, and your Flagship costs 10 to rebuild.',
+ ftech:'solarwake', legacy:'Homecoming', legacyDesc:'Your Worldship (rebuilt if lost) jumps to any open system and 2 Cruisers arrive with it.',
+ home:[{name:'Last Harbor', res:2, inf:1}], techs:['sails'], comm:3,
+ start:{flagship:1, carrier:1, escort:2, interceptor:2, troop:3, shipyard:1, bulwark:1},
+ flag:{name:'The Wandering Ark', combat:5, dice:2, move:2, cap:8, cost:10, prod:3, text:'Produces up to 3 units in its system. Capacity 8.'},
+ style:'Pearl and violet hulls, one enormous ark surrounded by small tenders.',
+ howto:['Your Worldship is your shipyard: bring it to the front.','Protect it. Losing it costs 10 resources and your production.','Expand from wherever the Ark parks.','Use Homecoming to relocate in an emergency.'],
+ strengths:'Flexible production, mobility', weaknesses:'Small home, a single point of failure', rivals:'Velkari Skyborn (rival wanderers)'},
+
+{id:'oruun', shipStyle:'organic', accent:'#d4ff8a', ratings:[2,4,3,3,1], name:'Oruun Seedkeepers', short:'Oruun', color:'#9bd35a', archetype:'fungal', role:'Builder', difficulty:2,
+ tagline:'Give it time. Everything grows.',
+ history:[
+  'The Oruun are a slow, rooted people. They grew on Oru Grove, a world so fertile that its forests reach into orbit on living tethers.',
+  'During the Dimming they did what they always do: they planted. Seed-ships went out to dead worlds and, generations later, those worlds bloomed.',
+  'The Oruun want Aurelion\'s shattered surface because they believe even a broken throne world can be made to grow again.'],
+ homeworld:'Oru Grove is a jungle world under a green sun. Its moon, Seedmoon, holds the great seed vaults.',
+ society:'Grove-councils that plan in centuries. Decisions are slow and very hard to undo.',
+ unique:'They permanently improve their planets, turning poor worlds into rich ones.',
+ ability:'Cultivate', abilityDesc:'Status phase: permanently add +1 resource or +1 influence to one planet you control (up to +2 per planet).',
+ ability2:'Deep Roots', ability2Desc:'+1 to your ground combat rolls when you defend.',
+ weakness:'Slow Hulls', weaknessDesc:'Your Escorts and Cruisers have 1 less movement.',
+ ftech:'rapidbloom', legacy:'The Great Bloom', legacyDesc:'Every planet you control permanently gains +1 resource.',
+ home:[{name:'Oru Grove', res:3, inf:2},{name:'Seedmoon', res:1, inf:1}], techs:['crops'], comm:3,
+ start:{carrier:2, cruiser:1, escort:1, interceptor:2, troop:4, shipyard:1, bulwark:1},
+ flag:{name:'The Worldseed', combat:5, dice:2, move:1, cap:3, text:'Planets you control in its system produce +1 resource.'},
+ fx:{cultivate:true, flagRes:true, cm:[{mode:'ground',role:'defend',v:1}], st:[{u:'escort',add:{move:-1}},{u:'cruiser',add:{move:-1}}]},
+ style:'Living green hulls of bark and resin, trailing spores.',
+ howto:['Cultivate every round: your economy snowballs.','Improve influence planets before Council rounds.','Defend: your troops dig in.','Let others fight early; you will out-build them later.'],
+ strengths:'Long-term economy, defense', weaknesses:'Slow ships, weak early game', rivals:'Kaas\'tor Mycelium (they consider the Oruun gardeners of the wrong kind)'},
+];
+const LOCKS={ravvik:['ledger','weave'], zhal:['plating','siege'], myrr:['siege','gaia'], oruun:['fold','matrix']};
+NEW.forEach(f=>{ f.lock=LOCKS[f.id]||[]; f.v2=true; FACTIONS.push(f); });
+
+// ---------- THEIR TECHNOLOGIES (1 signature + 3 kit + 2 unit upgrades) ----------
+const T=(o)=>TECHS.push(Object.assign({unique:true, v2:true},o));
+// RAVVIK
+T({id:'dropdoctrine', faction:'ravvik', name:'Drop Doctrine', c:'G', req:{G:1}, desc:'Your Dropships carry +2 Troops and your Troops get +1 in the first round of every invasion.', fx:{st:[{u:'dropship',add:{cap:2,tcap:2}}], cm:[{mode:'ground',role:'attack',when:'r1',v:1}]}});
+T({id:'warcamps', faction:'ravvik', name:'War Camps', c:'Y', req:{Y:1}, desc:'Status phase: place 2 Troops on your home planet.', fx:{status:{units:{troop:2}}}});
+T({id:'shockgren', faction:'ravvik', name:'Shock Grenadiers', c:'R', req:{R:1}, desc:'+1 to your ground combat rolls when you invade.', fx:{cm:[{mode:'ground',role:'attack',v:1}]}});
+T({id:'levy', faction:'ravvik', name:'Clan Levy', c:'G', req:{G:2}, desc:'Your Troops are produced 3 per resource.', fx:{st:[{u:'troop',set:{per:3}}]}});
+T({id:'ironclad2', faction:'ravvik', unit:true, replaces:'troop2', name:'Ironclad Legion', c:'G', req:{G:2}, desc:'Troops: 1 better in ground combat, Sustain Damage.', fx:{st:[{u:'troop',add:{ground:-1},set:{sustain:true}}]}});
+T({id:'warhulk2', faction:'ravvik', unit:true, replaces:'carrier2', name:'War Hulk', c:'B', req:{B:2}, desc:'Carrier: +1 move, +2 capacity, and +2 more capacity for Troops only.', fx:{st:[{u:'carrier',add:{cap:4,tcap:2,move:1}}]}});
+// ZHAL
+T({id:'afterburner', faction:'zhal', name:'Afterburner Wings', c:'B', req:{B:1}, desc:'Your Interceptors get move 1 and can fly without a Carrier. Interceptors not carried count as 1 fleet pool slot for every 2.', fx:{st:[{u:'interceptor',add:{move:1}}]}});
+T({id:'corsairwings', faction:'zhal', name:'Corsair Wings', c:'B', req:{B:2}, desc:'Your Interceptors get +1 more movement and are 1 better in combat.', fx:{st:[{u:'interceptor',add:{move:1,combat:-1}}]}});
+T({id:'raidparties', faction:'zhal', name:'Raiding Parties', c:'R', req:{R:1}, desc:'+1 to your space combat rolls in the first round when you attack.', fx:{cm:[{mode:'space',role:'attack',when:'r1',v:1}]}});
+T({id:'blackmarket', faction:'zhal', name:'Black Market', c:'Y', req:{Y:1}, desc:'Status phase: gain 1 trade good for every 3 planets you control.', fx:{status:{perPl:3}}});
+T({id:'reaver2', faction:'zhal', unit:true, replaces:'interceptor2', name:'Reaver', c:'G', req:{G:1,B:1}, desc:'Interceptor: combat 7.', fx:{st:[{u:'interceptor',add:{combat:-2}}]}});
+T({id:'stinger2', faction:'zhal', unit:true, replaces:'escort2', name:'Stinger', c:'R', req:{R:1}, desc:'Escort: combat 7, move 3, Flak 8 ×2.', fx:{st:[{u:'escort',add:{combat:-1,move:1},set:{flak:[8,2]}}]}});
+// MYRR
+T({id:'solarwake', faction:'myrr', name:'Solar Wake', c:'B', req:{B:1}, desc:'Your Worldship gets +1 movement and produces 2 more units.', fx:{st:[{u:'flagship',add:{move:1,prod:2}}]}});
+T({id:'caravan', faction:'myrr', name:'Caravan Trade', c:'Y', req:{Y:1}, desc:'Your commodity value is 1 higher.', fx:{comm:1}});
+T({id:'kinsguard', faction:'myrr', name:'Kinsguard', c:'G', req:{G:1}, desc:'Your Troops get +1 in ground combat.', fx:{st:[{u:'troop',add:{ground:-1}}]}});
+T({id:'arkplating', faction:'myrr', name:'Ark Plating', c:'R', req:{R:2}, desc:'Your Flagship can absorb 2 hits before being destroyed.', fx:{st:[{u:'flagship',set:{sustain2:true}}]}});
+T({id:'tender2', faction:'myrr', unit:true, replaces:'carrier2', name:'Tender', c:'B', req:{B:2}, desc:'Carrier: capacity 6, move 3.', fx:{st:[{u:'carrier',add:{cap:2,move:2}}]}});
+T({id:'pilgrim2', faction:'myrr', unit:true, replaces:'cruiser2', name:'Pilgrim Cruiser', c:'G', req:{G:1,Y:1}, desc:'Cruiser: combat 6, move 3, capacity 2.', fx:{st:[{u:'cruiser',add:{combat:-1,move:1,cap:2}}]}});
+// ORUUN
+T({id:'rapidbloom', faction:'oruun', name:'Rapid Bloom', c:'G', req:{G:1}, desc:'Cultivate one extra planet each status phase.', fx:{cultivate2:1}});
+T({id:'harvest', faction:'oruun', name:'Harvest Rites', c:'Y', req:{Y:1}, desc:'Status phase: gain 1 trade good for every 3 planets you control.', fx:{status:{perPl:3}}});
+T({id:'thornwall', faction:'oruun', name:'Thornwall', c:'R', req:{R:1}, desc:'Your Bulwarks fire +1 die.', fx:{st:[{u:'bulwark',add:{cannon:[0,1]}}]}});
+T({id:'pollen', faction:'oruun', name:'Pollen Sails', c:'B', req:{B:1}, desc:'Your Escorts and Cruisers regain their lost movement.', fx:{st:[{u:'escort',add:{move:1}},{u:'cruiser',add:{move:1}}]}});
+T({id:'rootguard2', faction:'oruun', unit:true, replaces:'troop2', name:'Rootguard', c:'G', req:{G:2}, desc:'Troops: ground combat 7, Sustain Damage.', fx:{st:[{u:'troop',add:{ground:-1},set:{sustain:true}}]}});
+T({id:'grovespire2', faction:'oruun', unit:true, replaces:'bulwark2', name:'Grove Spire', c:'Y', req:{R:1,Y:1}, desc:'Bulwark: cannon 5 ×2, reaches adjacent systems.', fx:{st:[{u:'bulwark',add:{cannon:[-1,1]},set:{range:1}}]}});
+
+// ---------- THEIR SECRET OBJECTIVES (2 VP each) ----------
+[
+ {id:'ss_rav1', species:'ravvik', name:'Total Conquest', text:'Win 3 invasions this game.', chk:{k:'stat',s:'inv',n:3}},
+ {id:'ss_rav2', species:'ravvik', name:'Garrison Empire', text:'Have Troops on 6 different planets.', chk:{k:'troopPlanets',n:6}},
+ {id:'ss_rav3', species:'ravvik', name:'Banner on Their Soil', text:'Control a planet in another player\'s home system.', chk:{k:'enemyHomePlanet'}},
+ {id:'ss_zha1', species:'zhal', name:'Rich Pickings', text:'Have 15 trade goods.', chk:{k:'tg',n:15}},
+ {id:'ss_zha2', species:'zhal', name:'Ten Thousand Wings', text:'Have 12 Interceptors on the board.', chk:{k:'units',t:'interceptor',n:12}},
+ {id:'ss_zha3', species:'zhal', name:'Raid Routes', text:'Have ships in 7 different systems.', chk:{k:'shipSystems',n:7}},
+ {id:'ss_myr1', species:'myrr', name:'The Long Road', text:'Have ships 5 or more systems away from your home.', chk:{k:'far',n:5}},
+ {id:'ss_myr2', species:'myrr', name:'Ark Armada', text:'Have your Flagship and 3 Cruisers on the board.', chk:{k:'flagPlus',t:'cruiser',n:3}},
+ {id:'ss_myr3', species:'myrr', name:'Many Harbors', text:'Control planets in 6 different systems.', chk:{k:'planetSystems',n:6}},
+ {id:'ss_oru1', species:'oruun', name:'Garden of Worlds', text:'Control planets with a combined 15 resources.', chk:{k:'res',n:15}},
+ {id:'ss_oru2', species:'oruun', name:'Verdant Bloom', text:'Control 3 Verdant planets.', chk:{k:'trait',trait:'verdant',n:3}},
+ {id:'ss_oru3', species:'oruun', name:'Patient Empire', text:'Control 8 planets.', chk:{k:'planets',n:8}},
+].forEach(o=>{ o.vp=2; SSECRETS.push(o); });
+})();
+
 // ================= AURELION — rules engine (pure, DOM-free) =================
 const NT = (function(){
 const D = (typeof NT_DATA!=='undefined') ? NT_DATA : require('./data.js');
@@ -2122,6 +2285,7 @@ function newGame(cfg){
   s.decks.edict = shuffle(s, EDICTS.map(o=>o.id));
   s.decks.disc = shuffle(s, DISCOVERIES.flatMap(a=>Array(a.n).fill(a.id)));
   mandatesFor(s,n).forEach(m=>s.mandates[m.id]={owner:null, bonus:0, used:false});
+  if(V2(s)) s.players.forEach(p=>{ p.cmd.fleet=4; }); // TEST rules: fleet pool starts at 4
   // starting hands & secrets
   s.players.forEach(p=>{ drawSecret(s,p.i); drawSecret(s,p.i); if(p.faction==='hesperine') drawSecret(s,p.i); });
   s.players.forEach(p=>drawAction(s,p.i,1));
@@ -2252,8 +2416,8 @@ function stat(s,o,t){
   if(F==='brontar' && t==='walker'){ st.cost=1; st.ground=5; st.limit=8; if(T('quake')) st.gdice=2; }
   if(F==='brontar' && t==='troop') st.per=1;
   if(F==='nhalvesh' && t==='flagship' && T('singularity')) st.dice=4;
-  // ---- species tech kits ----
-  for(const id of p.techs){ const fx=TECH[id]&&TECH[id].fx; if(!fx||!fx.st) continue;
+  // ---- species tech kits (and declarative species traits, f.fx) ----
+  for(const fx of p.techs.map(id=>TECH[id]&&TECH[id].fx).concat([f.fx])){ if(!fx||!fx.st) continue;
     for(const m of fx.st){ if(m.u!==t) continue;
       if(m.add) for(const k in m.add){ if(Array.isArray(m.add[k])) st[k]=(st[k]||[0,0]).map((v,i)=>v+(m.add[k][i]||0)); else st[k]=(st[k]||0)+m.add[k]; }
       if(m.set) Object.assign(st,m.set); } }
@@ -2270,14 +2434,14 @@ const isStruct=(s,u)=>stat(s,u.o,u.t).cls==='struct';
 function techCount(p,c){ return p.techs.filter(id=>TECH[id]&&TECH[id].c===c).length; }
 function hasTech(s,p,id){ return s.players[p].techs.includes(id); }
 // ---- species tech kits: declarative effects ----
-function techFx(s,p){ if(p==null||p<0||!s.players[p]) return []; const out=[]; for(const id of s.players[p].techs){ const t=TECH[id]; if(t&&t.fx) out.push(t.fx); } return out; }
+function techFx(s,p){ if(p==null||p<0||!s.players[p]) return []; const out=[]; for(const id of s.players[p].techs){ const t=TECH[id]; if(t&&t.fx) out.push(t.fx); } const F=FAC[s.players[p].faction]; if(F&&F.fx) out.push(F.fx); return out; }
 function fxNum(s,p,k){ let n=0; for(const f of techFx(s,p)) if(typeof f[k]==='number') n+=f[k]; return n; }
 function fxHas(s,p,k){ return techFx(s,p).some(f=>f[k]); }
 function fxCm(s,who,round,key){ const c=s.combat; if(!c||who==null||who<0) return 0; const role=who===c.a?'attack':'defend'; let m=0;
   for(const f of techFx(s,who)) for(const x of (f[key]||[])){ if(x.mode&&x.mode!==c.mode) continue; if(x.when==='r1'&&round!==1) continue; if(x.role&&x.role!==role) continue; m+=x.v; } return m; }
 function lockedTechs(faction){ const f=FAC[faction]; const set=new Set(f&&f.lock||[]); TECHS.forEach(t=>{ if(t.faction===faction&&t.replaces) set.add(t.replaces); }); return set; }
 function bump(s,p,k,n){ if(p==null||p<0) return; const P=s.players[p]; P.stats=P.stats||{}; P.stats[k]=(P.stats[k]||0)+(n==null?1:n); if(k==='kills') P.killsR=(P.killsR||0)+(n==null?1:n); }
-function planetRes(s,pid){ const pl=s.planets[pid]; const o=pl.owner; return pl.res + ((o!==null&&o>=0&&hasTech(s,o,'gaia'))?1:0) + ((o!==null&&o>=0)?fxNum(s,o,'res'):0); }
+function planetRes(s,pid){ const pl=s.planets[pid]; const o=pl.owner; return pl.res + ((o!==null&&o>=0&&fxHas(s,o,'flagRes')&&s.units.some(u=>u.o===o&&u.t==='flagship'&&u.hex===pl.hex))?1:0) + ((o!==null&&o>=0&&hasTech(s,o,'gaia'))?1:0) + ((o!==null&&o>=0)?fxNum(s,o,'res'):0); }
 function planetInf(s,pid){ const pl=s.planets[pid]; const o=pl.owner; return pl.inf + ((o!==null&&o>=0&&hasTech(s,o,'choir'))?1:0) + ((o!==null&&o>=0)?fxNum(s,o,'inf'):0); }
 function commValue(s,p){ return FAC[s.players[p].faction].comm + (s.laws.includes('markets')?1:0) + fxNum(s,p,'comm'); }
 
@@ -2375,7 +2539,7 @@ function rangeFrom(s,p,hex){ const ships=s.units.filter(u=>u.o===p&&u.hex===hex&
   return out; }
 function movableShips(s,p,target){
   const dist=reach(s,p,target);
-  return s.units.filter(u=>u.o===p && !u.pl && u.hex!==target && isShip(s,u) && !isFighter(s,u) && !s.hexes[u.hex].tokens.includes(p)
+  return s.units.filter(u=>u.o===p && !u.pl && u.hex!==target && isShip(s,u) && !s.hexes[u.hex].tokens.includes(p)
     && dist[u.hex] && dist[u.hex].d<=moveOf(s,u) && moveOf(s,u)>0);
 }
 // cargo that a move would leave stranded (no transport) in each origin system: {hex: n}
@@ -2399,38 +2563,61 @@ function moveBlockers(s,p,target){ const h=s.hexes[target]; const out=[]; if(!h)
   return out; }
 function strandedBy(s,p,ids){ const set=new Set(ids); const out={}; const hexes=new Set(s.units.filter(u=>set.has(u.id)).map(u=>u.hex));
   for(const k of hexes){ const left=s.units.filter(u=>u.o===p&&u.hex===k&&!u.pl&&!set.has(u.id)&&(isFighter(s,u)||isGround(s,u)));
-    const leftF=left.filter(u=>isFighter(s,u)).length, leftG=left.length-leftF; const over=leftG+Math.max(0,leftF-yardFighterBonus(s,p,k))-capacityIn(s,p,k,set); if(over>0) out[k]=over; }
+    const over=cargoOver(s,p,k,set); if(over>0) out[k]=over; }
   return out; }
-function trimCargo(s,p,hex,why){ let over=cargoIn(s,p,hex)-capacityIn(s,p,hex)-yardFighterBonus(s,p,hex); let n=0;
-  while(over>0){ const c=s.units.find(u=>u.o===p&&u.hex===hex&&!u.pl&&isFighter(s,u))||s.units.find(u=>u.o===p&&u.hex===hex&&!u.pl&&isGround(s,u)); if(!c) break; removeUnit(s,c); over--; n++; }
+function trimCargo(s,p,hex,why){ let over=cargoOver(s,p,hex); let n=0;
+  while(over>0){ const fs=s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&isFighter(s,u)&&!(stat(s,p,u.t).move>0)), gs=s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&isGround(s,u));
+    let c=null; if(!V2(s)) c=fs[0]||gs[0]; else if(fs.length&&cargoOver(s,p,hex,new Set([fs[0].id]))<over) c=fs[0]; else c=gs[0]||fs[0]; if(!c) break; removeUnit(s,c); n++; over=cargoOver(s,p,hex); }
   if(n&&why) log(s,`${n} of ${pname(s,p)}'s ${why} at ${hexLabel(s,hex)}: no carrier space, lost.`,p); return n; }
 // free Interceptors only appear where there is room for them
-function spawnFighters(s,p,hex,n,src){ const room=Math.max(0,capacityIn(s,p,hex)+yardFighterBonus(s,p,hex)-cargoIn(s,p,hex)); const k=Math.min(n,room);
+function spawnFighters(s,p,hex,n,src){ let k=0; while(k<n&&cargoOver(s,p,hex,null,Array.from({length:k+1},()=>ghost(p,'interceptor')))===0) k++;
   for(let i=0;i<k;i++) addUnit(s,p,'interceptor',hex,null);
   log(s, k? `${src}: ${k} Interceptor${k>1?'s':''} hatch at ${hexLabel(s,hex)}${k<n?' (no room for more)':''}.` : `${src}: no carrier space at ${hexLabel(s,hex)}, nothing hatches.`, p); return k; }
 function capacityIn(s,p,hex,exclude){ let c=0; for(const u of shipsOf(s,p,hex)){ if(exclude&&exclude.has(u.id)) continue; c+=stat(s,p,u.t).cap||0; } return c; }
 function cargoIn(s,p,hex,exclude){ return s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&(isFighter(s,u)||isGround(s,u))&&!(exclude&&exclude.has(u.id))).length; }
 function yardFighterBonus(s,p,hex){ return s.units.some(u=>u.o===p&&u.hex===hex&&u.t==='shipyard')?3:0; }
-function fleetCount(s,p,hex,exclude){ return shipsOf(s,p,hex).filter(u=>!isFighter(s,u)&&!(exclude&&exclude.has(u.id))).length; }
+// One group of units in space: does the cargo fit, and how much of the fleet pool does it use?
+// cap = total capacity, tcap = part of it that only carries ground forces (Dropships, Assault Bays).
+// Fighters with move > 0 (Afterburner Wings) need no capacity; any not carried count half against the fleet pool.
+// Ships with nopool (Dropships) don't count against the fleet pool.
+function holdCalc(s,p,units,yard){ let cap=0,tcap=0,F=0,FS=0,G=0,ships=0;
+  for(const u of units){ if(u.pl) continue; const st=stat(s,p,u.t);
+    if(st.fighter){ if((st.move||0)>0) FS++; else F++; }
+    else if(st.cls==='ground') G++;
+    else if(st.cls==='ship'){ cap+=st.cap||0; tcap+=Math.min(st.tcap||0,st.cap||0); if(!st.nopool) ships++; } }
+  const gen=cap-tcap, gUse=Math.max(0,G-tcap), genLeft=gen-gUse, fNeed=Math.max(0,F-(yard||0));
+  const over=Math.max(0,gUse-gen)+Math.max(0,fNeed-Math.max(0,genLeft));
+  const room=Math.max(0,genLeft-fNeed)+Math.max(0,(yard||0)-F); const loose=Math.max(0,FS-room);
+  return {over, pool:ships+Math.ceil(loose/2), loose, FS}; }
+function spaceUnits(s,p,hex,exclude){ return s.units.filter(u=>u.o===p&&u.hex===hex&&!u.pl&&!(exclude&&exclude.has(u.id))); }
+function cargoOver(s,p,hex,exclude,extra){ return holdCalc(s,p,spaceUnits(s,p,hex,exclude).concat(extra||[]),yardFighterBonus(s,p,hex)).over; }
+function fleetCount(s,p,hex,exclude,extra){ return holdCalc(s,p,spaceUnits(s,p,hex,exclude).concat(extra||[]),yardFighterBonus(s,p,hex)).pool; }
+// fleet pool limit in one system. Test rules: +1 where you have a Barracks, Bulwark or Shipyard on a planet you control.
+function poolLimit(s,p,hex){ const P=s.players[p]; let n=P.cmd.fleet;
+  if(V2(s)&&hex&&s.units.some(u=>u.o===p&&u.hex===hex&&u.pl&&(u.t==='barracks'||u.t==='bulwark'||u.t==='shipyard')&&s.planets[u.pl]&&s.planets[u.pl].owner===p)) n+=1;
+  return n; }
+const ghost=(p,t)=>({o:p,t,pl:null});
 
 // Validate a move. ids: unit ids (ships + cargo). Returns error string or null.
 function validateMove(s,p,target,ids){
   const set=new Set(ids); const units=ids.map(id=>s.units.find(u=>u.id===id)); if(units.some(u=>!u||u.o!==p)) return 'Bad unit';
   const movable=new Set(movableShips(s,p,target).map(u=>u.id));
-  const origins={};
+  const origins={}; const dist=reach(s,p,target);
   for(const u of units){ if(u.hex===target) return 'Unit already there';
     if(s.hexes[u.hex].tokens.includes(p)) return 'Units in activated systems cannot move';
-    if(isShip(s,u)&&!isFighter(s,u)){ if(!movable.has(u.id)) return stat(s,p,u.t).name+' cannot reach';
-      (origins[u.hex]=origins[u.hex]||{cap:0,cargo:0}).cap+=stat(s,p,u.t).cap||0; }
-  }
-  for(const u of units){ if(isFighter(s,u)||isGround(s,u)){ const o=origins[u.hex]; if(!o) return 'Cargo needs a transport from its system'; o.cargo++; } }
-  for(const k in origins) if(origins[k].cargo>origins[k].cap) return 'Not enough capacity';
+    if(isShip(s,u)&&!isFighter(s,u)&&!movable.has(u.id)) return stat(s,p,u.t).name+' cannot reach';
+    (origins[u.hex]=origins[u.hex]||[]).push(u); }
+  for(const k in origins){ const g=origins[k]; const hasShip=g.some(u=>isShip(s,u)&&!isFighter(s,u)); const hc=holdCalc(s,p,g.map(u=>u.pl?Object.assign({},u,{pl:null}):u),0);
+    const solo=g.filter(u=>isFighter(s,u)&&moveOf(s,u)>0&&dist[k]&&dist[k].d<=moveOf(s,u)).length;
+    if(!hasShip&&g.some(u=>isGround(s,u)||(isFighter(s,u)&&!(moveOf(s,u)>0)))) return 'Cargo needs a transport from its system';
+    if(hc.over>0) return 'Not enough capacity';
+    if(hc.loose>solo) return 'Those Interceptors can\'t fly that far on their own'; }
   // origin leftovers
   // (cargo left behind beyond the remaining capacity is lost when the move resolves; see strandedBy)
   // destination
-  const addShips=units.filter(u=>isShip(s,u)&&!isFighter(s,u)).length;
-  const newFleet=fleetCount(s,p,target)+addShips;
-  if(addShips>0 && newFleet>s.players[p].cmd.fleet) return 'Exceeds fleet pool ('+s.players[p].cmd.fleet+')';
+  const before=fleetCount(s,p,target), lim=poolLimit(s,p,target);
+  const newFleet=fleetCount(s,p,target,null,units.map(u=>Object.assign({},u,{pl:null})));
+  if(newFleet>before && newFleet>lim) return 'Exceeds fleet pool ('+lim+')';
   return null;
 }
 
@@ -2478,6 +2665,7 @@ JOBS.status=(s)=>{
   const jobs=[];
   for(const p of s.order){ jobs.push({k:'scorePublic',p}); jobs.push({k:'scoreSecret',p}); if(s.players[p].faction==='hesperine') jobs.push({k:'scoreSecret',p}); }
   jobs.push({k:'statusUpkeep'});
+  for(const p of s.order) if(fxHas(s,p,'cultivate')) jobs.push({k:'cultivate',p,n:1+fxNum(s,p,'cultivate2')});
   for(const p of s.order) jobs.push({k:'tokenGain',p});
   jobs.push({k:'statusEnd'});
   s.queue.unshift(...jobs);
@@ -2524,6 +2712,9 @@ JOBS.statusUpkeep=(s)=>{
   else for(const id in s.planets) s.planets[id].exh=false;
   for(const id in s.mandates){ s.mandates[id].used=false; }
 };
+// Oruun: permanently improve a planet you control (+1 resource or influence, up to +2 per planet)
+function cultivateOpts(s,p){ const o=[]; for(const pl of ownedPlanets(s,p)){ if((pl.cult||0)>=2||pl.throne) continue; o.push({label:`${pl.name}: +1 resource (${pl.res}→${pl.res+1})`,val:pl.id+'|r',hex:pl.hex}); o.push({label:`${pl.name}: +1 influence (${pl.inf}→${pl.inf+1})`,val:pl.id+'|i',hex:pl.hex}); } return o; }
+JOBS.cultivate=(s,j)=>{ if(s.phase==='over') return; const o=cultivateOpts(s,j.p); if(!o.length) return; if(j.n>1) s.queue.unshift({k:'cultivate',p:j.p,n:j.n-1}); chooseThen(s,j.p,'cultivate','Cultivate: improve one of your planets permanently',o); };
 JOBS.tokenGain=(s,j)=>{ if(s.phase==='over') return; const p=j.p; const n=2+(hasTech(s,p,'logistic')?1:0)+fxNum(s,p,'tokens');
   choice(s,p,'tokens',`${pname(s,p)}: allocate ${n} new command tokens`,tokenOpts(n));
 };
@@ -2589,7 +2780,7 @@ JOBS.councilEnd=(s)=>{ s.players.forEach(P=>P.voteNext=0); for(const id in s.pla
 function researchable(s,p){ const P=s.players[p];
   const specs={}; ownedPlanets(s,p).forEach(x=>{ if(x.spec) specs[x.spec]=(specs[x.spec]||0)+1; });
   const lock=lockedTechs(P.faction);
-  return TECHS.filter(t=>!P.techs.includes(t.id) && !lock.has(t.id) && (!t.faction||t.faction===P.faction) && Object.entries(t.req).every(([c,n])=>techCount(P,c)+(specs[c]||0)>=n)); }
+  return TECHS.filter(t=>!P.techs.includes(t.id) && !lock.has(t.id) && (!t.v2||V2(s)) && (!t.faction||t.faction===P.faction) && Object.entries(t.req).every(([c,n])=>techCount(P,c)+(specs[c]||0)>=n)); }
 function techCost(s,p,base){ return Math.max(0,base-(hasTech(s,p,'ledger')?2:0)-(s.players[p].faction==='iridane'?1:0)-fxNum(s,p,'techCost')); }
 JOBS.research=(s,j)=>{ const p=j.p; const opts=researchable(s,p).filter(t=>!j.color||t.c===j.color).map(t=>({label:(t.faction?'✦ ':'')+t.name+(t.unit?' ◆':''),sub:`[${D.COLOR_NAMES[t.c]}${t.faction?' · species':''}] ${t.desc}`,val:t.id,color:D.COLORS[t.c]}));
   if(!j.free){ const cost=techCost(s,p,j.cost); if(avail(s,p,'res')<cost) return; }
@@ -2868,8 +3059,8 @@ function freeSites(s,p,src){ const types=src==='muster'?['barracks','shipyard']:
   return [...new Set(s.units.filter(u=>u.o===p&&types.includes(u.t)&&u.pl&&s.planets[u.pl].owner===p).map(u=>u.hex))].filter(k=>!enemyShipOwners(s,k,p).length); }
 function packFits(s,p,k,pk){ const left=stat(s,p,pk.t).limit-s.units.filter(u=>u.o===p&&u.t===pk.t).length; if(left<1) return false;
   if(pk.t==='troop') return !!barracksPlanet(s,p,k);
-  if(pk.t==='interceptor') return cargoIn(s,p,k)+pk.n<=capacityIn(s,p,k)+yardFighterBonus(s,p,k);
-  return fleetCount(s,p,k)+1<=s.players[p].cmd.fleet; }
+  const add=Array.from({length:pk.n},()=>ghost(p,pk.t)); if(cargoOver(s,p,k,null,add)>0) return false;
+  const b=fleetCount(s,p,k), a=fleetCount(s,p,k,null,add); return a<=b||a<=poolLimit(s,p,k); }
 function freePack(s,p,src){ const sites=freeSites(s,p,src); const label=src==='muster'?'Muster':'Foundry';
   const opts=FREE_PACKS.filter(pk=>sites.some(k=>packFits(s,p,k,pk))).map(pk=>({label:pk.label,sub:pk.t==='troop'?'Placed on a planet with your Barracks':pk.t==='interceptor'?'Needs carrier or Shipyard space in that system':'Needs room in your fleet pool there',val:pk.t}));
   if(!opts.length){ log(s,`${pname(s,p)} has nowhere to place free units with ${label}.`,p); return; }
@@ -2976,12 +3167,13 @@ function rollSide(s,side,round){ const c=s.combat; const rolls=[]; let hits=0;
     if(F==='nhalvesh'&&h.anomaly) mod++;
     if(FP&&round===1&&foe===c.a&&hasTech(s,foe,'undertow')) mod--;
     if(F==='hesperine'&&round===1&&combatUnits(s,side).some(u=>u.t==='flagship')) mod++; }
-  else { if(F==='cinder') mod++; if(s.laws.includes('martial')&&side===c.d) mod++; if(F==='tzarkhet'&&round>=2) mod++; if(P&&round===1&&hasTech(s,side,'venom')) mod++; }
+  else { if(side===c.a&&round===1&&P&&s.units.some(u=>u.o===side&&u.hex===c.hex&&!u.pl&&stat(s,side,u.t).drop)) mod++;
+    if(F==='cinder') mod++; if(s.laws.includes('martial')&&side===c.d) mod++; if(F==='tzarkhet'&&round>=2) mod++; if(P&&round===1&&hasTech(s,side,'venom')) mod++; }
   if(P&&P.boostRound===s.round) mod++;
   mod += fxCm(s,side,round,'cm') + fxCm(s,foe,round,'foe');
   const flagAura = c.mode==='space' && P && P.faction==='solari' && combatUnits(s,side).some(u=>u.t==='flagship');
   for(const u of combatUnits(s,side)){ const st=stat(s,u.o,u.t); const val = c.mode==='space'?st.combat:st.ground; if(!val) continue;
-    const dice=c.mode==='space'?(st.dice||1):(st.gdice||1); const m=mod+(flagAura&&u.t!=='flagship'?1:0);
+    const dice=c.mode==='space'?(st.dice||1)+(round===1?(st.r1dice||0):0):(st.gdice||1); const m=mod+(flagAura&&u.t!=='flagship'?1:0);
     for(let i=0;i<dice;i++){ const r=d10(s); const hit=r>=val-m; rolls.push({t:u.t,r,need:val-m,hit}); if(hit) hits++; } }
   return {rolls,hits}; }
 JOBS.cannonOffense=(s,j)=>{ const p=j.p, hex=j.hex; const rep={type:'cannon',hex,p,shots:[]};
@@ -3064,7 +3256,11 @@ JOBS.combatRound=(s)=>{ const c=s.combat; if(!c) return;
   s.queue.unshift({k:'combatRound'});
   if(c.mode==='space' && c.a>=0){ const opts=retreatOpts(s,c.a,c.hex);
     if(opts.length){ if(isAI(s,c.a)){ if(strengthOf(s,A2)<strengthOf(s,D2)*0.55 && rnd(s)<0.8) { doRetreat(s,c.a,opts[0].val); } }
-      else choice(s,c.a,'retreat',`Round ${c.round} done. Your fleet: ${A2.length} ships · Enemy: ${D2.length}. Continue?`,[{label:'Continue fighting',val:null},...opts]); } }
+      else { choice(s,c.a,'retreat',`Round ${c.round} done. Your fleet: ${A2.length} ships · Enemy: ${D2.length}. Continue?`,[{label:'Continue fighting',val:null},...opts]); return; } } }
+  // Hit and Fade (Zhal): the defender may slip away after any round too
+  if(c.mode==='space' && c.d>=0 && s.combat && c.retreated===undefined && fxHas(s,c.d,'fade')){ const opts=retreatOpts(s,c.d,c.hex);
+    if(opts.length){ if(isAI(s,c.d)){ if(strengthOf(s,D2)<strengthOf(s,A2)*0.6) doRetreat(s,c.d,opts[0].val); }
+      else choice(s,c.d,'retreat',`Round ${c.round} done. Hit and Fade: your fleet ${D2.length} ships · Enemy ${A2.length}. Slip away?`,[{label:'Keep fighting',val:null},...opts]); } }
 };
 function retreatOpts(s,p,hex){ if(p>=0&&s.players[p].faction==='cinder') return []; return neighbors(s,hex).filter(k=>{ const h=s.hexes[k]; if(h.anomaly==='pulsar'||h.anomaly==='debris'&&!hasTech(s,p,'phase')) return false; if(enemyShipOwners(s,k,p).length) return false;
     return shipsOf(s,p,k).length>0 || ownedPlanets(s,p).some(x=>x.hex===k); }).map(k=>({label:'Retreat to '+hexLabel(s,k),val:k,hex:k})); }
@@ -3082,6 +3278,7 @@ JOBS.combatEnd=(s)=>{ const c=s.combat; if(!c) return; const A=combatUnits(s,c.a
   if(c.mode==='space'){ for(const side of [c.a,c.d]) if(side>=0&&hasTech(s,side,'plating')) combatUnits(s,side).forEach(u=>u.d=0);
     for(const side of [c.a,c.d]) if(side>=0&&s.players[side].faction==='grell'&&c.kills&&c.kills[side]){ gainTG(s,side,c.kills[side]); log(s,`${pname(s,side)} salvages ${c.kills[side]} trade goods from the wreckage.`,side); }
     if(win!==null&&win>=0&&(c.kills&&c.kills[win]>=3)) s.players[win].evFlags.crushing=true;
+    if(win!==null&&win>=0&&fxHas(s,win,'plunder')){ const lo=win===c.a?c.d:c.a; if(lo>=0&&s.players[lo].tg>0){ s.players[lo].tg--; gainTG(s,win,1); log(s,`${pname(s,win)} plunders 1 trade good from ${pname(s,lo)}.`,win); } }
     for(const side of [c.a,c.d]){ const k=fxNum(s,side,'killTG'); if(side>=0&&k&&c.kills&&c.kills[side]){ gainTG(s,side,k*c.kills[side]); log(s,`${pname(s,side)} gains ${k*c.kills[side]} trade goods from destroyed ships.`,side); } }
     if(win!==null&&win>=0&&win===c.a&&c.retreated===undefined) bump(s,win,'attSpace');
     if(win!==null&&win>=0&&s.players[win].faction==='orrin'&&combatUnits(s,win).some(u=>u.t==='flagship')) gainTG(s,win,2);
@@ -3091,7 +3288,8 @@ JOBS.combatEnd=(s)=>{ const c=s.combat; if(!c) return; const A=combatUnits(s,c.a
     if(win===c.a && c.a>=0){ s.players[c.a].evFlags.beachhead=true; bump(s,c.a,'inv'); capturePlanet(s,c.a,pl.id); } }
   s.combat=null; };
 function capturePlanet(s,p,pid){ const pl=s.planets[pid]; const prev=pl.owner;
-  if(prev===p) return; s.units.filter(u=>u.pl===pid&&u.o!==p&&isStruct(s,u)).forEach(u=>removeUnit(s,u));
+  if(prev===p) return; s.units.filter(u=>u.pl===pid&&u.o!==p&&isStruct(s,u)).forEach(u=>{
+    if(fxHas(s,p,'spoils')&&s.units.filter(x=>x.o===p&&x.t===u.t).length<stat(s,p,u.t).limit){ u.o=p; log(s,`${pname(s,p)} seizes the ${UNITS[u.t].name} on ${pl.name} intact.`,p); } else removeUnit(s,u); });
   pl.owner=p; pl.exh=true; log(s,`${pname(s,p)} takes control of ${pl.name}.`,p); ev(s,{type:'capture',p,pid});
   if(pl.throne && !s.throneTaken){ s.throneTaken=true; gainVP(s,p,1,'First to seize Aurelion'); log(s,'The Galactic Council will now convene each round.'); } }
 
@@ -3113,8 +3311,7 @@ function doMove(s,p,target,ids){
   for(const u of lost) removeUnit(s,u);
   if(lost.length) log(s,`The Collapsar swallows ${lost.length} of ${pname(s,p)}'s ships!`,p);
   // capacity trim
-  let over=cargoIn(s,p,target)-capacityIn(s,p,target)-yardFighterBonus(s,p,target);
-  while(over>0){ const c=s.units.find(u=>u.o===p&&u.hex===target&&!u.pl&&(isFighter(s,u)||isGround(s,u))); if(!c) break; removeUnit(s,c); over--; }
+  trimCargo(s,p,target);
   const moved=units.filter(u=>!lostSet.has(u.id));
   if(moved.length) log(s,`${pname(s,p)} moves ${moved.length} unit(s) into ${hexLabel(s,target)}.`,p);
   ev(s,{type:'move',p,to:target,from:fromHexes,n:moved.length});
@@ -3186,27 +3383,33 @@ JOBS.landing=(s,j)=>{ const p=j.p, pl=s.planets[j.pid]; const hex=pl.hex; if(s.p
 
 function prodCapacity(s,p,hex){ const yards=s.units.filter(u=>u.o===p&&u.hex===hex&&u.t==='shipyard'); let c=0;
   for(const y of yards){ const pl=s.planets[y.pl]; if(!pl||pl.owner!==p) continue; c+=planetRes(s,pl.id)+2+(stat(s,p,'shipyard').prod||0)+(s.laws.includes('charter')?1:0)+(s.players[p].faction==='kethari'&&hex===s.players[p].home?2:0)+fxNum(s,p,'prod'); }
+  // a Flagship with production (Myrr Worldship) builds wherever it is
+  const fl=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='flagship'&&!u.pl); if(fl){ const fp=stat(s,p,'flagship').prod||0; if(fp) c+=fp+fxNum(s,p,'prod'); }
   return c; }
+// where new ground units go: a Barracks planet (test rules, Troops), else the Shipyard planet, else aboard a Worldship (null = in space)
+function groundSpot(s,p,hex){ const yard=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='shipyard'&&u.pl&&s.planets[u.pl].owner===p);
+  return t=>{ if(V2(s)&&t==='troop'){ const b=barracksPlanet(s,p,hex); if(b) return b; if(worldshipAt(s,p,hex)) return null; } return yard?yard.pl:null; }; }
+function worldshipAt(s,p,hex){ return s.units.some(u=>u.o===p&&u.hex===hex&&u.t==='flagship'&&!u.pl&&(stat(s,p,'flagship').prod||0)>0); }
 function prodCost(s,p,items){ let c=0,n=0; for(const t in items){ const k=items[t]; if(!k) continue; const st=stat(s,p,t); c+=Math.ceil(k/(st.per||1))*st.cost; n+=k; } return {cost:c,count:n}; }
 function barracksSite(s,p,hex){ const y=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='shipyard'); const pls=s.hexes[hex].planets.map(id=>s.planets[id]).filter(x=>x.owner===p&&!s.units.some(u=>u.pl===x.id&&u.t==='barracks')); if(!pls.length) return null; const yp=y&&pls.find(x=>x.id===y.pl); return (yp||pls[0]).id; }
 function barracksPlanet(s,p,hex){ const b=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='barracks'&&u.pl&&s.planets[u.pl].owner===p); return b?b.pl:null; }
 function validateProduce(s,p,hex,items){ const cap=prodCapacity(s,p,hex); const {cost,count}=prodCost(s,p,items);
-  if(V2(s)&&items.troop&&!barracksPlanet(s,p,hex)) return 'Troops can only be trained on a planet with a Barracks in this system';
+  if(V2(s)&&items.troop&&!barracksPlanet(s,p,hex)&&!worldshipAt(s,p,hex)) return 'Troops can only be trained on a planet with a Barracks in this system';
   if(count>cap) return `Production limit is ${cap}`; if(cost>avail(s,p,'res')) return `Need ${cost} resources`;
   if(items.barracks){ if(!V2(s)) return 'Bad unit'; if(items.barracks>1) return 'Only 1 Barracks per production'; if(!barracksSite(s,p,hex)) return 'Every planet you hold here already has a Barracks';
     if(s.units.filter(u=>u.o===p&&u.t==='barracks').length>=UNITS.barracks.limit) return 'Barracks supply limit reached'; if(items.troop) return 'Build the Barracks first; Troops can be trained here next time'; }
   for(const t in items){ if(!items[t]) continue; if(t==='barracks') continue; if(!UNITS[t]||UNITS[t].cls==='struct') return 'Bad unit'; if(t==='bastion'&&!hasTech(s,p,'annihilator')) return 'Bastion requires Annihilator Arrays';
     const have=s.units.filter(u=>u.o===p&&u.t===t).length; if(have+items[t]>stat(s,p,t).limit) return `${UNITS[t].name} supply limit reached`; }
-  const newShips=Object.entries(items).filter(([t,k])=>UNITS[t].cls==='ship'&&!UNITS[t].fighter).reduce((a,[t,k])=>a+k,0);
-  if(newShips>0 && fleetCount(s,p,hex)+newShips>s.players[p].cmd.fleet) return `Exceeds fleet pool (${s.players[p].cmd.fleet})`;
-  const capNew = Object.entries(items).reduce((a,[t,k])=>a+(stat(s,p,t).cap||0)*k,0);
-  const fighters=(items.interceptor||0); const capTot=capacityIn(s,p,hex)+capNew+yardFighterBonus(s,p,hex);
-  if(cargoIn(s,p,hex)+fighters>capTot) return 'Not enough capacity for Interceptors';
+  const add=[]; const gpl=groundSpot(s,p,hex); for(const t in items){ if(UNITS[t]&&(UNITS[t].cls==='ship'||(UNITS[t].cls==='ground'&&!gpl(t)))) for(let i=0;i<items[t];i++) add.push(ghost(p,t)); }
+  const lim=poolLimit(s,p,hex), b=fleetCount(s,p,hex), a=fleetCount(s,p,hex,null,add);
+  if(a>b && a>lim) return `Exceeds fleet pool (${lim})`;
+  if(cargoOver(s,p,hex,null,add)>0) return 'Not enough capacity for Interceptors';
+  for(const t in items) if(items[t]&&UNITS[t]&&UNITS[t].v2&&!V2(s)) return 'Bad unit';
   return null; }
 function doProduce(s,p,hex,items){ const {cost}=prodCost(s,p,items); pay(s,p,cost,'res');
-  const yard=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='shipyard'); const parts=[];
+  const parts=[]; const gpl=groundSpot(s,p,hex);
   if(items.barracks){ const site=barracksSite(s,p,hex); if(site&&addUnit(s,p,'barracks',hex,site)) parts.push('1 Barracks on '+s.planets[site].name); }
-  for(const t in items){ const k=items[t]; if(!k||t==='barracks') continue; const gp=(V2(s)&&t==='troop'&&barracksPlanet(s,p,hex))||yard.pl; for(let i=0;i<k;i++) addUnit(s,p,t,hex,UNITS[t].cls==='ground'?gp:null); parts.push(k+' '+UNITS[t].name); }
+  for(const t in items){ const k=items[t]; if(!k||t==='barracks') continue; const gp=gpl(t); for(let i=0;i<k;i++) addUnit(s,p,t,hex,UNITS[t].cls==='ground'?gp:null); parts.push(k+' '+UNITS[t].name); }
   if(parts.length){ log(s,`${pname(s,p)} produces ${parts.join(', ')} (${cost} res).`,p); ev(s,{type:'produce',p,hex,items}); } }
 
 // ---------- COMPONENT ACTIONS ----------
@@ -3268,6 +3471,16 @@ const LEGACY={
   nhalvesh:(s,p)=>{ const opts=Object.values(s.hexes).filter(h=>(h.anomaly||neighbors(s,h.k).some(k=>s.hexes[k].anomaly)) && s.units.some(u=>u.hex===h.k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u)&&!isFighter(s,u))).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
     if(opts.length) chooseThen(s,p,'devour','Devour: choose a system to strike',opts); else log(s,'The void finds nothing to devour.',p); },
 };
+Object.assign(LEGACY,{
+  ravvik:(s,p)=>{ const P=s.players[p]; for(let i=0;i<6;i++) addUnit(s,p,'troop',P.home,P.homePlanet); if(UNITS.dropship){ addUnit(s,p,'dropship',P.home,null); addUnit(s,p,'dropship',P.home,null); } },
+  zhal:(s,p)=>{ s.players.forEach(o=>{ if(o.i!==p&&!isAlly(s,p,o.i)){ const k=Math.min(2,o.tg); o.tg-=k; gainTG(s,p,k); } }); },
+  myrr:(s,p)=>{ const P=s.players[p]; let fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(!fl){ addUnit(s,p,'flagship',P.home,null); fl=s.units.find(u=>u.o===p&&u.t==='flagship'); }
+    const opts=Object.values(s.hexes).filter(h=>!h.anomaly&&h.kind!=='throne'&&!enemyShipOwners(s,h.k,p).length&&(h.kind!=='home'||h.home===p)).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
+    chooseThen(s,p,'homecoming','Homecoming: choose where your Worldship arrives',opts); },
+  oruun:(s,p)=>{ ownedPlanets(s,p).forEach(x=>{ if(!x.throne){ x.res++; } }); log(s,`Every planet ${pname(s,p)} controls gains +1 resource.`,p); },
+});
+CHOICE_HANDLERS.cultivate=(s,p,v)=>{ if(!v) return; const [id,w]=v.split('|'); const pl=s.planets[id]; if(!pl||pl.owner!==p) return; if(w==='r') pl.res++; else pl.inf++; pl.cult=(pl.cult||0)+1; log(s,`${pname(s,p)} cultivates ${pl.name}: +1 ${w==='r'?'resource':'influence'}.`,p); };
+CHOICE_HANDLERS.homecoming=(s,p,k)=>{ const fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(!fl||!k) return; fl.hex=k; addUnit(s,p,'cruiser',k,null); addUnit(s,p,'cruiser',k,null); s.hexes[k].charted=true; log(s,`${pname(s,p)}'s Worldship arrives at ${hexLabel(s,k)} with 2 Cruisers.`,p); };
 CHOICE_HANDLERS.takeover=(s,p,pid)=>{ if(pid) capturePlanet(s,p,pid); };
 CHOICE_HANDLERS.skyfall=(s,p,pid)=>{ const pl=s.planets[pid]; for(let i=0;i<4;i++) addUnit(s,p,'troop',pl.hex,pid); };
 CHOICE_HANDLERS.devour=(s,p,k)=>{ const v=s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u)&&!isFighter(s,u)&&u.t!=='flagship').sort((a,b)=>(stat(s,b.o,b.t).cost||0)-(stat(s,a.o,a.t).cost||0)).slice(0,2);
@@ -3408,10 +3621,10 @@ function start(s){ advance(s); return s; }
 function payPreview(s,p,a){ const c=JSON.parse(JSON.stringify(s)); c._preview={p,pays:[]}; const saveLog=c.log.length; let err=null; try{ err=act(c,p,a); }catch(e){ err=e.message; } return err?{err,pays:[]}:{pays:c._preview.pays}; }
 
 return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, hexDist, newGame, start, act, advance, setAI,
-  stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus,
+  stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus, poolLimit, holdCalc, cargoOver,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveOf, rangeFrom, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, rangeFrom, worldshipAt, groundSpot, cultivateOpts, fxHas, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -3515,10 +3728,10 @@ function bestTarget(s,p){ let best=null; for(const k in s.hexes){ const e=evalTa
 
 function planMove(s,p,k){
   const P=s.players[p]; const h=s.hexes[k];
-  const movers=E.movableShips(s,p,k);
+  const allMovers=E.movableShips(s,p,k); const movers=allMovers.filter(u=>!E.isFighter(s,u)); const soloF=allMovers.filter(u=>E.isFighter(s,u));
   const foe=enemyStrengthAt(s,p,k);
   const contested = foe>0 || h.kind==='throne' || (h.kind==='home'&&h.home!==p);
-  let fleetLeft=P.cmd.fleet-E.fleetCount(s,p,k);
+  let fleetLeft=E.poolLimit(s,p,k)-E.fleetCount(s,p,k);
   // choose ships
   movers.sort((a,b)=>(E.stat(s,p,b.t).cap||0)-(E.stat(s,p,a.t).cap||0) || (E.stat(s,p,b.t).cost||0)-(E.stat(s,p,a.t).cost||0));
   let chosen=[];
@@ -3535,6 +3748,7 @@ function planMove(s,p,k){
   if(homeThreat){ const fromHome=chosen.filter(u=>u.hex===P.home); const stay=E.shipsOf(s,p,P.home).filter(u=>!E.isFighter(s,u)).length-fromHome.length;
     if(stay<1 && fromHome.length) chosen=chosen.filter(u=>u!==fromHome[fromHome.length-1]); }
   const ids=chosen.map(u=>u.id); const set=new Set(ids);
+  if(contested&&chosen.length) for(const f of soloF){ ids.push(f.id); set.add(f.id); }
   // cargo per origin
   const origins=[...new Set(chosen.map(u=>u.hex))];
   for(const o of origins){ let cap=chosen.filter(u=>u.hex===o).reduce((a,u)=>a+(E.stat(s,p,u.t).cap||0),0);
@@ -3549,7 +3763,7 @@ function planMove(s,p,k){
     const remainCap=E.capacityIn(s,p,o,set)+E.yardFighterBonus(s,p,o);
     const leftG=s.units.filter(u=>u.o===p&&u.hex===o&&!u.pl&&E.isGround(s,u)&&!set.has(u.id)).length;
     let mustTake=Math.max(0, fighters.length+leftG-remainCap);
-    for(const f of fighters){ if(cap<=0) break; if(mustTake>0||contested){ ids.push(f.id); set.add(f.id); cap--; mustTake--; } }
+    for(const f of fighters){ if(set.has(f.id)) continue; if(cap<=0) break; if(mustTake>0||contested){ ids.push(f.id); set.add(f.id); cap--; mustTake--; } }
   }
   let err=E.validateMove(s,p,k,ids);
   if(!err) return ids;
@@ -3575,8 +3789,9 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0;
   if(cnt('flagship')===0 && s.round>=3) tryAdd('flagship',1);
   if(E.hasTech(s,p,'annihilator') && cnt('bastion')<1) tryAdd('bastion',1);
   if(cnt('carrier')<3) tryAdd('carrier',1);
+  const UD=E.D.UNITS; if(E.V2(s)&&UD.dropship&&cnt('dropship')<(P.faction==='ravvik'?3:1)&&troopsHome>=2) tryAdd('dropship',1);
   while(guard++<20){ const r=E.rnd(s); let ok=false;
-    if(r<0.35) ok=tryAdd('dread',1); else if(r<0.55) ok=tryAdd('cruiser',1); else if(r<0.7) ok=tryAdd('troop',2); else if(r<0.85) ok=tryAdd('interceptor',2); else ok=tryAdd('escort',1);
+    if(E.V2(s)&&UD.lancer&&r<0.15) ok=tryAdd('lancer',1); else if(r<0.35) ok=tryAdd('dread',1); else if(r<0.55) ok=tryAdd('cruiser',1); else if(r<0.7) ok=tryAdd('troop',2); else if(r<0.85) ok=tryAdd('interceptor',2); else ok=tryAdd('escort',1);
     if(!ok){ if(!tryAdd('troop',2) && !tryAdd('interceptor',2) && !tryAdd('escort',1)) break; } }
   return items; }
 
@@ -3690,6 +3905,8 @@ function shipPath(g,t){
     case 'carrier': g.moveTo(0.95,0.15); g.lineTo(0.95,-0.15); g.lineTo(0.6,-0.5); g.lineTo(-0.9,-0.5); g.lineTo(-0.95,-0.3); g.lineTo(-0.95,0.3); g.lineTo(-0.9,0.5); g.lineTo(0.6,0.5); break;
     case 'dread': g.moveTo(1,0); g.lineTo(0.3,0.45); g.lineTo(-0.2,0.85); g.lineTo(-0.95,0.6); g.lineTo(-0.8,0); g.lineTo(-0.95,-0.6); g.lineTo(-0.2,-0.85); g.lineTo(0.3,-0.45); break;
     case 'flagship': g.moveTo(1,0); g.lineTo(0.55,0.22); g.lineTo(0.25,0.9); g.lineTo(0,0.4); g.lineTo(-0.5,0.95); g.lineTo(-0.55,0.35); g.lineTo(-1,0.2); g.lineTo(-1,-0.2); g.lineTo(-0.55,-0.35); g.lineTo(-0.5,-0.95); g.lineTo(0,-0.4); g.lineTo(0.25,-0.9); g.lineTo(0.55,-0.22); break;
+    case 'lancer': g.moveTo(1.1,0); g.lineTo(0.2,0.14); g.lineTo(-0.2,0.55); g.lineTo(-0.35,0.55); g.lineTo(-0.3,0.18); g.lineTo(-0.95,0.2); g.lineTo(-0.95,-0.2); g.lineTo(-0.3,-0.18); g.lineTo(-0.35,-0.55); g.lineTo(-0.2,-0.55); g.lineTo(0.2,-0.14); break;
+    case 'dropship': g.moveTo(0.8,0.3); g.lineTo(0.8,-0.3); g.lineTo(0.5,-0.55); g.lineTo(-0.85,-0.55); g.lineTo(-0.85,0.55); g.lineTo(0.5,0.55); break;
     case 'bastion': g.arc(0,0,0.8,0,7); break;
     case 'warden': for(let i=0;i<6;i++){ const a=i*Math.PI/3; g.lineTo(Math.cos(a)*0.85,Math.sin(a)*0.85);} break;
     default: g.arc(0,0,0.6,0,7);
@@ -3745,10 +3962,14 @@ const EMB = {
   tzarkhet:(c)=>`<path d="M50 10 L86 50 L50 90 L14 50Z" fill="none" stroke="${c}" stroke-width="5"/><path d="M26 50 Q50 24 74 50 Q50 76 26 50Z" fill="${c}"/><path d="M50 32 Q56 50 50 68 Q44 50 50 32Z" fill="#06200f"/>`,
   hesperine:(c)=>`<path d="M14 36 Q50 22 86 36 Q84 66 50 84 Q16 66 14 36Z" fill="${c}"/><path d="M26 46 Q34 38 44 46 Q34 52 26 46Z M56 46 Q66 38 74 46 Q66 52 56 46Z" fill="#1c1a14"/><path d="M40 66 Q50 72 60 66" stroke="#1c1a14" stroke-width="3" fill="none"/>`,
   brontar:(c)=>`<path d="M8 84 L34 30 L48 54 L62 20 L92 84Z" fill="${c}"/><path d="M62 20 L70 38 L56 36Z M34 30 L40 42 L30 40Z" fill="#fff" opacity=".4"/><path d="M8 84 H92" stroke="${c}" stroke-width="4"/>`,
+  ravvik:(c)=>`<path d="M50 8 L66 40 L56 40 L56 90 L44 90 L44 40 L34 40Z" fill="${c}"/><path d="M22 58 H78" stroke="${c}" stroke-width="7"/><path d="M50 14 L58 34 L42 34Z" fill="#fff" opacity=".35"/>`,
+  zhal:(c)=>`<path d="M50 54 Q30 18 6 22 Q26 40 30 64Z" fill="${c}"/><path d="M50 54 Q70 18 94 22 Q74 40 70 64Z" fill="${c}"/><path d="M50 40 L58 70 L50 86 L42 70Z" fill="${c}"/><circle cx="50" cy="58" r="4" fill="#000"/>`,
+  myrr:(c)=>`<ellipse cx="50" cy="52" rx="38" ry="15" fill="${c}"/><path d="M20 52 Q50 26 80 52" fill="none" stroke="#fff" stroke-width="3" opacity=".45"/><circle cx="22" cy="80" r="4" fill="${c}"/><circle cx="40" cy="86" r="3" fill="${c}"/><circle cx="74" cy="20" r="4" fill="${c}"/>`,
+  oruun:(c)=>`<path d="M50 90 Q20 60 30 28 Q50 8 70 28 Q80 60 50 90Z" fill="${c}"/><path d="M50 86 V30 M50 54 L36 42 M50 66 L64 52" stroke="#1c2410" stroke-width="3.5" fill="none"/>`,
   nhalvesh:(c)=>`<ellipse cx="50" cy="50" rx="40" ry="14" fill="none" stroke="${c}" stroke-width="5" transform="rotate(-20 50 50)"/><circle cx="50" cy="50" r="18" fill="#000" stroke="${c}" stroke-width="3"/><circle cx="50" cy="50" r="4" fill="${c}"/>`,
 };
 function emblem(fid,color,size){ const s=size||40; const u=asset('emb_'+fid);
-  if(u) return `<img src="${u}" class="emb" width="${s}" height="${s}" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px ${color}88,0 0 ${Math.round(s/4)}px ${color}44;vertical-align:middle" alt="">`; return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" class="emb"><defs><radialGradient id="eg${fid}${s}"><stop offset="0" stop-color="${color}" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#eg${fid}${s})"/>${EMB[fid](color)}</svg>`; }
+  if(u) return `<img src="${u}" class="emb" width="${s}" height="${s}" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 1.5px ${color}88,0 0 ${Math.round(s/4)}px ${color}44;vertical-align:middle" alt="">`; return `<svg viewBox="0 0 100 100" width="${s}" height="${s}" class="emb"><defs><radialGradient id="eg${fid}${s}"><stop offset="0" stop-color="${color}" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#eg${fid}${s})"/>${(EMB[fid]||EMB.solari)(color)}</svg>`; }
 
 
 // ---------- SPECIES PORTRAITS (SVG busts) ----------
@@ -3832,6 +4053,7 @@ const STYLE={solari:'sleek',velkari:'sleek',hesperine:'sleek',vrex:'organic',kaa
   nythal:'crystal',iridane:'crystal',aegis:'angular',tzarkhet:'angular',orrin:'angular',nhalvesh:'angular'};
 const ACCENT={solari:'#ffe7a3',velkari:'#ffffff',hesperine:'#c9b27a',vrex:'#ffb43a',kaastor:'#c8ff7a',thaliss:'#ff9fb0',kethari:'#ff6a20',brontar:'#ff7a2a',grell:'#ffd23f',cinder:'#ff3a1a',
   nythal:'#e6d0ff',iridane:'#ffffff',aegis:'#5fe3ff',tzarkhet:'#ffd23f',orrin:'#ffd25a',nhalvesh:'#c9a8ff'};
+try{ (NT_DATA.FACTIONS||[]).forEach(f=>{ if(f.shipStyle&&!STYLE[f.id]) STYLE[f.id]=f.shipStyle; if(f.accent&&!ACCENT[f.id]) ACCENT[f.id]=f.accent; }); }catch(e){}
 // ---- textures ----
 function panelTex(){ if(texs.panel) return texs.panel; const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
   g.fillStyle='#c4c4c4'; g.fillRect(0,0,256,256); let seed=7; const R=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
@@ -3882,10 +4104,12 @@ function design(t,L,E){
     case 'escort': L.hull.push(hullShape([[0.6,0],[0.3,0.06],[-0.1,0.09],[-0.35,0.14],[-0.45,0.1]],0.09)); L.hull.push(place(hullShape([[0.35,0],[0,0.05],[-0.3,0.05]],0.06),0,0.06,0));
       [1,-1].forEach(d=>{ L.dark.push(place(cyl(0.045,0.05,0.38,10),-0.12,0,d*0.17,0,0,Math.PI/2)); L.dark.push(place(cone(0.045,0.1,10),0.12,0,d*0.17,0,0,-Math.PI/2)); });
       turret(L,0.05,0.09,0,0.9,4); L.hull.push(place(hullShape([[0,0],[-0.15,0.02],[-0.22,0.14],[-0.18,0.02]],0.012,0.004),-0.18,0.08,0,Math.PI/2,0,0)); engine(L,E,-0.48,0,0,0.06); return {len:1.1,wid:0.36,top:0.12};
+    case 'lancer':
     case 'cruiser': L.hull.push(hullShape([[0.7,0],[0.45,0.07],[0.1,0.1],[-0.3,0.12],[-0.55,0.1]],0.11)); L.hull.push(place(hullShape([[0.4,0],[0.1,0.06],[-0.4,0.07]],0.07),-0.05,0.08,0));
       [1,-1].forEach(d=>{ L.hull.push(place(box(0.28,0.03,0.22),-0.12,0,d*0.2)); L.dark.push(place(cyl(0.035,0.035,0.2,8),-0.18,0,d*0.32,0,0,Math.PI/2)); });
       turret(L,0.32,0.11,0,1,2); turret(L,0.12,0.14,0,1,2); bridge(L,-0.25,0.13,0,1); greebles(L,-0.4,0.4,0.115,0.12,14,5);
       engine(L,E,-0.6,0,0.06,0.055); engine(L,E,-0.6,0,-0.06,0.055); engine(L,E,-0.6,0.07,0,0.045); return {len:1.3,wid:0.5,top:0.16};
+    case 'dropship':
     case 'carrier': L.hull.push(hullShape([[0.7,0],[0.62,0.18],[0.4,0.24],[-0.55,0.24],[-0.62,0.18]],0.14,0.02)); L.dark.push(place(box(1.1,0.012,0.2),0.02,0.09,0));
       for(let i=0;i<9;i++) L.glow.push(place(box(0.03,0.004,0.008),0.5-i*0.12,0.098,0)); L.dark.push(place(box(0.06,0.09,0.32),0.68,0,0));
       [1,-1].forEach(d=>{ L.hull.push(place(box(0.7,0.1,0.08),-0.05,-0.02,d*0.3)); for(let i=0;i<4;i++) L.dark.push(place(box(0.12,0.06,0.02),0.25-i*0.18,-0.02,d*0.345)); });
@@ -4056,7 +4280,9 @@ function oldShip(t,col){ const g=new THREE.Group(); const M=shipMat(col), Dk=dar
   switch(t){
     case 'interceptor': add(cone,M,0.05,0,0,0,0,-Math.PI/2,0.12,0.32,0.12); add(box,M,-0.05,0,0,0,0,0,0.12,0.02,0.34); eng(-0.13,0,0,0.04); break;
     case 'escort': add(cone,M,0.08,0,0,0,0,-Math.PI/2,0.13,0.46,0.13); add(box,Dk,-0.1,0,0,0,0,0,0.16,0.03,0.3); add(box,M,-0.1,0.05,0,0,0,0,0.12,0.1,0.02); eng(-0.18,0,0,0.05); break;
+    case 'lancer':
     case 'cruiser': add(box,M,0,0,0,0,0,0,0.6,0.1,0.14); add(cone,M,0.38,0,0,0,0,-Math.PI/2,0.09,0.18,0.09); add(box,Dk,-0.08,0,0,0,0,0,0.22,0.04,0.42); add(box,Dk,0.05,0.09,0,0,0,0,0.14,0.08,0.06); eng(-0.32,0,0.04,0.045); eng(-0.32,0,-0.04,0.045); break;
+    case 'dropship':
     case 'carrier': add(box,M,0,0,0,0,0,0,0.7,0.12,0.3); add(box,Dk,0.02,0.065,0,0,0,0,0.6,0.01,0.12); add(box,Dk,-0.05,0.12,0.11,0,0,0,0.12,0.12,0.06); add(cyl,Dk,-0.38,0,0.09,0,0,Math.PI/2,0.1,0.12,0.1); add(cyl,Dk,-0.38,0,-0.09,0,0,Math.PI/2,0.1,0.12,0.1); eng(-0.45,0,0.09,0.05); eng(-0.45,0,-0.09,0.05); break;
     case 'dread': { const sh=geo('wedge',()=>{ const s=new THREE.Shape(); s.moveTo(0.55,0); s.lineTo(-0.4,0.28); s.lineTo(-0.48,0); s.lineTo(-0.4,-0.28); s.closePath(); const e=new THREE.ExtrudeGeometry(s,{depth:0.14,bevelEnabled:true,bevelSize:0.02,bevelThickness:0.02,bevelSegments:1}); e.rotateX(Math.PI/2); e.translate(0,0.07,0); return e; });
       add(sh,M,0,0,0); [[0.15,0],[-0.08,0.1],[-0.08,-0.1]].forEach(([x,z])=>{ add(cyl,Dk,x,0.11,z,0,0,0,0.08,0.06,0.08); add(box,Dk,x+0.07,0.12,z,0,0,0,0.12,0.02,0.02); }); add(box,Dk,-0.25,0.15,0,0,0,0,0.12,0.14,0.08); eng(-0.5,0,0.12,0.06); eng(-0.5,0,-0.12,0.06); eng(-0.5,0,0,0.06); break; }
@@ -4295,7 +4521,7 @@ return {supported, init, sync, frame, setShipStyle, setPlanetStyle, setLook, loo
 // (directly over the Wi-Fi when you share one, or through a relay if needed).
 const NET = (function(){
 const MAIN_PREFIX='aurelion-v2-room-', TEST_PREFIX='aurelion-test-room-';
-const PREFIX=(typeof window!=='undefined'&&window.NT_TEST)?TEST_PREFIX:MAIN_PREFIX; // the TEST build hosts its own rooms; any build can join them by code
+const PREFIX=(typeof window!=='undefined'&&window.NT_TEST)?TEST_PREFIX:MAIN_PREFIX; // only the TEST build hosts TEST rooms; any build can join them by code
 function supported(){ return typeof RTCPeerConnection!=='undefined' && typeof Peer!=='undefined'; }
 function newCode(){ return String(10000+Math.floor(Math.random()*90000)); }
 const MAX_SPECT=12;
@@ -4357,8 +4583,11 @@ host.close=function(){ try{ host.peer&&host.peer.destroy(); }catch(e){} };
 // ---- GUEST ----
 const guest={ peer:null, conn:null, seat:null, role:null, onMsg:null, onChange:null, open:false };
 // join by code: try this build's rooms first, then the other build's (so a browser player can join a game hosted on the TEST app)
+// Any build can join any room: the site's players join TEST games hosted from the TEST app with the same code.
+// Only the TEST app hosts TEST rooms (PREFIX above). guest.rules tells the lobby which species to offer.
 guest.join=function(code,name){ const order=guest.prefix?[guest.prefix,guest.prefix===MAIN_PREFIX?TEST_PREFIX:MAIN_PREFIX]:[PREFIX,PREFIX===MAIN_PREFIX?TEST_PREFIX:MAIN_PREFIX];
-  return guest.join1(code,name,order[0]).then(m=>{ guest.prefix=order[0]; return m; },e=>{ if(!/No game found/.test(e.message)) throw e; return guest.join1(code,name,order[1]).then(m=>{ guest.prefix=order[1]; return m; }); }); };
+  const ok=pr=>m=>{ guest.prefix=pr; guest.rules=pr===TEST_PREFIX?'v2':'v1'; return m; };
+  return guest.join1(code,name,order[0]).then(ok(order[0]),e=>{ if(!/No game found/.test(e.message)) throw e; return guest.join1(code,name,order[1]).then(ok(order[1])); }); };
 guest.join1=function(code,name,prefix){ code=String(code||'').replace(/\D/g,''); guest.code=code; guest.name=name; try{ guest.peer&&guest.peer.destroy(); }catch(e){} return new Promise((res,rej)=>{
   if(code.length!==5) return rej(new Error('Room codes have 5 digits'));
   const pr=new Peer(peerOpts()); guest.peer=pr; let done=false, stage='server';
@@ -4403,7 +4632,21 @@ const CODEX = [
 <li>Build Barracks during production (2 resources, on a planet you hold in that system) or with Foundry.</li>
 <li>Capturing a planet destroys the Barracks on it. Muster and Rapid Deployment place Troops at your Barracks.</li></ul>
 <h4>Trading planet output</h4>
-<ul><li>In the trade screen you can give or ask for <b>resources</b> and <b>influence</b>. The giver exhausts their planets, and the receiver can spend it <b>this round only</b>, on anything that costs resources or influence.</li></ul>`},
+<ul><li>In the trade screen you can give or ask for <b>resources</b> and <b>influence</b>. The giver exhausts their planets, and the receiver can spend it <b>this round only</b>, on anything that costs resources or influence.</li></ul><h4>Fleet pool</h4>
+<ul><li>Everyone starts with a <b>fleet pool of 4</b>.</li>
+<li>In a system where you have a <b>Barracks, Bulwark or Shipyard</b> on a planet you control, your fleet pool there is <b>1 higher</b>.</li>
+<li><b>Dropships</b> don't count against the fleet pool. Interceptors flying without a Carrier (Afterburner Wings) count as <b>1 slot for every 2</b>.</li></ul>
+<h4>New ships and technology</h4>
+<ul><li><b>Lancer</b> (cost 3, hits on 6, move 2, limit 4): rolls 1 extra die in the first round of every space battle.</li>
+<li><b>Dropship</b> (cost 2, hits on 9, move 2, limit 4): carries 4 Troops or Walkers, never Interceptors. Troops invading where you have a Dropship get +1 in the first round of ground combat.</li>
+<li><b>Assault Bays</b> (Drive tech): your Carriers get +2 capacity for Troops and Walkers only.</li>
+<li><b>Afterburner Wings</b>: Interceptors get move 1 and can fly on their own. The Zhal start with it; the Vrex and Velkari can research it.</li></ul>
+<h4>Four new species</h4>
+<ul><li><b>Ravvik Warhost</b> (Invader): stronger Troops, and captured Shipyards, Bulwarks and Barracks become theirs.</li>
+<li><b>Zhal Corsairs</b> (Raider): fast Interceptors, can retreat even when defending, and plunder a trade good from every battle they win.</li>
+<li><b>Myrr Wayfarers</b> (Nomad): their Flagship, the Worldship, starts in play and builds up to 3 units wherever it goes.</li>
+<li><b>Oruun Seedkeepers</b> (Builder): each status phase they permanently improve one of their planets.</li></ul>
+`},
 {id:'galaxy', title:'The Sundering: History of the Galaxy', body:'__GALAXY__'},
 {id:'round', title:'The Game Round', body:`
 <p>Each round has up to four phases:</p>
@@ -4617,14 +4860,17 @@ function titleAnim(){ const c=$('#titleCanvas'); const g=c.getContext('2d'); con
 
 // ---------- SETUP ----------
 const setup={n:4, vp:10, seats:[]};
-function initSeats(){ const facs=D.FACTIONS.map(f=>f.id); const sh=[...facs].sort(()=>Math.random()-0.5);
+// species on offer: the four TEST species only appear in TEST-rules games (TEST app, or a site player in a TEST room)
+function rulesNow(){ if(G.s&&G.s.cfg) return G.s.cfg.rules; if(G.mode==='guest'&&typeof NET!=='undefined'&&NET.guest&&NET.guest.rules) return NET.guest.rules; return RULES; }
+function FACS(){ const v2=rulesNow()==='v2'; return D.FACTIONS.filter(f=>!f.v2||v2); }
+function initSeats(){ const facs=FACS().map(f=>f.id); const sh=[...facs].sort(()=>Math.random()-0.5);
   setup.seats=Array.from({length:10},(_,i)=>({type:i===0?'human':'ai', faction:sh[i], name:''})); }
 function renderSetup(){ const b=$('#setupBody');
   b.innerHTML=`<div class="card col"><div class="disp small gold">PLAYERS</div><div class="chips">${[2,3,4,5,6,7,8,9,10].map(n=>`<button class="chip ${setup.n===n?'on':''}" data-n="${n}">${n}</button>`).join('')}</div><div class="tiny dim" style="margin-top:4px">${setup.n<=6?'Standard galaxy (37 systems).':'Large galaxy (61 systems) for '+setup.n+' players.'+(setup.n>=9?' Adds the Vanguard and Accord mandates so everyone gets one.':'')}</div>
    <div class="disp small gold" style="margin-top:6px">GAME LENGTH</div><div class="chips">${[[8,'Skirmish'],[10,'Standard'],[12,'Grand'],[14,'Epic']].map(([n,l])=>`<button class="chip ${setup.vp===n?'on':''}" data-vp="${n}">${l} · ${n} VP</button>`).join('')}</div>
    <div class="tiny dim">${{8:'About 45–60 min with 4 players.',10:'About 75–100 min with 4 players.',12:'About 1.5–2 hr with 4 players.',14:'About 2–3 hr with 4 players.'}[setup.vp]} Same depth at every length. Only the point goal changes.</div></div>
    ${setup.seats.slice(0,setup.n).map((st,i)=>{ const f=NT.FAC[st.faction]; return `<div class="card seat"><div data-fac="${i}" style="cursor:pointer">${ART.portrait(f,52)}</div><div class="col" style="gap:6px">
-     <div class="row"><select data-fs="${i}">${D.FACTIONS.map(x=>`<option value="${x.id}" ${x.id===st.faction?'selected':''}>${x.name}</option>`).join('')}</select><button class="btn sm" data-browse="${i}">Cards</button></div>
+     <div class="row"><select data-fs="${i}">${FACS().map(x=>`<option value="${x.id}" ${x.id===st.faction?'selected':''}>${x.name}</option>`).join('')}</select><button class="btn sm" data-browse="${i}">Cards</button></div>
      <div class="row"><input data-nm="${i}" placeholder="${f.short}" value="${esc(st.name)}" maxlength="14"><select data-ty="${i}" style="max-width:120px"><option value="human" ${st.type==='human'?'selected':''}>Human</option><option value="ai" ${st.type==='ai'?'selected':''}>AI</option><option value="lan" ${st.type==='lan'?'selected':''}>Remote player</option></select></div>
      <div class="tiny dim"><b style="color:${f.color}">${f.role}</b> · ${stars(f.difficulty)} · <i>${esc(f.tagline)}</i></div></div></div>`; }).join('')}
    <div class="tiny dim">Tap a portrait or <b>Cards</b> to flip through the species cards and pick one. Each card links to its full dossier. Seats set to <b>Remote player</b> join from other devices on your Wi-Fi.</div>`;
@@ -4645,7 +4891,7 @@ document.addEventListener('change',e=>{ if(G.screen!=='setup') return; const t=e
 document.addEventListener('input',e=>{ const t=e.target; if(t.dataset.nm!==undefined) setup.seats[+t.dataset.nm].name=t.value; });
 const md=t=>esc(t).replace(/\*(.+?)\*/g,'<i>$1</i>');
 const stars=n=>'<span class="gold">'+'★'.repeat(n)+'</span><span class="dim">'+'★'.repeat(3-n)+'</span>';
-function speciesTechHTML(f){ const mine=D.TECHS.filter(t=>t.faction===f.id); const lock=NT.lockedTechs(f.id);
+function speciesTechHTML(f){ const mine=D.TECHS.filter(t=>t.faction===f.id&&(!t.v2||rulesNow()==='v2')); const lock=NT.lockedTechs(f.id);
   const req=t=>Object.keys(t.req).length?'Needs '+Object.entries(t.req).map(([c,n])=>`<span style="color:${D.COLORS[c]}">${n} ${D.COLOR_NAMES[c]}</span>`).join(', '):'No prerequisites';
   const row=t=>`<div class="card" style="margin-bottom:6px;border-left:3px solid ${D.COLORS[t.c]}"><div class="row"><b class="grow">${esc(t.name)}${t.unit?' ◆':''}</b><span class="tiny" style="color:${D.COLORS[t.c]}">${D.COLOR_NAMES[t.c]}</span></div><div class="small dim">${esc(t.desc)}</div><div class="tiny dim">${req(t)}${t.replaces?' · replaces '+esc(NT.TECH[t.replaces].name):''}</div></div>`;
   const secs=(D.SSECRETS||[]).filter(o=>o.species===f.id);
@@ -4699,7 +4945,7 @@ function tcFront(f,taken){ const ft=ftechOf(f);
     <div class="tc-type"><span>${esc(f.role)}</span><span>${stars(f.difficulty)}</span></div>
     <div class="tc-text"><p><b>${esc(f.ability)}.</b> ${esc(f.abilityDesc)}</p><p><b>${esc(f.ability2)}.</b> ${esc(f.ability2Desc)}</p><p class="tc-flav">“${esc(f.tagline)}”</p></div>
     <div class="tc-foot"><span>⬢ ${f.home.reduce((a,h)=>a+h.res,0)} · ✦ ${f.home.reduce((a,h)=>a+h.inf,0)} · 📦 ${f.comm}</span><span>Tap to flip ↻</span></div></div>`; }
-function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||[3,3,3,3,3];
+function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||f.ratings||[3,3,3,3,3];
   return `<div class="tc-face tc-back" style="--fc:${f.color}">
     <div class="tc-top"><div class="tc-name">${esc(f.short)}</div>${ART.emblem(f.id,f.color,30)}</div>
     ${ART.asset('flag_'+f.id)?`<div class="tc-flag"><img src="${ART.asset('flag_'+f.id)}" alt=""><div class="tiny"><b>${esc(f.flag.name)}</b> · ${esc(flagAbility(f)||flagStats(f))}</div></div>`:''}
@@ -4708,7 +4954,7 @@ function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||[3,3,3,3,3];
     <div class="tc-text small"><p><b style="color:#ff8a80">${esc(f.weakness)}.</b> ${esc(f.weaknessDesc)}</p><p><b style="color:${D.COLORS[ft.c]}">✦ ${esc(ft.name)}.</b> ${esc(ft.desc)}</p><p><b style="color:#ffe7a3">Legacy: ${esc(f.legacy)}.</b> ${esc(f.legacyDesc)}</p></div>
     <div class="tc-foot"><button class="btn sm" data-dossier="${f.id}">Full dossier</button><span>Tap to flip ↻</span></div></div>`; }
 function speciesBrowser(onPick, taken, startId, title, pickVerb){
-  const list=D.FACTIONS; let idx=Math.max(0,list.findIndex(f=>f.id===startId));
+  const list=FACS(); let idx=Math.max(0,list.findIndex(f=>f.id===startId));
   const ov=document.createElement('div'); ov.className='tcpick';
   ov.innerHTML=`<div class="tc-head"><button class="btn sm ghost" data-x>✕</button><div class="grow"><div class="disp small gold">${esc(title||'THE SIXTEEN SPECIES')}</div><div class="tiny dim">Swipe to browse · tap a card to flip it</div></div><b class="tc-count"></b></div>
     <div class="tc-scroller">${list.map(f=>`<div class="tc-slot"><div class="tc-card" data-fid="${f.id}">${tcFront(f,taken&&taken.includes(f.id))}${tcBack(f)}</div></div>`).join('')}</div>
@@ -4879,7 +5125,7 @@ const FLEET_CLASSES=[['interceptor','Interceptor'],['escort','Escort'],['cruiser
 function groundSlots(f){ const fl=fleetOf(f.id);
   return [['troop','Troops'],['walker','Walker']].map(([k,l])=>{ const own=fl[k]&&ART.asset(fl[k]); const a=own||ART.asset('unit_'+k);
     return `<div class="fslot" style="--fc:${f.color}">${a?`<img src="${a}" alt="${l}" style="${own?'':'opacity:.55;filter:grayscale(.6) drop-shadow(0 6px 10px #000)'}">`:''}<div class="fcls">${l}${own?'':' · standard'}</div></div>`; }).join(''); }
-const UNIT_ORDER=['flagship','bastion','dread','carrier','cruiser','escort','interceptor','troop','walker','shipyard','barracks','bulwark'];
+const UNIT_ORDER=['flagship','bastion','dread','lancer','carrier','dropship','cruiser','escort','interceptor','troop','walker','shipyard','barracks','bulwark'];
 function unitChips(counts,color,fid){ return Object.entries(counts||{}).sort((a,b)=>UNIT_ORDER.indexOf(a[0])-UNIT_ORDER.indexOf(b[0])).map(([t,n])=>{ const nm=(t==='flagship'&&fid&&NT.FAC[fid])?NT.FAC[fid].flag.name:(U[t]?U[t].name:t);
   return `<div class="uchip" style="--fc:${color}"><img src="${iconURL(t,color)}"><span class="grow">${esc(nm)}</span><b>×${n}</b></div>`; }).join(''); }
 function iconKey(color){ color=color||'#9fb4ff';
@@ -5253,13 +5499,13 @@ function renderActionMenu(p){ const s=G.s; const P=s.players[p];
 function stepper(key,val,max){ return `<div class="stepper"><button data-st="${key}" data-d="-1" ${val<=0?'disabled':''}>−</button><b>${val}</b><button data-st="${key}" data-d="1" ${val>=max?'disabled':''}>+</button></div>`; }
 function moveModel(p,hex){ const s=G.s; const k=hex||s.await.hex; const movers=NT.movableShips(s,p,k); const origins={};
   for(const u of movers){ const o=(origins[u.hex]=origins[u.hex]||{ships:{},cargo:{}}); (o.ships[u.t]=o.ships[u.t]||[]).push(u); }
-  for(const o in origins){ const cargo=s.units.filter(u=>u.o===p&&u.hex===o&&(NT.isFighter(s,u)||NT.isGround(s,u))&&(!u.pl||s.planets[u.pl].owner===p)); cargo.sort((a,b)=>(a.pl?1:0)-(b.pl?1:0)); for(const u of cargo) (origins[o].cargo[u.t]=origins[o].cargo[u.t]||[]).push(u); }
+  const mvIds=new Set(movers.map(u=>u.id)); for(const o in origins){ const cargo=s.units.filter(u=>u.o===p&&u.hex===o&&!mvIds.has(u.id)&&(NT.isFighter(s,u)||NT.isGround(s,u))&&(!u.pl||s.planets[u.pl].owner===p)); cargo.sort((a,b)=>(a.pl?1:0)-(b.pl?1:0)); for(const u of cargo) (origins[o].cargo[u.t]=origins[o].cargo[u.t]||[]).push(u); }
   return origins; }
 // sensible starting selection: every ship that can reach, plus as much cargo as fits (troops first if there is something to invade)
 function preselectMove(p,k,fill){ const s=G.s; if(G.mvHex===k&&!fill) return; G.mvHex=k; G.mv={}; if(!fill) return; const om=moveModel(p,k); const inv=NT.invadablePlanets(s,p,k).length>0;
-  let room=s.players[p].cmd.fleet-NT.fleetCount(s,p,k); // never select more ships than the fleet pool allows at the target
+  let room=NT.poolLimit(s,p,k)-NT.fleetCount(s,p,k); const pc=t=>{ const st=NT.stat(s,p,t); return st.fighter||st.nopool?0:1; }; // never select more ships than the fleet pool allows at the target
   const rank=t=>(NT.stat(s,p,t).cap||0)*100+(NT.stat(s,p,t).cost||0);
-  for(const o in om){ const sel=G.mv[o]={}; let cap=0; for(const t of Object.keys(om[o].ships).sort((a,b)=>rank(b)-rank(a))){ const n=Math.max(0,Math.min(om[o].ships[t].length,room)); if(n){ sel[t]=n; room-=n; cap+=n*(NT.stat(s,p,t).cap||0); } }
+  for(const o in om){ const sel=G.mv[o]={}; let cap=0; for(const t of Object.keys(om[o].ships).sort((a,b)=>rank(b)-rank(a))){ const n=Math.max(0,Math.min(om[o].ships[t].length,pc(t)?room:99)); if(n){ sel[t]=n; room-=n*pc(t); cap+=n*(NT.stat(s,p,t).cap||0); } }
     const order=inv?['troop','walker','interceptor']:['interceptor','troop','walker'];
     for(const t of order){ const pool=(om[o].cargo[t]||[]).filter(u=>!u.pl); const n=Math.min(pool.length,cap); if(n>0){ sel[t]=n; cap-=n; } } } }
 function moveIds(p,hex){ const om=moveModel(p,hex); const ids=[]; for(const o in G.mv){ const sel=G.mv[o]; const m=om[o]; if(!m) continue; for(const t in sel){ const n=sel[t]; const pool=(m.ships[t]||m.cargo[t]||[]); for(let i=0;i<n&&i<pool.length;i++) ids.push(pool[i].id); } } return ids; }
@@ -5267,7 +5513,7 @@ function renderMove(p){ const s=G.s; const k=s.await.hex; preselectMove(p,k); co
   const allBtn=`<button class="btn sm" data-a="mvAll" style="margin-bottom:4px">Select all that can reach</button>`;
   return `<p class="prompt">Move into ${esc(NT.hexLabel(s,k))}</p>${allBtn}${b.html}<div class="row"><button class="btn ghost grow" data-a="moveNone">Move nothing</button><button class="btn gold grow" data-a="moveGo" ${b.err?'disabled':''}>Move ${b.n?b.n+' unit'+(b.n>1?'s':''):''}</button></div>`; }
 function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[p];
-  let html=`<div class="small dim">Fleet pool ${P.cmd.fleet} · already there: ${NT.fleetCount(s,p,k)}</div>`;
+  let html=`<div class="small dim">Fleet pool ${NT.poolLimit(s,p,k)}${NT.poolLimit(s,p,k)>P.cmd.fleet?' (+1 near your buildings)':''} · already there: ${NT.fleetCount(s,p,k)}</div>`;
   if(!Object.keys(om).length) html+=`<p class="small">No ships can reach this system. You may still continue (to produce, for example).</p>`;
   for(const o in om){ const sel=G.mv[o]=G.mv[o]||{}; let cap=0; for(const t in om[o].ships) cap+=(sel[t]||0)*(NT.stat(s,p,t).cap||0); let used=0; for(const t in om[o].cargo) used+=sel[t]||0;
     html+=`<div class="card" style="margin-top:8px"><div class="row"><b class="grow">${esc(NT.hexLabel(s,o))}</b><button class="btn sm" data-all="${o}">All</button></div>`;
@@ -5298,7 +5544,7 @@ function renderProduce(p){ const s=G.s; const k=s.await.hex; const b=prodBody(p,
 function secCost(m){ return m&&m.cost?` <i>(costs ${NT.secCostText(m.cost)}, or 1 strategy token)</i>`:''; }
 function prodBody(p,k){ const s=G.s; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k);
   const v2=NT.V2(s); const hasB=v2&&s.units.some(u=>u.o===p&&u.hex===k&&u.t==='barracks');
-  const types=[...(v2?['barracks']:[]),'troop','walker','interceptor','escort','cruiser','carrier','dread','flagship','bastion'].filter(t=>t!=='bastion'||NT.hasTech(s,p,'annihilator')).filter(t=>t!=='barracks'||!s.hexes[k].planets.every(id=>s.planets[id].owner!==p||s.units.some(u=>u.pl===id&&u.t==='barracks')));
+  const types=[...(v2?['barracks']:[]),'troop','walker','interceptor','escort','cruiser',...(v2&&NT.D.UNITS.dropship?['dropship']:[]),...(v2&&NT.D.UNITS.lancer?['lancer']:[]),'carrier','dread','flagship','bastion'].filter(t=>t!=='bastion'||NT.hasTech(s,p,'annihilator')).filter(t=>t!=='barracks'||!s.hexes[k].planets.every(id=>s.planets[id].owner!==p||s.units.some(u=>u.pl===id&&u.t==='barracks')));
   const {cost,count}=NT.prodCost(s,p,G.prod); const err=count?NT.validateProduce(s,p,k,G.prod):null;
   let html=`<div class="row wrap small"><span class="pill">Units ${count}/${cap}</span><span class="pill gold">Cost ${cost} / ${NT.avail(s,p,'res')} ⬢</span><button class="btn sm" data-a="prodSuggest">Suggest</button></div>`;
   for(const t of types){ const st=NT.stat(s,p,t); const per=st.per||1; const cur=G.prod[t]||0; const have=s.units.filter(u=>u.o===p&&u.t===t).length;
@@ -5337,12 +5583,12 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='prodSuggest'){ G.prod=NT_AI.planProduce(s,p,(s.await&&s.await.kind==='produce')?s.await.hex:G.actHex); renderSheet(); }
   });
   b.querySelectorAll('[data-all]').forEach(x=>x.onclick=()=>{ const o=x.dataset.all; const p=activeLocal(); const tgt=G.mvHex||(s.await&&s.await.hex); const om=moveModel(p,tgt); if(!om[o]) return; const sel=G.mv[o]={}; let cap=0;
-    let room=s.players[p].cmd.fleet-NT.fleetCount(s,p,tgt); for(const k in G.mv){ if(k===o) continue; for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) room-=G.mv[k][t]; }
+    const pc=t=>{ const st=NT.stat(s,p,t); return st.fighter||st.nopool?0:1; }; let room=NT.poolLimit(s,p,tgt)-NT.fleetCount(s,p,tgt); for(const k in G.mv){ if(k===o) continue; for(const t in G.mv[k]) if(om[k]&&om[k].ships[t]) room-=G.mv[k][t]*pc(t); }
     const order=Object.keys(om[o].ships).sort((a,b)=>(NT.stat(s,p,b).cap||0)-(NT.stat(s,p,a).cap||0)||(NT.stat(s,p,b).cost||0)-(NT.stat(s,p,a).cost||0));
-    for(const t of order){ const n=Math.max(0,Math.min(om[o].ships[t].length,room)); sel[t]=n; room-=n; cap+=n*(NT.stat(s,p,t).cap||0);} const selIds=new Set(); for(const t in sel){ (om[o].ships[t]||[]).slice(0,sel[t]).forEach(u=>selIds.add(u.id)); }
+    for(const t of order){ const n=Math.max(0,Math.min(om[o].ships[t].length,pc(t)?room:99)); sel[t]=n; room-=n*pc(t); cap+=n*(NT.stat(s,p,t).cap||0);} const selIds=new Set(); for(const t in sel){ (om[o].ships[t]||[]).slice(0,sel[t]).forEach(u=>selIds.add(u.id)); }
     const spaceCargo=s.units.filter(u=>u.o===p&&u.hex===o&&!u.pl&&(NT.isFighter(s,u)||NT.isGround(s,u)));
     let must=Math.max(0,spaceCargo.length-(NT.capacityIn(s,p,o,selIds)+NT.yardFighterBonus(s,p,o)));
-    const fF=(om[o].cargo.interceptor||[]).length; const takeF=Math.min(cap,must,fF); sel.interceptor=takeF; cap-=takeF; must-=takeF;
+    const fF=(om[o].cargo.interceptor||[]).length; const takeF=Math.min(cap,must,fF); sel.interceptor=(sel.interceptor||0)+takeF; cap-=takeF; must-=takeF;
     for(const t of ['troop','walker']){ if(!om[o].cargo[t]) continue; const n=Math.min(cap,om[o].cargo[t].length-(t==='troop'&&o===s.players[p].home?1:0)); sel[t]=Math.max(0,n); cap-=sel[t]; }
     if(fF>takeF){ const n=Math.min(cap,fF-takeF); sel.interceptor+=n; cap-=n; }
     renderSheet(); });
@@ -5469,9 +5715,9 @@ document.addEventListener('click',e=>{ const c=e.target.closest('[data-cdx]'); i
 function codexHTML(){ return (ART.asset('bg_galaxy')?`<div style="height:140px;border-radius:14px;margin-bottom:10px;background:linear-gradient(0deg,#05070f,transparent 60%),url(${ART.asset('bg_galaxy')}) center/cover"></div>`:'')+CODEX.filter(c=>!c.test||window.NT_TEST||(G.s&&NT.V2(G.s))).map(c=>{ let body=c.body;
   if(body==='__MANDATES__') body=D.MANDATES.filter(m=>m.rules===(G.s?(NT.V2(G.s)?'v2':'v1'):RULES)).map(m=>`<div class="row" style="align-items:flex-start;margin-bottom:10px">${ART.mandateArt(m,52)}<div><b style="color:${m.color}">${m.n}. ${m.name}${m.big?` <span class="tiny dim">(${m.big===true?'9–10':m.big+'+'} players only)</span>`:''}</b><div class="small"><b>Primary:</b> ${m.primary}</div><div class="small dim"><b>Secondary:</b> ${m.secondary}${secCost(m)}</div></div></div>`).join('');
   if(body==='__KEY__') body=iconKey(); if(body==='__UNITS__') body=`<table class="ut"><tr><th>Unit</th><th>Cost</th><th>Hit</th><th>Move</th><th>Cap</th></tr>${['interceptor','escort','cruiser','carrier','dread','bastion','flagship','troop','walker','shipyard','bulwark'].map(t=>{ const u=U[t]; const ph=ART.unitPhoto(t); return `<tr><td><div class="row">${ph?`<img src="${ph}" style="width:56px;height:42px;object-fit:contain">`:`<img src="${iconURL(t,'#9fb4ff')}" style="width:30px;height:30px">`}<b>${u.name}</b></div></td><td>${u.cost!=null?u.cost+(u.per>1?'/'+u.per:''):'—'}</td><td>${u.combat?u.combat+(u.dice>1?'×'+u.dice:''):u.ground?u.ground+' (gnd)':u.cannon?'cannon '+u.cannon[0]:'—'}</td><td>${u.move!=null?u.move:'—'}</td><td>${u.cap||'—'}</td></tr><tr><td colspan="5" class="tiny dim" style="text-align:left">${u.desc.replace(/ ?Sustain Damage[^.]*\./,'')}${u.sustain?' <b>Sustain Damage.</b>':''}${u.flak?` Flak ${u.flak[0]}×${u.flak[1]}.`:''}${u.bombard?` Bombard ${u.bombard[0]}×${u.bombard[1]}.`:''}</td></tr>`; }).join('')}</table>`;
-  if(body==='__FACTIONS__') body=`<p class="small">Sixteen species contend for the Throne. Each has two abilities, a weakness, a unique species technology, a flagship and a once-per-game Legacy power. Tap one for its full dossier.</p><button class="btn gold" data-deck style="width:100%;margin-bottom:10px">Flip through the species cards</button>`+D.FACTIONS.map(f=>`<div class="card" data-cdx="${f.id}" style="margin-bottom:8px;cursor:pointer"><div class="row">${ART.portrait(f,54)}<div class="grow"><b style="color:${f.color}">${f.name}</b><div class="tiny dim">${f.role} · ${stars(f.difficulty)}</div><div class="small" style="font-style:italic">${esc(f.tagline)}</div></div></div></div>`).join('');
+  if(body==='__FACTIONS__') body=`<p class="small">${FACS().length===16?'Sixteen':FACS().length} species contend for the Throne. Each has two abilities, a weakness, a unique species technology, a flagship and a once-per-game Legacy power. Tap one for its full dossier.</p><button class="btn gold" data-deck style="width:100%;margin-bottom:10px">Flip through the species cards</button>`+FACS().map(f=>`<div class="card" data-cdx="${f.id}" style="margin-bottom:8px;cursor:pointer"><div class="row">${ART.portrait(f,54)}<div class="grow"><b style="color:${f.color}">${f.name}</b><div class="tiny dim">${f.role} · ${stars(f.difficulty)}</div><div class="small" style="font-style:italic">${esc(f.tagline)}</div></div></div></div>`).join('');
   if(body==='__GALAXY__') body=D.LORE.galaxy.map(p=>`<p>${md(p)}</p>`).join('');
-  if(body==='__SPTECH__') body='<p class="small dim">Tap a species to see its four species technologies, two signature upgrades (◆), locked techs and secret objectives.</p>'+D.FACTIONS.map(f=>`<details style="margin-bottom:6px"><summary style="color:${f.color};cursor:pointer"><b>${esc(f.name)}</b></summary><div style="margin-top:6px">${speciesTechHTML(f)}</div></details>`).join('');
+  if(body==='__SPTECH__') body='<p class="small dim">Tap a species to see its four species technologies, two signature upgrades (◆), locked techs and secret objectives.</p>'+FACS().map(f=>`<details style="margin-bottom:6px"><summary style="color:${f.color};cursor:pointer"><b>${esc(f.name)}</b></summary><div style="margin-top:6px">${speciesTechHTML(f)}</div></details>`).join('');
   if(body==='__TECHS__') body=D.TECHS.filter(t=>!t.faction).map(t=>`<div class="small" style="margin-bottom:6px"><b style="color:${D.COLORS[t.c]}">${t.name}${t.unit?' ◆':''}</b> <span class="tiny dim">${Object.keys(t.req).length?Object.entries(t.req).map(([c,n])=>n+c).join(' '):'—'}</span><div class="dim">${t.desc}</div></div>`).join('');
   if(body==='__OBJS__') body='<h4>Stage I (1 VP)</h4>'+D.OBJ1.map(o=>`<div class="small"><b>${o.name}</b>: ${o.text}</div>`).join('')+'<h4>Stage II (2 VP)</h4>'+D.OBJ2.map(o=>`<div class="small"><b>${o.name}</b>: ${o.text}</div>`).join('')+'<h4>Secret (1 VP)</h4>'+D.SECRETS.map(o=>`<div class="small"><b>${o.name}</b>: ${o.text}</div>`).join('');
   if(body==='__CARDS__') body='<h4>Action cards</h4><div class="actgrid">'+D.ACTIONS.map(a=>`<div class="actcx">${ART.asset('act_'+a.id)?`<div class="actimg" style="background-image:url(${ART.asset('act_'+a.id)})"></div>`:''}<div class="small"><b>${a.name}</b> ×${a.n}</div><div class="tiny dim">${a.text}</div></div>`).join('')+'</div>'+'<h4>Council edicts</h4>'+D.EDICTS.map(e=>`<div class="small"><b>${e.name}</b> (${e.type}) — For: ${e.forT}${e.againstT?' · Against: '+e.againstT:''}</div>`).join('')+'<h4>Discoveries</h4>'+D.DISCOVERIES.map(d=>`<div class="small"><b>${d.name}</b> ×${d.n}: ${d.text}</div>`).join('');
@@ -5480,7 +5726,7 @@ function codexHTML(){ return (ART.asset('bg_galaxy')?`<div style="height:140px;b
 // ---------- ONLINE / LAN (5-digit room codes) ----------
 // ---------- OPEN LOBBY: seats appear as people join (up to 10; the 11th joins as a spectator) ----------
 const MAX_SEATS=10;
-function freeFaction(pl){ const used=new Set(pl.map(p=>p.faction)); const free=D.FACTIONS.map(f=>f.id).filter(id=>!used.has(id)); return free[(Math.random()*free.length)|0]||D.FACTIONS[0].id; }
+function freeFaction(pl){ const used=new Set(pl.map(p=>p.faction)); const free=FACS().map(f=>f.id).filter(id=>!used.has(id)); return free[(Math.random()*free.length)|0]||D.FACTIONS[0].id; }
 function openOnlineLobby(){ const f=freeFaction([]); G.openLobby=true; G.pendingPlayers=[{name:(setup.seats[0]&&setup.seats[0].name)||NT.FAC[f].short, faction:f, ai:false, net:false}]; openHostLobby(); }
 function lobbyAddAI(){ const pl=G.pendingPlayers; if(pl.length>=MAX_SEATS){ toast('All 10 seats are filled'); return; } const f=freeFaction(pl); pl.push({name:NT.FAC[f].short,faction:f,ai:true,net:false}); renderLobby(); }
 function lobbyRemove(i){ const pl=G.pendingPlayers; if(!pl[i]||(!pl[i].ai&&!pl[i].net)) return; NET.host.removeSeat(i); pl.splice(i,1); renderLobby(); }
@@ -5510,7 +5756,7 @@ function lobbyPick(seat,fid){ const pl=G.pendingPlayers; if(!pl||G.s||!pl[seat]|
 // a seat whose species nobody else may take: a person on this device, or a remote player who has joined
 function lobbyLocked(j){ const q=G.pendingPlayers[j]; return q&&!q.ai&&(!q.net||NET.host.connected(j)); }
 // host changes a species from the lobby: their own, an AI's, or an empty online seat's. Swaps with an AI or empty seat; refuses a seat a person holds
-function hostLobbyPick(i,fid){ const pl=G.pendingPlayers; if(!pl||G.s||!pl[i]||!NT.FAC[fid]) return 'Cannot change right now'; if(pl[i].faction===fid) return null;
+function hostLobbyPick(i,fid){ const pl=G.pendingPlayers; if(!pl||G.s||!pl[i]||!NT.FAC[fid]) return 'Cannot change right now'; if(NT.FAC[fid].v2&&RULES!=='v2') return 'That species is only in TEST games'; if(pl[i].faction===fid) return null;
   const other=pl.findIndex((q,j)=>j!==i&&q.faction===fid);
   if(other>=0){ if(lobbyLocked(other)){ const o=pl[other]; return `${NT.FAC[fid].short} is already taken by ${o.net?(NET.host.peers[other]&&NET.host.peers[other].name)||'another player':o.name}`; }
     const o=pl[other]; const was=o.faction; o.faction=pl[i].faction; if(o.ai&&o.name===NT.FAC[was].short) o.name=NT.FAC[o.faction].short; }
