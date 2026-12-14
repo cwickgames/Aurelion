@@ -371,7 +371,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.37 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.39 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2149,21 +2149,21 @@ const NEW=[
  tagline:'Home is the ship beneath your feet.',
  history:[
   'When the Sundering came, the Myrr homeworld was already dying. They built the Wandering Ark, a ship the size of a city, and left before their sun failed.',
-  'For twelve centuries the Ark has drifted between the stars, trading, repairing and recruiting. Only a small outpost at Last Harbor remembers the idea of a fixed home.',
+  'For twelve centuries the Ark has drifted between the stars, trading, repairing and recruiting. No Myrr alive has ever stood on a home world.',
   'The Myrr don\'t need a throne world. They need a galaxy safe enough to keep wandering, and Aurelion\'s return threatens to fence the stars in.'],
- homeworld:'Last Harbor is a modest outpost moon. The real heart of the Myrr is the Ark itself.',
+ homeworld:'None. The Wandering Ark is their home, their capital and their shipyard.',
  society:'Ship-families aboard the Ark, led by an elected Pilot-Mother. Every child learns to repair the hull.',
  unique:'Their Flagship, the Worldship, is a moving factory: it builds units wherever it goes.',
- ability:'The Worldship', abilityDesc:'Your Flagship starts in play and can produce up to 3 units in any system it is in, including Troops (they ride aboard).',
- ability2:'Ark Holds', ability2Desc:'Your Flagship has capacity 8.',
- weakness:'Thin Roots', weaknessDesc:'Your home is one small planet, and your Flagship costs 10 to rebuild.',
- ftech:'solarwake', legacy:'Homecoming', legacyDesc:'Your Worldship (rebuilt if lost) jumps to any open system and 2 Cruisers arrive with it.',
- home:[{name:'Last Harbor', res:2, inf:1}], techs:['sails'], comm:3,
- start:{flagship:1, carrier:1, escort:2, interceptor:2, troop:3, shipyard:1, bulwark:1},
- flag:{name:'The Wandering Ark', combat:5, dice:2, move:2, cap:8, cost:10, prod:3, text:'Produces up to 3 units in its system. Capacity 8.'},
+ ability:'The Worldship', abilityDesc:'Your Flagship starts in play and can produce up to 2 units in any system it is in, including Troops (they ride aboard).',
+ ability2:'Traveling Markets', ability2Desc:'You start with 4 trade goods and gain 1 trade good every status phase. Your Worldship carries 8.',
+ weakness:'Homeless', weaknessDesc:'You have no home planet. If your Worldship is destroyed you lose 2 VP; it returns at the end of the round with your largest fleet.',
+ ftech:'solarwake', legacy:'Homecoming', legacyDesc:'Your Worldship (brought back at once if lost) jumps to any open system and 2 Cruisers arrive with it.',
+ home:[], homeless:true, startTG:4, statusTG:1, techs:['sails'], comm:3,
+ start:{flagship:1, carrier:1, escort:2, interceptor:2, troop:3},
+ flag:{name:'The Wandering Ark', combat:5, dice:2, move:2, cap:8, cost:10, prod:2, text:'Produces up to 2 units in its system. Capacity 8. Losing it costs 2 VP.'},
  style:'Pearl and violet hulls, one enormous ark surrounded by small tenders.',
- howto:['Your Worldship is your shipyard: bring it to the front.','Protect it. Losing it costs 10 resources and your production.','Expand from wherever the Ark parks.','Use Homecoming to relocate in an emergency.'],
- strengths:'Flexible production, mobility', weaknesses:'Small home, a single point of failure', rivals:'Velkari Skyborn (rival wanderers)'},
+ howto:['The Worldship is your home, shipyard and barracks: everything you build appears around it.','Protect it. Losing it costs 2 VP.','Spend trade goods early, then claim planets wherever the Ark travels.','Use Homecoming to jump the Ark out of danger.'],
+ strengths:'Flexible production, mobility, nothing to invade', weaknesses:'No home planet, a single point of failure', rivals:'Velkari Skyborn (rival wanderers)'},
 
 {id:'oruun', shipStyle:'organic', accent:'#d4ff8a', ratings:[2,4,3,3,1], name:'Oruun Seedkeepers', short:'Oruun', color:'#9bd35a', archetype:'fungal', role:'Builder', difficulty:2,
  tagline:'Give it time. Everything grows.',
@@ -2228,7 +2228,7 @@ T({id:'grovespire2', faction:'oruun', unit:true, replaces:'bulwark2', name:'Grov
  {id:'ss_zha1', species:'zhal', name:'Rich Pickings', text:'Have 15 trade goods.', chk:{k:'tg',n:15}},
  {id:'ss_zha2', species:'zhal', name:'Ten Thousand Wings', text:'Have 12 Interceptors on the board.', chk:{k:'units',t:'interceptor',n:12}},
  {id:'ss_zha3', species:'zhal', name:'Raid Routes', text:'Have ships in 7 different systems.', chk:{k:'shipSystems',n:7}},
- {id:'ss_myr1', species:'myrr', name:'The Long Road', text:'Have ships 5 or more systems away from your home.', chk:{k:'far',n:5}},
+ {id:'ss_myr1', species:'myrr', name:'The Long Road', text:'Have ships 5 or more systems away from where you started.', chk:{k:'far',n:5}},
  {id:'ss_myr2', species:'myrr', name:'Ark Armada', text:'Have your Flagship and 3 Cruisers on the board.', chk:{k:'flagPlus',t:'cruiser',n:3}},
  {id:'ss_myr3', species:'myrr', name:'Many Harbors', text:'Control planets in 6 different systems.', chk:{k:'planetSystems',n:6}},
  {id:'ss_oru1', species:'oruun', name:'Garden of Worlds', text:'Control planets with a combined 15 resources.', chk:{k:'res',n:15}},
@@ -2377,13 +2377,14 @@ function buildMap(s,n){
   // homes
   s.players.forEach((p,i)=>{
     const [q,r]=homes[i]; const k=key(q,r); const f=FAC[p.faction];
-    s.hexes[k]={q,r,k,kind:'home',home:i,anomaly:null,gate:null,planets:[],tokens:[],charted:true,disc:true};
+    s.hexes[k]={q,r,k,kind:f.homeless?'sys':'home',home:f.homeless?undefined:i,anomaly:null,gate:null,planets:[],tokens:[],charted:true,disc:true};
     f.home.forEach((hp,j)=>{ const id=mkPlanet(k,{name:hp.name,res:hp.res,inf:hp.inf,trait:null,spec:null,homeOf:i}); s.hexes[k].planets.push(id); s.planets[id].owner=i; });
-    p.home=k; p.homePlanet=s.hexes[k].planets[0];
+    p.home=k; p.homePlanet=s.hexes[k].planets[0]||null; p.startHex=k;
     const st=f.start;
     for(const t in st){ for(let c=0;c<st[t];c++){
-      const cls=UNITS[t].cls; addUnit(s,i,t,k, cls==='ship'?null:p.homePlanet); } }
-    if(V2(s)) addUnit(s,i,'barracks',k,p.homePlanet);
+      const cls=UNITS[t].cls; if(cls==='struct'&&!p.homePlanet) continue; addUnit(s,i,t,k, cls==='ship'?null:p.homePlanet); } }
+    if(V2(s)&&p.homePlanet) addUnit(s,i,'barracks',k,p.homePlanet);
+    if(f.homeless) p.tg=(f.startTG||0);
     p.comm=0;
     neighbors(s,k).forEach(nk=>s.hexes[nk].charted=true);
   });
@@ -2393,7 +2394,18 @@ function buildMap(s,n){
 
 function addUnit(s,o,t,hex,pl){ if(o>=0&&s.players[o]&&UNITS[t]){ const lim=stat(s,o,t).limit; if(lim&&s.units.filter(u=>u.o===o&&u.t===t).length>=lim){ s.capped=s.capped||{}; s.capped[o+'|'+t]=(s.capped[o+'|'+t]||0)+1; return null; } }
   const u={id:s.nid++,o,t,hex,pl:pl||null,d:0}; s.units.push(u); return u; }
-function removeUnit(s,u){ const i=s.units.indexOf(u); if(i>=0) s.units.splice(i,1); }
+function removeUnit(s,u){ const i=s.units.indexOf(u); if(i<0) return; s.units.splice(i,1);
+  // homeless species (Myrr): losing the Worldship costs 2 VP; it returns at the end of the round
+  if(u.t==='flagship'&&u.o>=0&&s.players[u.o]&&FAC[s.players[u.o].faction]&&FAC[s.players[u.o].faction].homeless){ const P=s.players[u.o];
+    const lose=Math.min(2,P.vp); P.vp-=lose; P.arkLost=true; log(s,`☠ ${pname(s,u.o)}'s Worldship is destroyed! They lose ${lose} VP. It will return at the end of the round.`,u.o); ev(s,{type:'vp',p:u.o,n:-lose,why:'Worldship destroyed'}); syncHome(s); } }
+function isHomeless(s,p){ return p>=0&&s.players[p]&&FAC[s.players[p].faction]&&!!FAC[s.players[p].faction].homeless; }
+// where a homeless species' "home" is right now: the Worldship, else its biggest safe fleet, else where it started
+function arkRally(s,p){ const P=s.players[p]; const cnt={};
+  s.units.forEach(u=>{ if(u.o===p&&!u.pl&&isShip(s,u)&&!enemyShipOwners(s,u.hex,p).length) cnt[u.hex]=(cnt[u.hex]||0)+1; });
+  let best=null,bv=0; for(const k in cnt) if(cnt[k]>bv){ bv=cnt[k]; best=k; }
+  if(best) return best; if(!enemyShipOwners(s,P.startHex,p).length) return P.startHex;
+  let k2=P.startHex,bd=99; for(const h of Object.values(s.hexes)){ if(h.anomaly||h.kind==='throne'||enemyShipOwners(s,h.k,p).length) continue; const d=hexDist(h,s.hexes[P.startHex]); if(d<bd){ bd=d; k2=h.k; } } return k2; }
+function syncHome(s){ for(const P of s.players){ if(!isHomeless(s,P.i)) continue; const fl=s.units.find(u=>u.o===P.i&&u.t==='flagship'&&!u.pl); P.home=fl?fl.hex:arkRally(s,P.i); } }
 const unitsAt=(s,hex,f)=>s.units.filter(u=>u.hex===hex && (!f||f(u)));
 
 // ---------- STATS ----------
@@ -2680,6 +2692,7 @@ JOBS.status=(s)=>{
   for(const p of s.order){ jobs.push({k:'scorePublic',p}); jobs.push({k:'scoreSecret',p}); if(s.players[p].faction==='hesperine') jobs.push({k:'scoreSecret',p}); }
   jobs.push({k:'statusUpkeep'});
   for(const p of s.order) if(fxHas(s,p,'cultivate')) jobs.push({k:'cultivate',p,n:1+fxNum(s,p,'cultivate2')});
+  for(const p of s.order) if(isHomeless(s,p)) jobs.push({k:'arkReturn',p});
   for(const p of s.order) jobs.push({k:'tokenGain',p});
   jobs.push({k:'statusEnd'});
   s.queue.unshift(...jobs);
@@ -2708,6 +2721,7 @@ JOBS.statusUpkeep=(s)=>{
       if(hasTech(s,p,'fruiting')) gainTG(s,p,Math.floor(s.units.filter(u=>u.o===p&&u.t==='troop').length/4));
       const fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(fl) ownedPlanets(s,p).filter(x=>x.hex===fl.hex).forEach(x=>addUnit(s,p,'troop',x.hex,x.id)); }
     if(hasTech(s,p,'crops')) gainTG(s,p,1); if(hasTech(s,p,'overmind')) gainTG(s,p,2);
+    if(isHomeless(s,p)&&FAC[P.faction].statusTG) gainTG(s,p,FAC[P.faction].statusTG);
     for(const id of P.techs){ const t=TECH[id]; const st=t&&t.fx&&t.fx.status; if(!st) continue;
       if(st.tg) gainTG(s,p,st.tg); if(st.ac) drawAction(s,p,st.ac);
       if(st.perPl) gainTG(s,p,Math.floor(ownedPlanets(s,p).length/st.perPl));
@@ -2728,6 +2742,8 @@ JOBS.statusUpkeep=(s)=>{
 };
 // Oruun: permanently improve a planet you control (+1 resource or influence, up to +2 per planet)
 function cultivateOpts(s,p){ const o=[]; for(const pl of ownedPlanets(s,p)){ if((pl.cult||0)>=2||pl.throne) continue; o.push({label:`${pl.name}: +1 resource (${pl.res}→${pl.res+1})`,val:pl.id+'|r',hex:pl.hex}); o.push({label:`${pl.name}: +1 influence (${pl.inf}→${pl.inf+1})`,val:pl.id+'|i',hex:pl.hex}); } return o; }
+JOBS.arkReturn=(s,j)=>{ if(s.phase==='over') return; const P=s.players[j.p]; if(s.units.some(u=>u.o===j.p&&u.t==='flagship')){ P.arkLost=false; return; }
+  const k=arkRally(s,j.p); addUnit(s,j.p,'flagship',k,null); P.arkLost=false; P.home=k; s.hexes[k].charted=true; log(s,`${pname(s,j.p)}'s Worldship returns at ${hexLabel(s,k)}.`,j.p); };
 JOBS.cultivate=(s,j)=>{ if(s.phase==='over') return; const o=cultivateOpts(s,j.p); if(!o.length) return; if(j.n>1) s.queue.unshift({k:'cultivate',p:j.p,n:j.n-1}); chooseThen(s,j.p,'cultivate','Cultivate: improve one of your planets permanently',o); };
 JOBS.tokenGain=(s,j)=>{ if(s.phase==='over') return; const p=j.p; const n=2+(hasTech(s,p,'logistic')?1:0)+fxNum(s,p,'tokens');
   choice(s,p,'tokens',`${pname(s,p)}: allocate ${n} new command tokens`,tokenOpts(n));
@@ -2897,7 +2913,7 @@ function speciesSecretMet(s,p,c){ const P=s.players[p]; const own=ownedPlanets(s
     case 'throneAnomaly': return hs.includes(s.throneHex) && hs.some(k=>s.hexes[k].anomaly);
     case 'enemyHome': return s.players.some(o=>o.i!==p&&hs.includes(o.home));
     case 'enemyHomePlanet': return own.some(x=>s.players.some(o=>o.i!==p&&o.home===x.hex));
-    case 'far': return hs.some(k=>hexDist(s.hexes[k],s.hexes[P.home])>=n);
+    case 'far': return hs.some(k=>hexDist(s.hexes[k],s.hexes[P.startHex||P.home])>=n);
     case 'flagPlus': return mine('flagship').length>0 && mine(c.t).length>=n;
     case 'scored': return P.scored.filter(x=>!(SEC[x]&&SEC[x].species)).length>=n;
     case 'stat': return ((P.stats||{})[c.s]||0)>=n;
@@ -2959,7 +2975,7 @@ function secondaryBlocked(s,p,m){ const P=s.players[p];
     case 'archive': { if(!researchable(s,p).length) return 'no technology left to research'; const c=techCost(s,p,s.laws.includes('sanction')?6:4); return avail(s,p,'res')>=c ? null : `needs ${c} resources`; }
     case 'envoy': return ownedPlanets(s,p).some(x=>x.exh) ? null : 'no exhausted planets to ready';
     case 'cartel': return (P.comm||0)<commValue(s,p) ? null : 'commodities are already full';
-    case 'muster': { const hp=s.planets[P.homePlanet]; if(!hp||hp.owner!==p) return 'you do not control your home planet'; const lim=stat(s,p,'troop').limit||99; return s.units.filter(u=>u.o===p&&u.t==='troop').length<lim ? null : 'all your Troops are on the board'; }
+    case 'muster': { const hp=s.planets[P.homePlanet]; if(isHomeless(s,p)){ if(!s.units.some(u=>u.o===p&&u.t==='flagship')) return 'your Worldship is gone'; } else if(!hp||hp.owner!==p) return 'you do not control your home planet'; const lim=stat(s,p,'troop').limit||99; return s.units.filter(u=>u.o===p&&u.t==='troop').length<lim ? null : 'all your Troops are on the board'; }
     case 'dominion': return heldSecrets(s,p)>=SECRET_LIMIT ? `you already hold ${SECRET_LIMIT} unscored secret objectives` : s.decks.sec.length ? null : 'the secret objective deck is empty';
     case 'vanguard': return P.passed ? 'you have already passed this round' : null;
   } return null; }
@@ -2971,7 +2987,7 @@ function primaryWarning(s,p,m,ctx){ const P=s.players[p]; const own=ownedPlanets
     case 'foundry': return buildOpts(s,p,['shipyard','bulwark']).length?null:`You have nowhere to build a Shipyard or Bulwark (${structNote(s,p)}), so Foundry's primary would do nothing.`;
     case 'archive': return researchable(s,p).length?null:'There is no technology left for you to research, so Archive would do nothing for you.';
     case 'envoy': return own.some(x=>x.exh)?null:'None of your planets are exhausted, so only the system lock helps you. The "ready 2 planets" part does nothing right now.';
-    case 'muster': { const hp=s.planets[P.homePlanet]; const tok=Object.values(s.hexes).some(h=>h.tokens.includes(p)); const parts=[]; if(!hp||hp.owner!==p) parts.push('you no longer control your home planet, so no Troops are placed'); if(!tok) parts.push('you have no command tokens on the board to take back'); return parts.length===2?'Muster would do nothing: '+parts.join(' and ')+'.':parts.length?'Part of Muster is wasted: '+parts[0]+'.':null; }
+    case 'muster': { const hp=s.planets[P.homePlanet]; const tok=Object.values(s.hexes).some(h=>h.tokens.includes(p)); const parts=[]; if(isHomeless(s,p)){ if(!s.units.some(u=>u.o===p&&u.t==='flagship')) parts.push('your Worldship is gone, so no Troops are placed'); } else if(!hp||hp.owner!==p) parts.push('you no longer control your home planet, so no Troops are placed'); if(!tok) parts.push('you have no command tokens on the board to take back'); return parts.length===2?'Muster would do nothing: '+parts.join(' and ')+'.':parts.length?'Part of Muster is wasted: '+parts[0]+'.':null; }
     case 'insight': { const hes=P.faction==='hesperine'; const lead=s.players.filter(o=>o.i!==p).sort((a,b)=>hes?(b.tg-a.tg):(b.vp-a.vp||b.tg-a.tg))[0]; return lead&&lead.tg<1?`${lead.name} (the player you would take from) has no trade goods, so you only draw 2 Action cards.`:null; }
     case 'dominion': { const pubs=(s.objectives||[]).filter(o=>!o.by.includes(p)&&objMet(s,p,o.id)); const full=heldSecrets(s,p)>=SECRET_LIMIT; return pubs.length||s.planets[s.thronePlanet].owner===p?null:full?`You don't meet any public objective right now and already hold ${SECRET_LIMIT} secrets, so Dominion would do nothing.`:'You don\'t meet any public objective right now, so you only draw a secret objective.'; }
   } return null; }
@@ -3031,12 +3047,12 @@ CHOICE_HANDLERS.foundry1=(s,p,v)=>{ placeStruct(s,p,v); const o=buildOpts(s,p,['
 CHOICE_HANDLERS.foundry2=(s,p,v)=>{ placeStruct(s,p,v); };
 SECONDARY.foundry=(s,p)=>{ const o=buildOpts(s,p,['bulwark']); if(o.length) chooseThen(s,p,'foundry2','Foundry: build a Bulwark',o); else log(s,`${pname(s,p)} has no room for another Bulwark (${structNote(s,p)}).`,p); };
 function placeStruct(s,p,v){ if(!v) return; const pl=s.planets[v.pid]; addUnit(s,p,v.t,pl.hex,pl.id); log(s,`${pname(s,p)} builds a ${UNITS[v.t].name} on ${pl.name}.`,p); }
-PRIMARY.muster=(s,p)=>{ const P=s.players[p]; addUnit(s,p,'troop',P.home,P.homePlanet); addUnit(s,p,'troop',P.home,P.homePlanet); if(P.faction==='tzarkhet') addUnit(s,p,'troop',P.home,P.homePlanet);
+PRIMARY.muster=(s,p)=>{ const P=s.players[p]; addUnit(s,p,'troop',P.home,P.homePlanet); addUnit(s,p,'troop',P.home,P.homePlanet); if(isHomeless(s,p)) trimCargo(s,p,P.home,'Troops'); if(P.faction==='tzarkhet') addUnit(s,p,'troop',P.home,P.homePlanet);
   const hs=Object.values(s.hexes).filter(h=>h.tokens.includes(p)).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
   log(s,`${P.name} musters 2 Troops at home.`,p);
   if(hs.length){ hs.push({label:'Keep tokens',val:null}); chooseThen(s,p,'muster','Muster: recall a command token from the board',hs); } };
 CHOICE_HANDLERS.muster=(s,p,k)=>{ if(!k) return; const h=s.hexes[k]; h.tokens=h.tokens.filter(x=>x!==p); s.players[p].cmd.tactic++; };
-SECONDARY.muster=(s,p)=>{ const P=s.players[p]; addUnit(s,p,'troop',P.home,P.homePlanet); };
+SECONDARY.muster=(s,p)=>{ const P=s.players[p]; if(isHomeless(s,p)&&!s.units.some(u=>u.o===p&&u.t==='flagship')) return; addUnit(s,p,'troop',P.home,P.homePlanet); if(isHomeless(s,p)) trimCargo(s,p,P.home,'Troops'); };
 PRIMARY.archive=(s,p)=>{ s.queue.unshift({k:'research',p,free:true},{k:'research',p,cost:6}); };
 SECONDARY.archive=(s,p)=>{ s.queue.unshift({k:'research',p,cost:s.laws.includes('sanction')?6:4}); };
 PRIMARY.insight=(s,p)=>{ const hes=s.players[p].faction==='hesperine'; drawAction(s,p,2+(hasTech(s,p,'deepcover')?1:0)); const lead=s.players.filter(o=>o.i!==p).sort((a,b)=>hes?(b.tg-a.tg):(b.vp-a.vp||b.tg-a.tg))[0];
@@ -3297,7 +3313,9 @@ JOBS.combatEnd=(s)=>{ const c=s.combat; if(!c) return; const A=combatUnits(s,c.a
     if(win!==null&&win>=0&&win===c.a&&c.retreated===undefined) bump(s,win,'attSpace');
     if(win!==null&&win>=0&&s.players[win].faction==='orrin'&&combatUnits(s,win).some(u=>u.t==='flagship')) gainTG(s,win,2);
     // ground units in space without ships are lost
-    for(const side of [c.a,c.d]){ if(!s.units.some(u=>u.o===side&&u.hex===c.hex&&!u.pl&&isShip(s,u)&&!isFighter(s,u))){ s.units.filter(u=>u.o===side&&u.hex===c.hex&&!u.pl).forEach(u=>removeUnit(s,u)); } }
+    if(V2(s)){ // TEST rules: whatever no longer fits aboard the surviving ships is lost (Afterburner Interceptors fly on their own)
+      for(const side of [c.a,c.d]) if(side>=0) trimCargo(s,side,c.hex,'Interceptors/Troops'); }
+    else for(const side of [c.a,c.d]){ if(!s.units.some(u=>u.o===side&&u.hex===c.hex&&!u.pl&&isShip(s,u)&&!isFighter(s,u))){ s.units.filter(u=>u.o===side&&u.hex===c.hex&&!u.pl).forEach(u=>removeUnit(s,u)); } }
   } else { const pl=s.planets[c.pl];
     if(win===c.a && c.a>=0){ s.players[c.a].evFlags.beachhead=true; bump(s,c.a,'inv'); capturePlanet(s,c.a,pl.id); } }
   s.combat=null; };
@@ -3613,7 +3631,7 @@ let TRACE=null; function setTrace(f){ TRACE=f; }
 const ADVANCING=new WeakSet();
 // advance is re-entrant-safe: an act() made from inside an AI turn returns to the running loop instead of nesting a new one
 function pendingKey(pd){ return pd.prompt+'|'+pd.opts.length+'|'+pd.opts.map(o=>String(o.label).length).join('.'); }
-function advance(s){ if(ADVANCING.has(s)) return; ADVANCING.add(s); try{ advanceLoop(s); } finally{ ADVANCING.delete(s); } }
+function advance(s){ if(ADVANCING.has(s)) return; ADVANCING.add(s); try{ syncHome(s); advanceLoop(s); syncHome(s); } finally{ ADVANCING.delete(s); } }
 function flushCapped(s){ if(!s.capped) return; for(const key in s.capped){ const [o,t]=key.split('|'); const n=s.capped[key]; log(s,`${pname(s,+o)} is at the ${UNITS[t].name} limit (${stat(s,+o,t).limit}), so ${n} more could not be placed.`,+o); } s.capped=null; }
 function advanceLoop(s){
   let guard=0; flushCapped(s);
@@ -3638,7 +3656,7 @@ return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, he
   stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus, poolLimit, holdCalc, cargoOver,
   prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveOf, rangeFrom, worldshipAt, groundSpot, cultivateOpts, fxHas, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, rangeFrom, isHomeless, arkRally, syncHome, worldshipAt, groundSpot, cultivateOpts, fxHas, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -4658,7 +4676,7 @@ const CODEX = [
 <h4>Four new species</h4>
 <ul><li><b>Ravvik Warhost</b> (Invader): stronger Troops, and captured Shipyards, Bulwarks and Barracks become theirs.</li>
 <li><b>Zhal Corsairs</b> (Raider): fast Interceptors, can retreat even when defending, and plunder a trade good from every battle they win.</li>
-<li><b>Myrr Wayfarers</b> (Nomad): their Flagship, the Worldship, starts in play and builds up to 3 units wherever it goes.</li>
+<li><b>Myrr Wayfarers</b> (Nomad): no home planet. Their Flagship, the Worldship, starts in play and builds up to 2 units wherever it goes. Losing it costs 2 VP; it returns at the end of the round.</li>
 <li><b>Oruun Seedkeepers</b> (Builder): each status phase they permanently improve one of their planets.</li></ul>
 `},
 {id:'galaxy', title:'The Sundering: History of the Galaxy', body:'__GALAXY__'},
@@ -4937,7 +4955,7 @@ function dossier(f, onPick, pickLabel){
      <div class="tiny dim" style="margin-top:8px">Ship style: ${esc(f.style)}</div>`,
    rules:`${[['ABILITY',f.ability,f.abilityDesc,f.color],['ABILITY',f.ability2,f.ability2Desc,f.color],['WEAKNESS',f.weakness,f.weaknessDesc,'#ff8a80'],['SPECIES TECH · '+D.COLOR_NAMES[ft.c].toUpperCase(),ft.name,ft.desc+' (Needs '+Object.entries(ft.req).map(([c,n])=>n+' '+D.COLOR_NAMES[c]).join(', ')+'.)',D.COLORS[ft.c]],['LEGACY · ONCE PER GAME AT '+NT.LEGACY_VP+' VP',f.legacy,f.legacyDesc,'#ffe7a3'],['FLAGSHIP',f.flag.name,[flagAbility(f),flagStats(f)].filter(Boolean).join(' '),f.color]].map(([k,n,d,c])=>`<div class="card" style="margin-bottom:7px;border-left:3px solid ${c}"><div class="tiny disp" style="color:${c}">${k}</div><b>${esc(n)}</b><div class="small dim">${esc(d)}</div></div>`).join('')}
      <div class="disp tiny gold">STARTING FORCES</div><div class="side" style="margin:4px 0 8px">${st}</div>
-     <div class="small"><b>Home:</b> ${f.home.map(h=>`${esc(h.name)} (${h.res}⬢ / ${h.inf}✦)`).join(', ')}<br><b>Starting tech:</b> ${f.techs.map(t=>NT.TECH[t].name).join(', ')}</div>
+     <div class="small"><b>Home:</b> ${f.homeless?'None: the Worldship is their home':f.home.map(h=>`${esc(h.name)} (${h.res}⬢ / ${h.inf}✦)`).join(', ')}<br><b>Starting tech:</b> ${f.techs.map(t=>NT.TECH[t].name).join(', ')}</div>
      <div class="tiny dim" style="margin-top:6px">Ship style: ${esc(f.style)}</div>`,
    tech:speciesTechHTML(f)};
   const m=modal(`<div class="row" style="gap:12px;align-items:flex-start">${ART.portrait(f,108)}<div class="grow"><div style="margin-bottom:-6px">${ART.emblem(f.id,f.color,40)}</div><h3 style="margin:6px 0 2px;color:${f.color}">${esc(f.name)}</h3><div class="tiny dim">${f.role}</div></div></div>
@@ -4961,7 +4979,7 @@ function tcFront(f,taken){ const ft=ftechOf(f);
     <div class="tc-art">${ART.asset('por_'+f.id)?`<img src="${ART.asset('por_'+f.id)}" alt="">`:ART.portrait(f,220)}<div class="tc-shine"></div>${taken?'<div class="tc-taken">IN USE · SWAPS</div>':''}</div>
     <div class="tc-type"><span>${esc(f.role)}</span><span>${stars(f.difficulty)}</span></div>
     <div class="tc-text"><p><b>${esc(f.ability)}.</b> ${esc(f.abilityDesc)}</p><p><b>${esc(f.ability2)}.</b> ${esc(f.ability2Desc)}</p><p class="tc-flav">“${esc(f.tagline)}”</p></div>
-    <div class="tc-foot"><span>⬢ ${f.home.reduce((a,h)=>a+h.res,0)} · ✦ ${f.home.reduce((a,h)=>a+h.inf,0)} · 📦 ${f.comm}</span><span>Tap to flip ↻</span></div></div>`; }
+    <div class="tc-foot"><span>${f.homeless?`No home · ${f.startTG||0} trade goods`:`⬢ ${f.home.reduce((a,h)=>a+h.res,0)} · ✦ ${f.home.reduce((a,h)=>a+h.inf,0)}`} · 📦 ${f.comm}</span><span>Tap to flip ↻</span></div></div>`; }
 function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||f.ratings||[3,3,3,3,3];
   return `<div class="tc-face tc-back" style="--fc:${f.color}">
     <div class="tc-top"><div class="tc-name">${esc(f.short)}</div>${ART.emblem(f.id,f.color,30)}</div>
