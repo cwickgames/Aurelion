@@ -358,7 +358,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.33 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.34 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -4951,7 +4951,7 @@ function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||f.ratings||[3,3,
   return `<div class="tc-face tc-back" style="--fc:${f.color}">
     <div class="tc-top"><div class="tc-name">${esc(f.short)}</div>${ART.emblem(f.id,f.color,30)}</div>
     ${ART.asset('flag_'+f.id)?`<div class="tc-flag"><img src="${ART.asset('flag_'+f.id)}" alt=""><div class="tiny"><b>${esc(f.flag.name)}</b> · ${esc(flagAbility(f)||flagStats(f))}</div></div>`:''}
-    <div class="tc-fleet">${FLEET_CLASSES.map(([k,l])=>{ const a=fleetOf(f.id)[k]&&ART.asset(fleetOf(f.id)[k]); return a?`<div class="tc-fs"><img src="${a}" alt="${l}"><span>${k==='dread'?'Dread':k==='interceptor'?'Fighter':l}</span></div>`:''; }).join('')}</div>
+    <div class="tc-fleet">${FLEET_CLASSES.filter(([k])=>(k!=='lancer'&&k!=='dropship')||rulesNow()==='v2').map(([k,l])=>{ const a=fleetOf(f.id)[k]&&ART.asset(fleetOf(f.id)[k]); return a?`<div class="tc-fs"><img src="${a}" alt="${l}"><span>${k==='dread'?'Dread':k==='interceptor'?'Fighter':l}</span></div>`:''; }).join('')}</div>
     <div class="tc-stats">${RLABELS.map((l,i)=>`<div class="tc-stat" title="${l}: ${r[i]}/5"><span>${['Mil','Econ','Pol','Tech','Speed'][i]}</span><i><b style="width:${r[i]*20}%"></b></i></div>`).join('')}</div>
     <div class="tc-text small"><p><b style="color:#ff8a80">${esc(f.weakness)}.</b> ${esc(f.weaknessDesc)}</p><p><b style="color:${D.COLORS[ft.c]}">✦ ${esc(ft.name)}.</b> ${esc(ft.desc)}</p><p><b style="color:#ffe7a3">Legacy: ${esc(f.legacy)}.</b> ${esc(f.legacyDesc)}</p></div>
     <div class="tc-foot"><button class="btn sm" data-dossier="${f.id}">Full dossier</button><span>Tap to flip ↻</span></div></div>`; }
@@ -5123,7 +5123,7 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 
-const FLEET_CLASSES=[['interceptor','Interceptor'],['escort','Escort'],['cruiser','Cruiser'],['carrier','Carrier'],['dread','Dreadnought'],['bastion','Bastion']];
+const FLEET_CLASSES=[['interceptor','Interceptor'],['escort','Escort'],['cruiser','Cruiser'],['lancer','Lancer'],['dropship','Dropship'],['carrier','Carrier'],['dread','Dreadnought'],['bastion','Bastion']];
 function groundSlots(f){ const fl=fleetOf(f.id);
   return [['troop','Troops'],['walker','Walker']].map(([k,l])=>{ const own=fl[k]&&ART.asset(fl[k]); const a=own||ART.asset('unit_'+k);
     return `<div class="fslot" style="--fc:${f.color}">${a?`<img src="${a}" alt="${l}" style="${own?'':'opacity:.55;filter:grayscale(.6) drop-shadow(0 6px 10px #000)'}">`:''}<div class="fcls">${l}${own?'':' · standard'}</div></div>`; }).join(''); }
@@ -5188,7 +5188,7 @@ function specTable(fid,color,counts){ const src=specSource(fid); const f=NT.FAC[
     return `<tr class="${counts&&!n?'dimr':''}"><td><div class="row" style="gap:6px"><img src="${iconURL(t,color)}" style="width:22px;height:22px"><div><b>${esc(name)}</b>${counts?` <span class="dim">×${n}</span>`:''}${notes.length?`<div class="tiny dim">${notes.join(' · ')}</div>`:''}</div></div></td><td>${cost}</td><td>${cmb}</td><td>${st.cls==='ship'?st.move:'—'}</td><td>${st.cls==='ship'&&st.cap?st.cap:'—'}</td></tr>`; }).join('');
   return `<table class="spec"><tr><th>Unit</th><th>Cost</th><th>Hits on</th><th>Move</th><th>Cap</th></tr>${rows}</table><div class="tiny dim" style="margin-top:4px">${src.live?'Includes the technology this species has researched in this game.':'Base stats with starting technology.'} "Hits on 7+" means each die that rolls 7 or higher scores a hit. Lower is better.</div>`; }
 function fleetSlots(f){ const fl=fleetOf(f.id);
-  return FLEET_CLASSES.filter(([k])=>k!=='bastion'||fl.bastion).map(([k,l])=>{ const a=fl[k]&&ART.asset(fl[k]);
+  return FLEET_CLASSES.filter(([k])=>(k!=='bastion'||fl.bastion)&&((k!=='lancer'&&k!=='dropship')||rulesNow()==='v2')).map(([k,l])=>{ const a=fl[k]&&ART.asset(fl[k]);
     return `<div class="fslot" style="--fc:${f.color}">${a?`<img src="${a}" alt="${l}">`:`<div class="fsoon"><img src="${iconURL(k,f.color)}"><span>Art coming</span></div>`}<div class="fcls">${l}</div></div>`; }).join(''); }
 // ---------- BATTLE VIEWER ----------
 function icons(counts,color,o){ return Object.entries(counts||{}).map(([t,n])=>`<span class="row" style="gap:1px"><img src="${iconURL(t,color)}">${n>1?`<b class="small">${n}</b>`:''}</span>`).join(''); }
