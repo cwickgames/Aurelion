@@ -353,6 +353,12 @@ table.spec tr.dimr{opacity:.45}
 .tc-fleet[style*="--n:8"] .tc-fs span{font-size:clamp(6px,1.75cqw,9.5px);letter-spacing:0}
 .tc-back .tc-text{min-height:0}
 .tc-foot{flex-shrink:0}
+
+/* species browser: dynamic viewport units where supported (JS then fits the card exactly to the visible space) */
+@supports (height:100dvh){ .tcpick{--cw:min(92vw,560px,calc((100dvh - 140px)*0.714))} @media (orientation:landscape){.tcpick{--cw:min(560px,calc((100dvh - 110px)*0.714))}} }
+/* pop-ups: measure against the visible screen on iPad/iPhone Safari too */
+@supports (height:100dvh){ .modal .box{max-height:86dvh} .pplist{max-height:52dvh} }
+@supports (height:100dvh){ @media (orientation:landscape){ .modal .box{max-height:92dvh} } }
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -365,7 +371,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.36 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.37 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -4984,7 +4990,13 @@ function speciesBrowser(onPick, taken, startId, title, pickVerb){
     const card=t.closest('.tc-card'); if(card){ const i=list.findIndex(f=>f.id===card.dataset.fid); if(i!==idx){ go(i); return; } card.classList.toggle('flipped'); } });
   const key=e=>{ if(!document.body.contains(ov)){ document.removeEventListener('keydown',key); return; } if(e.key==='ArrowLeft') go(idx-1); if(e.key==='ArrowRight') go(idx+1); if(e.key==='Escape') ov.remove(); };
   document.addEventListener('keydown',key);
-  upd(); requestAnimationFrame(()=>{ idx=startIdx; lockUntil=Date.now()+500; centerOn(idx,false); upd(); setTimeout(()=>{ idx=startIdx; lockUntil=Date.now()+400; centerOn(idx,false); upd(); },80); }); }
+  // size the card from the space that is really visible (iPad Safari's 100vh includes area hidden behind its toolbars)
+  const fit=()=>{ if(!document.body.contains(ov)){ window.removeEventListener('resize',fit); if(window.visualViewport) visualViewport.removeEventListener('resize',fit); return; }
+    const H=sc.clientHeight, W=ov.clientWidth; if(!H||!W) return;
+    const cw=Math.max(180,Math.floor(Math.min(560,W*0.92,(H-14)*0.714)));
+    if(Math.abs(cw-(parseFloat(ov.style.getPropertyValue('--cw'))||0))>1){ ov.style.setProperty('--cw',cw+'px'); sc.style.paddingLeft=sc.style.paddingRight=`calc(50% - ${cw/2}px)`; lockUntil=Date.now()+300; centerOn(idx,false); } };
+  fit(); window.addEventListener('resize',fit); if(window.visualViewport) visualViewport.addEventListener('resize',fit);
+  upd(); requestAnimationFrame(()=>{ fit(); idx=startIdx; lockUntil=Date.now()+500; centerOn(idx,false); upd(); setTimeout(()=>{ fit(); idx=startIdx; lockUntil=Date.now()+400; centerOn(idx,false); upd(); },80); }); }
 function factionModal(f){ dossier(f); }
 function startFromSetup(){
   const seats=setup.seats.slice(0,setup.n);
