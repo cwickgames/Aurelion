@@ -346,6 +346,13 @@ table.spec tr.dimr{opacity:.45}
 .ppl .nm{flex:1}
 .ppl b{color:#fff;font-size:15px}
 .ppl.on{border-color:#f5c451;background:#2a2208;box-shadow:0 0 10px #f5c45155}
+
+/* species card back: ship strip always one row (6 ships live, 8 in TEST); the footer never gets pushed off the card */
+.tc-fleet{grid-template-columns:repeat(var(--n,6),minmax(0,1fr))}
+.tc-fleet[style*="--n:8"] .tc-fs img{height:clamp(20px,6.6cqw,38px)}
+.tc-fleet[style*="--n:8"] .tc-fs span{font-size:clamp(6px,1.75cqw,9.5px);letter-spacing:0}
+.tc-back .tc-text{min-height:0}
+.tc-foot{flex-shrink:0}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -358,7 +365,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.34 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.35 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -4951,7 +4958,7 @@ function tcBack(f){ const ft=ftechOf(f); const r=RATINGS[f.id]||f.ratings||[3,3,
   return `<div class="tc-face tc-back" style="--fc:${f.color}">
     <div class="tc-top"><div class="tc-name">${esc(f.short)}</div>${ART.emblem(f.id,f.color,30)}</div>
     ${ART.asset('flag_'+f.id)?`<div class="tc-flag"><img src="${ART.asset('flag_'+f.id)}" alt=""><div class="tiny"><b>${esc(f.flag.name)}</b> · ${esc(flagAbility(f)||flagStats(f))}</div></div>`:''}
-    <div class="tc-fleet">${FLEET_CLASSES.filter(([k])=>(k!=='lancer'&&k!=='dropship')||rulesNow()==='v2').map(([k,l])=>{ const a=fleetOf(f.id)[k]&&ART.asset(fleetOf(f.id)[k]); return a?`<div class="tc-fs"><img src="${a}" alt="${l}"><span>${k==='dread'?'Dread':k==='interceptor'?'Fighter':l}</span></div>`:''; }).join('')}</div>
+    ${(()=>{ const tl=FLEET_CLASSES.filter(([k])=>(k!=='lancer'&&k!=='dropship')||rulesNow()==='v2').map(([k,l])=>{ const a=fleetOf(f.id)[k]&&ART.asset(fleetOf(f.id)[k]); return a?`<div class="tc-fs"><img src="${a}" alt="${l}"><span>${k==='dread'?'Dread':k==='interceptor'?'Fighter':l}</span></div>`:''; }).join(''); const n=(tl.match(/class="tc-fs"/g)||[]).length; return `<div class="tc-fleet" style="--n:${n||6}">${tl}`; })()}</div>
     <div class="tc-stats">${RLABELS.map((l,i)=>`<div class="tc-stat" title="${l}: ${r[i]}/5"><span>${['Mil','Econ','Pol','Tech','Speed'][i]}</span><i><b style="width:${r[i]*20}%"></b></i></div>`).join('')}</div>
     <div class="tc-text small"><p><b style="color:#ff8a80">${esc(f.weakness)}.</b> ${esc(f.weaknessDesc)}</p><p><b style="color:${D.COLORS[ft.c]}">✦ ${esc(ft.name)}.</b> ${esc(ft.desc)}</p><p><b style="color:#ffe7a3">Legacy: ${esc(f.legacy)}.</b> ${esc(f.legacyDesc)}</p></div>
     <div class="tc-foot"><button class="btn sm" data-dossier="${f.id}">Full dossier</button><span>Tap to flip ↻</span></div></div>`; }
