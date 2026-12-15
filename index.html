@@ -371,7 +371,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.39 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.41 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1855,7 +1855,7 @@ const UNITS = {
   troop:{name:'Troops', cls:'ground', cost:1, per:2, ground:8, limit:20, desc:'Infantry. Captures and holds planets.'},
   walker:{name:'Walker', cls:'ground', cost:2, per:1, ground:6, sustain:true, limit:4, desc:'Armored war-mech. Sustain Damage.'},
   shipyard:{name:'Shipyard', cls:'struct', limit:3, desc:'Builds units. Production = planet resources + 2.'},
-  barracks:{name:'Barracks', cls:'struct', cost:2, limit:6, v2:true, desc:'Trains Troops. In the test rules, Troops can only be produced on a planet with a Barracks. Destroyed if the planet is captured.'},
+  barracks:{name:'Barracks', cls:'struct', cost:2, limit:6, v2:true, desc:'Trains Troops, even without a Shipyard: 2 per activation, plus 1 for every 2 influence on its planet. In the test rules, Troops can only be produced on a planet with a Barracks. Destroyed if the planet is captured.'},
   bulwark:{name:'Bulwark', cls:'struct', cannon:[6,1], limit:6, desc:'Planetary defense cannon. Shields its planet from bombardment and fires at enemy ships entering the system.'},
 };
 const SHIP_ORDER = ['flagship','bastion','dread','carrier','cruiser','escort','interceptor'];
@@ -2116,7 +2116,7 @@ const NEW=[
  ability2:'Spoils of War', ability2Desc:'When you capture a planet, its enemy Shipyards, Bulwarks and Barracks become yours instead of being destroyed.',
  weakness:'Cracked Hulls', weaknessDesc:'Your Cruisers are 1 worse in space combat.',
  ftech:'dropdoctrine', legacy:'Blood Tide', legacyDesc:'Place 6 Troops on your home planet and 2 Dropships in your home system.',
- home:[{name:'Gorrath', res:4, inf:2}], techs:['plating'], comm:2,
+ home:[{name:'Gorrath', res:3, inf:2}], techs:['plating'], comm:2,
  start:{carrier:1, dropship:1, cruiser:1, escort:1, interceptor:2, troop:6, shipyard:1, bulwark:1},
  flag:{name:'Banner of Gorrath', combat:5, dice:2, move:1, cap:6, text:'Capacity 6.'},
  fx:{spoils:true, st:[{u:'troop',add:{ground:-1}},{u:'cruiser',add:{combat:1}}]},
@@ -2527,6 +2527,14 @@ function shipsOf(s,p,hex){ return s.units.filter(u=>u.o===p && (hex?u.hex===hex:
 function hexesWithShips(s,p){ return [...new Set(shipsOf(s,p).map(u=>u.hex))]; }
 // ---- Alliances (human-only games): allied rulers never fight and share systems freely ----
 function allHuman(s){ return s.players.every(o=>!o.ai); }
+// alliances: all-human games, or any TEST-rules game (AI players can ally too; max 1 ally each)
+function alliancesOn(s){ return allHuman(s)||V2(s); }
+// does AI player q accept an alliance from p?
+function aiAllyAnswer(s,q,p){ const P=s.players[p], Q=s.players[q], goal=s.cfg.vpGoal||10;
+  if(P.vp>=goal-3) return false;                                  // too close to winning
+  const others=s.players.filter(o=>o.i!==p).map(o=>o.vp); if(P.vp>=Math.max(...others)+2) return false;   // runaway leader
+  const lead=s.players.filter(o=>o.i!==p&&o.i!==q).some(o=>o.vp>=Math.max(P.vp,Q.vp)+2); // a common threat
+  return lead || rnd(s)<0.5; }
 function allyKey(a,b){ return a<b?a+'-'+b:b+'-'+a; }
 function isAlly(s,a,b){ return a!==b&&a>=0&&b>=0&&!!s.allies&&s.allies.includes(allyKey(a,b)); }
 function alliesOf(s,p){ return s.players.filter(o=>isAlly(s,p,o.i)).map(o=>o.i); }
@@ -3001,7 +3009,7 @@ function secondaryNote(s,p,m){ const P=s.players[p];
 function activationWarning(s,p,k){ const h=s.hexes[k]; if(!h) return null;
   const mv=movableShips(s,p,k).filter(u=>!isFighter(s,u)&&!isGround(s,u)).length;
   const land=shipsOf(s,p,k).length&&invadablePlanets(s,p,k).length&&groundInSpace(s,p,k).length;
-  const build=prodCapacity(s,p,k)>0&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u));
+  const build=canProduce(s,p,k)&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u));
   if(mv||land||build) return null;
   return 'You can\'t do anything in this system: none of your ships can reach it, you have no Shipyard here, and no troops here can land. Activating it still spends a tactic token. (It does stop you moving ships out of it this round.)'; }
 function freeSecondary(P,m){ return m==='herald' || (m==='cartel'&&P.faction==='orrin') || (m==='insight'&&P.faction==='hesperine'); }
@@ -3375,7 +3383,7 @@ JOBS.afterCombat=(s,j)=>{ const p=j.p, hex=j.hex; if(s.phase==='over') return;
   if(ships.length && !foes.length && groundInSpace(s,p,hex).length && (invadablePlanets(s,p,hex).length || (orbiting && landablePlanets(s,p,hex).length))){ s.await={p,kind:'invade',hex}; return; }
   s.queue.unshift({k:'toProduce',p,hex}); };
 JOBS.toProduce=(s,j)=>{ if(s.phase==='over') return; const p=j.p,hex=j.hex;
-  if(prodCapacity(s,p,hex)>0 && !enemyShipOwners(s,hex,p).length){ s.await={p,kind:'produce',hex}; return; }
+  if(canProduce(s,p,hex) && !enemyShipOwners(s,hex,p).length){ s.await={p,kind:'produce',hex}; return; }
   s.queue.unshift({k:'endTactical',p}); };
 JOBS.endTactical=(s,j)=>{ s.players[j.p].surge=false; s.tac=null; s.await={p:j.p,kind:'done'}; s.queue.unshift({k:'nextTurn'}); };
 
@@ -3421,13 +3429,18 @@ function prodCapacity(s,p,hex){ const yards=s.units.filter(u=>u.o===p&&u.hex===h
 // where new ground units go: a Barracks planet (test rules, Troops), else the Shipyard planet, else aboard a Worldship (null = in space)
 function groundSpot(s,p,hex){ const yard=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='shipyard'&&u.pl&&s.planets[u.pl].owner===p);
   return t=>{ if(V2(s)&&t==='troop'){ const b=barracksPlanet(s,p,hex); if(b) return b; if(worldshipAt(s,p,hex)) return null; } return yard?yard.pl:null; }; }
+// TEST rules: each Barracks trains 2 Troops per activation, +1 for every 2 influence on its planet, even without a Shipyard
+function troopCap(s,p,hex){ if(!V2(s)) return 0; let c=0; for(const u of s.units){ if(u.o!==p||u.hex!==hex||u.t!=='barracks'||!u.pl) continue; const pl=s.planets[u.pl]; if(!pl||pl.owner!==p) continue; c+=2+Math.floor(planetInf(s,pl.id)/2); } return c; }
+function canProduce(s,p,hex){ return prodCapacity(s,p,hex)>0||troopCap(s,p,hex)>0; }
 function worldshipAt(s,p,hex){ return s.units.some(u=>u.o===p&&u.hex===hex&&u.t==='flagship'&&!u.pl&&(stat(s,p,'flagship').prod||0)>0); }
 function prodCost(s,p,items){ let c=0,n=0; for(const t in items){ const k=items[t]; if(!k) continue; const st=stat(s,p,t); c+=Math.ceil(k/(st.per||1))*st.cost; n+=k; } return {cost:c,count:n}; }
 function barracksSite(s,p,hex){ const y=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='shipyard'); const pls=s.hexes[hex].planets.map(id=>s.planets[id]).filter(x=>x.owner===p&&!s.units.some(u=>u.pl===x.id&&u.t==='barracks')); if(!pls.length) return null; const yp=y&&pls.find(x=>x.id===y.pl); return (yp||pls[0]).id; }
 function barracksPlanet(s,p,hex){ const b=s.units.find(u=>u.o===p&&u.hex===hex&&u.t==='barracks'&&u.pl&&s.planets[u.pl].owner===p); return b?b.pl:null; }
 function validateProduce(s,p,hex,items){ const cap=prodCapacity(s,p,hex); const {cost,count}=prodCost(s,p,items);
   if(V2(s)&&items.troop&&!barracksPlanet(s,p,hex)&&!worldshipAt(s,p,hex)) return 'Troops can only be trained on a planet with a Barracks in this system';
-  if(count>cap) return `Production limit is ${cap}`; if(cost>avail(s,p,'res')) return `Need ${cost} resources`;
+  const tc=troopCap(s,p,hex), tr=items.troop||0, used=count-tr+Math.max(0,tr-tc);
+  if(used>cap){ if(cap<=0) return tc?`Only Troops can be trained here (no Shipyard): up to ${tc}`:'You have no Shipyard in this system'; return tc?`Production limit is ${cap}, plus ${tc} Troops from your Barracks`:`Production limit is ${cap}`; }
+  if(cost>avail(s,p,'res')) return `Need ${cost} resources`;
   if(items.barracks){ if(!V2(s)) return 'Bad unit'; if(items.barracks>1) return 'Only 1 Barracks per production'; if(!barracksSite(s,p,hex)) return 'Every planet you hold here already has a Barracks';
     if(s.units.filter(u=>u.o===p&&u.t==='barracks').length>=UNITS.barracks.limit) return 'Barracks supply limit reached'; if(items.troop) return 'Build the Barracks first; Troops can be trained here next time'; }
   for(const t in items){ if(!items[t]) continue; if(t==='barracks') continue; if(!UNITS[t]||UNITS[t].cls==='struct') return 'Bad unit'; if(t==='bastion'&&!hasTech(s,p,'annihilator')) return 'Bastion requires Annihilator Arrays';
@@ -3562,11 +3575,15 @@ function act0(s,p,a){
   } else return 'Busy';
   advance(s); return err;
 }
-function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.ally||a.unally)&&!allHuman(s)) return 'Alliances are only available when every player is human.'; if(s.laws.includes('embargo')&&!a.ally&&!a.unally) return 'Trade Embargo is in force';
+function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.ally||a.unally)&&!alliancesOn(s)) return 'Alliances are only available when every player is human.'; if(s.laws.includes('embargo')&&!a.ally&&!a.unally) return 'Trade Embargo is in force';
   const P=s.players[p], Q=s.players[a.to]; if(!Q||a.to===p) return 'Bad partner';
   if(s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')) return 'A trade offer is already waiting for an answer';
-  if(a.ally){ if(!allHuman(s)) return 'Alliances are only available when every player is human.';
+  if(a.ally){ if(!alliancesOn(s)) return 'Alliances are only available when every player is human.';
     if(isAlly(s,p,a.to)) return 'You are already allied.';
+    if(V2(s)&&alliesOf(s,p).length) return 'You already have an ally (one ally each in TEST games).';
+    if(V2(s)&&alliesOf(s,a.to).length) return `${Q.name} already has an ally.`;
+    if(Q.ai){ log(s,`${P.name} proposes an alliance to ${Q.name}.`,p);
+      if(aiAllyAnswer(s,a.to,p)) execTrade(s,p,a.to,{ally:true}); else log(s,`${Q.name} declines the alliance.`,p); ev(s,{type:'trade',p,to:a.to}); return null; }
     if(s.pending.some(pd=>pd.ctx&&pd.ctx.offer&&pd.ctx.offer.ally)) return 'An alliance proposal is already waiting.';
     chooseThen(s,a.to,'tradeAccept',`${P.name} proposes a full ALLIANCE: you will not be able to attack each other, and your ships may share and pass through each other's systems. Either of you can end it later (it ends at the start of the next round).`,[{label:'🤝 Accept the alliance',val:true},{label:'Decline',val:false}],{from:p,offer:{ally:true}}); frontPending(s);
     log(s,`${P.name} proposes an alliance to ${Q.name}.`,p); return null; }
@@ -3653,8 +3670,8 @@ function start(s){ advance(s); return s; }
 function payPreview(s,p,a){ const c=JSON.parse(JSON.stringify(s)); c._preview={p,pays:[]}; const saveLog=c.log.length; let err=null; try{ err=act(c,p,a); }catch(e){ err=e.message; } return err?{err,pays:[]}:{pays:c._preview.pays}; }
 
 return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, neighbors, hexDist, newGame, start, act, advance, setAI,
-  stat, strandedBy, isAlly, alliesOf, allHuman, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus, poolLimit, holdCalc, cargoOver,
-  prodCapacity, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
+  stat, strandedBy, isAlly, alliesOf, allHuman, alliancesOn, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus, poolLimit, holdCalc, cargoOver,
+  prodCapacity, troopCap, canProduce, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
   hasTech, moveOf, rangeFrom, isHomeless, arkRally, syncHome, worldshipAt, groundSpot, cultivateOpts, fxHas, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
@@ -3731,7 +3748,7 @@ function planetValue(s,p,pid){ const pl=s.planets[pid]; let v=pl.res+pl.inf+(pl.
 function evalTarget(s,p,k){
   const P=s.players[p]; const h=s.hexes[k]; if(h.tokens.includes(p)) return null;
   const movers=E.movableShips(s,p,k);
-  let prod = 0; const cap=E.prodCapacity(s,p,k); const res=E.avail(s,p,'res');
+  let prod = 0; const cap=E.prodCapacity(s,p,k)+(E.troopCap?Math.min(E.troopCap(s,p,k),2):0); const res=E.avail(s,p,'res');
   if(cap>0 && res>=2) prod = 1.5 + Math.min(res,cap)*0.6;
   if(!movers.length && !prod) return null;
   const my=E.strengthOf(s,movers)+E.strengthOf(s,E.shipsOf(s,p,k));
@@ -3833,8 +3850,18 @@ function turn(s){
   if(w.kind==='invade'){ const alloc=planInvade(s,p,w.hex); const any=Object.values(alloc).some(a=>a.length); E.act(s,p,any?{type:'invade',alloc}:{type:'skip'}); return; }
   if(w.kind==='produce'){ const items=planProduce(s,p,w.hex); const err=Object.keys(items).length? E.act(s,p,{type:'produce',items}) : 'none'; if(err){ if(E.act(s,p,{type:'skip'})){ s.await={p,kind:'busy'}; s.queue.unshift({k:'endTactical',p}); } } return; }
   if(w.kind==='action'){
-    // free trade pact between AIs
-    if(P.comm>0 && !s.laws.includes('embargo')){ const q=s.players.find(o=>o.i!==p&&o.ai&&o.comm>0) || s.players.find(o=>o.i!==p&&o.ai); if(q) E.act(s,p,{type:'trade',to:q.i,pact:true}); }
+    // free trade pact between AIs (TEST: offer it to the trailing AI, not always the same partner)
+    if(P.comm>0 && !s.laws.includes('embargo')){ let q;
+      if(E.V2(s)){ const c=s.players.filter(o=>o.i!==p&&o.ai&&o.comm>0); q=c.sort((a,b)=>a.vp-b.vp)[0]||s.players.filter(o=>o.i!==p&&o.ai).sort((a,b)=>a.vp-b.vp)[0]; }
+      else q=s.players.find(o=>o.i!==p&&o.ai&&o.comm>0) || s.players.find(o=>o.i!==p&&o.ai);
+      if(q) E.act(s,p,{type:'trade',to:q.i,pact:true}); }
+    // TEST: alliances (once per round): break one that now helps a near-winner, or seek one against a runaway leader
+    if(E.V2(s) && P.allyTry!==s.round){ P.allyTry=s.round; const goal=s.cfg.vpGoal||10; const al=E.alliesOf(s,p);
+      for(const a of al){ const A=s.players[a]; if((A.vp>=goal-2||A.vp>=P.vp+3)&&!(s.allyEnd||[]).includes(Math.min(p,a)+'-'+Math.max(p,a))) E.act(s,p,{type:'trade',to:a,unally:true}); }
+      if(!al.length && !s.laws.includes('embargo')){ const top=Math.max(...s.players.filter(o=>o.i!==p).map(o=>o.vp));
+        if(top>=P.vp+2 && E.rnd(s)<0.6){ P.allyAsked=P.allyAsked||{};
+          const c=s.players.filter(o=>o.i!==p&&o.vp<top&&!E.alliesOf(s,o.i).length&&!(P.allyAsked[o.i]>=s.round-2)).sort((a,b)=>Math.abs(a.vp-P.vp)-Math.abs(b.vp-P.vp))[0];
+          if(c&&!s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')){ P.allyAsked[c.i]=s.round; E.act(s,p,{type:'trade',to:c.i,ally:true}); if(!c.ai) return; } } } }
     const unused=P.mand.filter(m=>!P.usedMand.includes(m));
     if(E.legacyReady(s,p) && (E.rnd(s)<0.45 || unused.length===0)){ if(!E.act(s,p,{type:'legacy'})) return; }
     if(!E.seekBlocked(s,p) && E.avail(s,p,'inf')>=E.SEEK_COST+2 && E.rnd(s)<0.3){ if(!E.act(s,p,{type:'seek'})) return; }
@@ -4661,6 +4688,7 @@ const CODEX = [
 <li><b>Following a secondary</b> costs the price listed on the mandate (resources, influence or trade goods), <b>or</b> 1 strategy token instead.</li></ul>
 <h4>Barracks</h4>
 <ul><li>Troops can only be trained on a planet with a <b>Barracks</b>. Your homeworld starts with one.</li>
+<li>A Barracks is a small troop factory: when you activate its system it trains <b>2 Troops, plus 1 for every 2 influence</b> on its planet, even with no Shipyard there. You pay the normal Troop cost. Ships and other units still need a Shipyard.</li>
 <li>Build Barracks during production (2 resources, on a planet you hold in that system) or with Foundry.</li>
 <li>Capturing a planet destroys the Barracks on it. Muster and Rapid Deployment place Troops at your Barracks.</li></ul>
 <h4>Trading planet output</h4>
@@ -5187,8 +5215,8 @@ function moveTip(p){ const s=G.s; const t=moveTargets(p); if(!t.length) return '
   const score=x=>(hexNote(s,p,x.k).includes('battle')?3:0)+(/claim|invade/.test(hexNote(s,p,x.k))?2:0); t.sort((a,b)=>score(b)-score(a));
   return `<b>Move · ${t.length} system${t.length>1?'s':''} in reach</b><br>`+t.slice(0,8).map(x=>`<b>${esc(NT.hexLabel(s,x.k))}</b>: ${x.mv?x.mv+' ship'+(x.mv>1?'s':'')+' can reach':'troops here can land'} · ${hexNote(s,p,x.k)}`).join('<br>')+(t.length>8?`<br>…and ${t.length-8} more`:'')+'<br><span style="opacity:.7">Only these systems light up when you press Move. Interceptors and troops ride along in carriers.</span>'; }
 function buildTip(p){ const s=G.s; const hs=buildHexes(p); if(!hs.length) return '<b>Build</b><br>You have no Shipyard in a system you can still activate this round. Get one with the Foundry mandate.';
-  return `<b>Build · ${hs.length} shipyard system${hs.length>1?'s':''}</b><br>`+hs.map(k=>`<b>${esc(NT.hexLabel(s,k))}</b>: up to ${NT.prodCapacity(s,p,k)} units`).join('<br>')+`<br>You have ${NT.avail(s,p,'res')} ⬢ to spend (planets + trade goods).`; }
-function buildHexes(p){ const s=G.s; if(p==null) return []; return Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&NT.prodCapacity(s,p,k)>0&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&!NT.isGround(s,u))); }
+  return `<b>Build · ${hs.length} shipyard system${hs.length>1?'s':''}</b><br>`+hs.map(k=>`<b>${esc(NT.hexLabel(s,k))}</b>: ${NT.prodCapacity(s,p,k)?`up to ${NT.prodCapacity(s,p,k)} units`:''}${NT.troopCap(s,p,k)?`${NT.prodCapacity(s,p,k)?' + ':''}${NT.troopCap(s,p,k)} Troops (Barracks)`:''}`).join('<br>')+`<br>You have ${NT.avail(s,p,'res')} ⬢ to spend (planets + trade goods).`; }
+function buildHexes(p){ const s=G.s; if(p==null) return []; return Object.keys(s.hexes).filter(k=>!s.hexes[k].tokens.includes(p)&&NT.canProduce(s,p,k)&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&!NT.isGround(s,u))); }
 const TIPS={move:'<b>Move / Attack / Invade</b><br>Spend 1 tactic token to activate a system, then move ships into it from nearby systems. If enemies are there, space combat follows. Carried Troops, or Troops already on one of your planets in that system, can then land on other planets there. If the system has your Shipyard you may also build afterwards.',
   build:'<b>Build</b><br>Spend 1 tactic token to activate a system with your Shipyard and produce units there. Production limit = planet resources + 2. Movement is skipped.',
   any:'<b>Activate any system</b><br>The full tactical action with no filtering: activate, move (optional), fight, invade, build. Also useful to lock a system so your ships there cannot move away later.',
@@ -5309,8 +5337,8 @@ function pixelToHex(x,y){ const q=(SQ3/3*x - y/3)/HS, r=(2/3*y)/HS; let rx=Math.
 function hexPathW(g,cx,cy,r){ g.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/180*(60*i-30); g.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a)); } g.closePath(); }
 function planetSlots(n){ return n===1?[{x:-0.08,y:-0.18,r:0.3}]:[{x:-0.3,y:-0.22,r:0.22},{x:0.3,y:0.02,r:0.2}]; }
 function buildBlockers(p,k){ const s=G.s; const h=s.hexes[k]; const out=[]; if(h.tokens.includes(p)) out.push(`${NT.hexLabel(s,k)} already has your command token this round.`);
-  if(!s.units.some(u=>u.o===p&&u.hex===k&&u.t==='shipyard')) out.push('You have no Shipyard in this system.');
-  else if(NT.prodCapacity(s,p,k)<=0) out.push('Your Shipyard here can\'t produce anything right now.');
+  if(!NT.canProduce(s,p,k)){ if(!s.units.some(u=>u.o===p&&u.hex===k&&(u.t==='shipyard'||u.t==='barracks'))) out.push(NT.V2(s)?'You have no Shipyard or Barracks in this system.':'You have no Shipyard in this system.');
+    else out.push('Nothing of yours here can produce right now (the planet may not be yours any more).'); }
   if(s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&NT.isShip(s,u))) out.push('Enemy ships are in this system, so you can\'t build until they are gone.');
   return out; }
 function selectableHexes(){ const s=G.s; const p=activeLocal();
@@ -5510,7 +5538,7 @@ function renderActionMenu(p){ const s=G.s; const P=s.players[p];
   if(G.mapMode==='activate'&&G.actHex&&(G.tacIntent==='move'||G.tacIntent==='build')){ const k=G.actHex; const P=s.players[p];
     const tok=`<span class="pill">⚑ uses 1 of ${P.cmd.tactic} tactic token${P.cmd.tactic===1?'':'s'}</span>`;
     const back=`<button class="btn ghost grow" data-a="cancelAct">Cancel</button>`;
-    if(G.tacIntent==='move'){ preselectMove(p,k); const b=moveBody(p,k); const yard=NT.prodCapacity(s,p,k);
+    if(G.tacIntent==='move'){ preselectMove(p,k); const b=moveBody(p,k); const yard=NT.prodCapacity(s,p,k)+NT.troopCap(s,p,k);
       return `<p class="prompt">🚀 Move into ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}<button class="btn sm" data-a="mvAll">Select all that can reach</button><button class="btn sm ghost" data-a="mvClear">Clear</button></div>
         <div class="tiny dim">Choose which ships go (nothing is selected yet). Nothing is spent until you tap Move. Tap another highlighted system to change the destination.${NT.invadablePlanets(s,p,k).length?' Troops you bring can invade after any space battle.':''}${yard?' You can also build here afterward.':''}</div>${b.html}
         <div class="tiny" style="color:#ffcf6a;margin-top:4px">Ships that move here stay here for the rest of the round: this system gets your command token, and ships can't leave a system holding your token.</div>
@@ -5519,7 +5547,7 @@ function renderActionMenu(p){ const s=G.s; const P=s.players[p];
     return `<p class="prompt">🏭 Build at ${esc(NT.hexLabel(s,k))}</p><div class="row wrap" style="gap:6px;margin-bottom:4px">${tok}</div><div class="tiny dim">Choose what to build. Nothing is spent until you tap Build. Movement is skipped for this action.</div>${b.html}
       <div class="row" style="margin-top:6px">${back}<button class="btn gold grow" data-a="planBuild" ${b.err||!b.count?'disabled':''}>🏭 Build${b.count?' '+b.count+' unit'+(b.count>1?'s':''):''}</button></div>`; }
   if(G.mapMode==='activate'){ const k=G.actHex; let info='<p class="small" style="color:var(--cyan)">Tap the system to activate.</p>';
-    if(k){ const mv=NT.movableShips(s,p,k); const yard=NT.prodCapacity(s,p,k); const useless=!mv.length&&!yard&&!(NT.shipsOf(s,p,k).length&&NT.invadablePlanets(s,p,k).length&&NT.groundInSpace(s,p,k).length);
+    if(k){ const mv=NT.movableShips(s,p,k); const yard=NT.prodCapacity(s,p,k)+NT.troopCap(s,p,k); const useless=!mv.length&&!yard&&!(NT.shipsOf(s,p,k).length&&NT.invadablePlanets(s,p,k).length&&NT.groundInSpace(s,p,k).length);
       info=`<div class="card"><b>${esc(NT.hexLabel(s,k))}</b><div class="small dim">${mv.length} of your ships can reach · ${yard?'Shipyard: produce up to '+yard:'no production here'}</div><div class="small" style="margin-top:3px">${esc(hexNote(s,p,k))}</div>${useless?'<div class="small" style="color:#ff8a80;margin-top:4px">⚠ Nothing of yours can move in, land or build here. Activating only spends a token (it does lock the system).</div>':''}</div>`; }
     const head={move:'🚀 Move — pick the system to move into',build:'🏭 Build — pick a system with your Shipyard'}[G.tacIntent]||'⚑ Activate a system';
     return `<p class="prompt">${head} <span class="pill">⚑ ${P.cmd.tactic} tactic</span></p><div class="tiny dim" style="margin-bottom:6px">${G.tacIntent==='move'?'Highlighted systems can be reached by your ships, or already hold your ships plus troops that can land on another planet there. You choose which ships go next; combat and invasion follow automatically.':G.tacIntent==='build'?'Only systems where you can produce are highlighted. Movement is skipped and you go straight to production.':'Activate any system you have not already activated this round.'}</div>${info}<div class="row" style="margin-top:8px"><button class="btn ghost grow" data-a="cancelAct">Cancel</button><button class="btn gold grow" data-a="doAct" ${k?'':'disabled'}>Activate</button></div>`; }
@@ -5583,14 +5611,15 @@ function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]
 function renderProduce(p){ const s=G.s; const k=s.await.hex; const b=prodBody(p,k);
   return `<p class="prompt">Production at ${esc(NT.hexLabel(s,k))}</p>`+b.html+`<div class="row"><button class="btn ghost grow" data-a="prodSkip">Build nothing</button><button class="btn gold grow" data-a="prodGo" ${(b.err||!b.count)?'disabled':''}>Build</button></div>`; }
 function secCost(m){ return m&&m.cost?` <i>(costs ${NT.secCostText(m.cost)}, or 1 strategy token)</i>`:''; }
-function prodBody(p,k){ const s=G.s; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k);
+function prodBody(p,k){ const s=G.s; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k), tcap=NT.troopCap(s,p,k);
   const v2=NT.V2(s); const hasB=v2&&s.units.some(u=>u.o===p&&u.hex===k&&u.t==='barracks');
   const types=[...(v2?['barracks']:[]),'troop','walker','interceptor','escort','cruiser',...(v2&&NT.D.UNITS.dropship?['dropship']:[]),...(v2&&NT.D.UNITS.lancer?['lancer']:[]),'carrier','dread','flagship','bastion'].filter(t=>t!=='bastion'||NT.hasTech(s,p,'annihilator')).filter(t=>t!=='barracks'||!s.hexes[k].planets.every(id=>s.planets[id].owner!==p||s.units.some(u=>u.pl===id&&u.t==='barracks')));
+  if(cap<=0&&tcap>0) types.splice(0,types.length,'troop');
   const {cost,count}=NT.prodCost(s,p,G.prod); const err=count?NT.validateProduce(s,p,k,G.prod):null;
-  let html=`<div class="row wrap small"><span class="pill">Units ${count}/${cap}</span><span class="pill gold">Cost ${cost} / ${NT.avail(s,p,'res')} ⬢</span><button class="btn sm" data-a="prodSuggest">Suggest</button></div>`;
+  let html=`<div class="row wrap small"><span class="pill">Units ${count}/${cap+tcap}</span>${tcap?`<span class="pill">Barracks: ${tcap} Troops${cap?"":" only (no Shipyard)"}</span>`:""}<span class="pill gold">Cost ${cost} / ${NT.avail(s,p,'res')} ⬢</span><button class="btn sm" data-a="prodSuggest">Suggest</button></div>`;
   for(const t of types){ const st=NT.stat(s,p,t); const per=st.per||1; const cur=G.prod[t]||0; const have=s.units.filter(u=>u.o===p&&u.t===t).length;
     const ph=ART.unitPhoto(t,P.faction);
-    html+=`<div class="urow">${ph?`<img src="${ph}" style="width:52px;height:40px;object-fit:contain">`:`<img src="${iconURL(t,P.color)}">`}<div class="grow small"><b>${st.name}</b> <span class="dim">${st.cost}⬢${per>1?' for '+per:''} · ${t==='barracks'?'structure · lets you train Troops here':st.cls==='ground'?'ground '+st.ground:'hit '+st.combat+(st.dice>1?'×'+st.dice:'')}${st.sustain?' · sustain':''}${st.cap?' · cap '+st.cap:''} · ${have}/${st.limit}</span>${v2&&t==='troop'&&!hasB?'<div class="tiny" style="color:#ffb86b">Needs a Barracks on a planet here. Build one first.</div>':''}</div>${(v2&&t==='troop'&&!hasB)?'':stepper('prod|'+t+'|'+per,cur,t==='barracks'?1:99)}</div>`; }
+    html+=`<div class="urow">${ph?`<img src="${ph}" style="width:52px;height:40px;object-fit:contain">`:`<img src="${iconURL(t,P.color)}">`}<div class="grow small"><b>${st.name}</b> <span class="dim">${st.cost}⬢${per>1?' for '+per:''} · ${t==='barracks'?'structure · trains 2+ Troops here each activation, even without a Shipyard':st.cls==='ground'?'ground '+st.ground:'hit '+st.combat+(st.dice>1?'×'+st.dice:'')}${st.sustain?' · sustain':''}${st.cap?' · cap '+st.cap:''} · ${have}/${st.limit}</span>${v2&&t==='troop'&&!hasB?'<div class="tiny" style="color:#ffb86b">Needs a Barracks on a planet here. Build one first.</div>':''}</div>${(v2&&t==='troop'&&!hasB)?'':stepper('prod|'+t+'|'+per,cur,t==='barracks'?1:99)}</div>`; }
   html+=`<div class="err">${esc(err||'')}</div>`; return {html,err,count}; }
 
 function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
@@ -5647,14 +5676,14 @@ function tradeDialog(){ const s=G.s; const p=me(); const P=s.players[p]; const s
     💰 <b>Trade goods</b> are money: spend them as resources or influence.<br>
     📦 <b>Commodities</b> are worthless to <i>you</i>, but any you hand over become trade goods for the receiver. They refill to your species limit every round.<br>
     🤝 A <b>Trade Pact</b> swaps both sides' commodities, so you both gain. Make pacts with neighbours you won't attack.<br>
-    ${NT.allHuman(s)?'🛡 <b>Alliance</b> (all-human games only): both sides must agree. Allies cannot attack each other, and their ships may share and fly through each other\'s systems. Either side can end it; it lasts until the start of the next round.<br>':''}
+    ${NT.alliancesOn(s)?(NT.V2(s)?'🛡 <b>Alliance</b>: both sides must agree, and each player can have only <b>one ally</b>. AI players can ally too. Allies cannot attack each other, and their ships may share and fly through each other\'s systems. Either side can end it; it ends at the start of the next round.<br>':'🛡 <b>Alliance</b> (all-human games only): both sides must agree. Allies cannot attack each other, and their ships may share and fly through each other\'s systems. Either side can end it; it lasts until the start of the next round.<br>'):''}
     Trading is free and never uses up your turn.</div>
    <div class="small">You have <b>💰 ${P.tg}</b> trade goods and <b>📦 ${P.comm}</b> commodities.</div>
    ${others.map(o=>{ const t=st[o.i]=st[o.i]||{tg:0,comm:0,want:0,wantc:0,res:0,inf:0,wantr:0,wanti:0,gpl:[],gpli:[]}; const v2=NT.V2(s);
      const myReady=v2?NT.readyPlanets(s,p):[]; t.res=t.gpl.reduce((a,id)=>a+NT.planetRes(s,id),0); t.inf=t.gpli.reduce((a,id)=>a+NT.planetInf(s,id),0);
      const chips=(list,kind)=>myReady.filter(x=>kind==='res'?NT.planetRes(s,x.id)>0:NT.planetInf(s,x.id)>0).map(x=>{ const on=list.includes(x.id); const v=kind==='res'?NT.planetRes(s,x.id):NT.planetInf(s,x.id); return `<button class="chip ${on?'on':''}" data-gpl="${o.i}|${kind}|${x.id}">${esc(x.name)} ${v}${kind==='res'?'⬢':'✦'}</button>`; }).join('')||'<span class="tiny dim">No ready planets</span>'; const nv=P.faction==='nhalvesh'||o.faction==='nhalvesh';
      return `<div class="card" style="margin-top:8px;border-left:3px solid ${o.color}"><div class="row"><b style="color:${o.color}" class="grow">${esc(o.name)}</b><span class="small dim">💰${o.tg} 📦${o.comm}${o.ai?' · AI':''}</span></div>
-     ${NT.allHuman(s)?(NT.isAlly(s,p,o.i)?`<div class="small" style="margin-top:6px;color:#7dffa3">🤝 Allied${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?' · ending next round':''}</div>${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?'':`<button class="btn sm red" data-unally="${o.i}" style="width:100%;margin-top:4px">End alliance (takes effect next round)</button>`}`:`<button class="btn sm" data-ally="${o.i}" style="width:100%;margin-top:6px;border-color:#7dffa3">🤝 Propose alliance <span class="tiny dim">· no attacks, shared systems</span></button>`):''}
+     ${NT.alliancesOn(s)?(NT.isAlly(s,p,o.i)?`<div class="small" style="margin-top:6px;color:#7dffa3">🤝 Allied${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?' · ending next round':''}</div>${(s.allyEnd||[]).includes(Math.min(p,o.i)+'-'+Math.max(p,o.i))?'':`<button class="btn sm red" data-unally="${o.i}" style="width:100%;margin-top:4px">End alliance (takes effect next round)</button>`}`:`<button class="btn sm" data-ally="${o.i}" style="width:100%;margin-top:6px;border-color:#7dffa3">🤝 Propose alliance <span class="tiny dim">· no attacks, shared systems</span></button>`):''}
      <button class="btn sm" data-pact="${o.i}" style="width:100%;margin-top:6px" ${nv||(!P.comm&&!o.comm)?'disabled':''}>🤝 Trade Pact <span class="tiny dim">· you +${o.comm} 💰 · they +${P.comm} 💰${nv?' · Nhal\'Vesh cannot pact':''}</span></button>
      <div class="tiny dim" style="margin:8px 0 2px">Or build an offer:</div>
      <div class="urow"><div class="grow small">Give trade goods 💰</div>${stepper('t|'+o.i+'|tg',t.tg,P.tg)}</div>
