@@ -149,6 +149,12 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
   background:linear-gradient(160deg,color-mix(in srgb,var(--fc) 30%,#10142a),#0a0d1c 55%,color-mix(in srgb,var(--fc) 18%,#06070f));
   border:3px solid var(--fc);box-shadow:0 0 0 2px #000,0 18px 40px #000c,inset 0 0 0 1px #ffffff22}
 .tc-back{transform:rotateY(180deg)}
+/* Firefox ignores backface-visibility for animated/blended layers inside a face, so also swap the faces at the half-way point */
+.tc-face{transition:visibility 0s linear .3s}
+.tc-back{visibility:hidden}
+.tc-card.flipped .tc-front{visibility:hidden}
+.tc-card.flipped .tc-back{visibility:visible}
+@media (prefers-reduced-motion:reduce){.tc-face{transition:none}}
 .tc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0008;border:1px solid #ffffff22;border-radius:9px;padding:4px 6px 4px 9px}
 .tc-name{font-family:Orbitron,sans-serif;font-size:clamp(12px,4vw,15px);font-weight:700;color:var(--fc);letter-spacing:.03em;line-height:1.1}
 .tc-art{position:relative;flex:1 1 52%;min-height:0;border-radius:8px;overflow:hidden;border:2px solid #000;box-shadow:inset 0 0 0 1px #ffffff33}
@@ -377,7 +383,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.54 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.57 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2758,13 +2764,26 @@ JOBS.statusUpkeep=(s)=>{
     // flagship broodmother
     if(P.faction==='vrex'){ const fl=s.units.find(u=>u.o===p&&u.t==='flagship'); if(fl) spawnFighters(s,p,fl.hex,2,'Broodmother'); }
   }
-  // Conquest siege: enemy warships holding the space around a capital (with none of the owner's) starve it of 2 ground forces
-  if(CQ(s)) for(const P of s.players){ if(P.out||isHomeless(s,P.i)) continue; const k=P.home; if(!k||!s.hexes[k]) continue;
-    const foes=s.units.filter(u=>u.hex===k&&!u.pl&&u.o>=0&&u.o!==P.i&&!isAlly(s,u.o,P.i)&&isShip(s,u)&&!isFighter(s,u));
-    if(!foes.length||s.units.some(u=>u.hex===k&&!u.pl&&u.o===P.i&&isShip(s,u))) continue;
-    let gr=s.units.filter(u=>u.o===P.i&&u.hex===k&&u.pl&&isGround(s,u)).sort((x,y)=>(x.t==='troop'?0:1)-(y.t==='troop'?0:1)); gr.splice(Math.max(2,Math.ceil(gr.length/2)));
-    gr.forEach(u=>removeUnit(s,u)); cqNote(s,P.i,foes[0].o); (s.cqStats=s.cqStats||{}).sieges=((s.cqStats||{}).sieges||0)+1;
-    log(s,`🔥 SIEGE: ${pname(s,foes[0].o)} blockades ${P.name}'s capital. Starvation costs ${P.name} ${gr.length} ground force(s).`,foes[0].o); }
+  // Conquest siege: enemy warships holding a system (with none of the owner's ships there) starve every planet in it.
+  // Each Status Phase a besieged planet loses half its ground forces (at least 2); a planet with none left surrenders to the besieger.
+  if(CQ(s)){ const done=[]; s.cqStats=s.cqStats||{};
+    for(const k in s.hexes){ const h=s.hexes[k]; if(h.void) continue;
+      for(const pid of h.planets){ const pl=s.planets[pid]; const o=pl.owner; if(o==null||o<0||isOut(s,o)) continue;
+        if(s.units.some(u=>u.hex===k&&!u.pl&&u.o===o&&isShip(s,u))) continue;
+        const foes=s.units.filter(u=>u.hex===k&&!u.pl&&u.o>=0&&u.o!==o&&!isAlly(s,u.o,o)&&!isOut(s,u.o)&&isShip(s,u)&&!isFighter(s,u)); if(!foes.length) continue;
+        const by=foes[0].o; let gr=s.units.filter(u=>u.pl===pid&&u.o===o&&isGround(s,u)).sort((x,y)=>(x.t==='troop'?0:1)-(y.t==='troop'?0:1));
+        s.cqStats=s.cqStats||{}; s.cqStats.sieges=(s.cqStats.sieges||0)+1;
+        if(!gr.length){ log(s,`🏳 ${pl.name} has nothing left to fight with and surrenders to ${pname(s,by)}.`,by); capturePlanet(s,by,pid); (s.cqStats.surr=(s.cqStats.surr||0)+1); done.push(o); continue; }
+        gr.splice(Math.max(2,Math.ceil(gr.length/2))); gr.forEach(u=>removeUnit(s,u)); cqNote(s,o,by);
+        log(s,`🔥 SIEGE: ${pname(s,by)} blockades ${pl.name}. Starvation costs ${pname(s,o)} ${gr.length} ground force(s).`,by); } }
+    // A species whose capital is held by an enemy starts to break apart: a third of its other worlds (at least 1) defect to the capital's holder.
+    for(const P of s.players){ if(P.out||isHomeless(s,P.i)) continue; const hp=s.planets[P.homePlanet]; if(!hp||hp.owner==null||hp.owner<0||hp.owner===P.i||isOut(s,hp.owner)) continue;
+      const by=hp.owner; const mine=Object.values(s.planets).filter(pl=>pl.owner===P.i).sort((x,y)=>(x.res+x.inf)-(y.res+y.inf)); if(!mine.length) continue;
+      const n=Math.max(1,Math.ceil(mine.length/3)); const lost=mine.slice(0,n);
+      for(const pl of lost){ s.units.filter(u=>u.pl===pl.id&&u.o===P.i&&isGround(s,u)).forEach(u=>removeUnit(s,u)); capturePlanet(s,by,pl.id); }
+      (s.cqStats.defect=(s.cqStats.defect||0)+lost.length);
+      log(s,`💔 With their capital in enemy hands, ${lost.map(x=>x.name).join(', ')} abandon${lost.length===1?'s':''} ${P.name} and swear to ${pname(s,by)}.`,by); done.push(P.i); }
+    if(done.length){ syncHome(s); cqScan(s); } }
   for(const k in s.hexes) s.hexes[k].tokens=[];
   for(const u of s.units) u.d=0;
   if(s.throneTaken) {} // planets readied after council
@@ -3402,23 +3421,13 @@ function cqWinCheck(s){ if(s.phase==='over') return; const a=aliveIds(s);
 function cqRingOf(s,k){ const h=s.hexes[k]; return hexDist(h,{q:0,r:0}); }
 const CQ_START=8; // first round of the Collapse
 function cqCollapseRing(s,round){ if(round<CQ_START||(round-CQ_START)%2) return null; const r=s.mapR-(round-CQ_START)/2; return r>=1?r:null; }
+const CQ_END=20; // Conquest round limit (the old map Collapse is gone)
 function cqCollapse(s){ if(!CQ(s)) return;
-  const fin=CQ_START+2*(s.mapR-1);
-  if(s.round===fin+5) log(s,'⚠ The void closes at the start of next round. Destroy your rivals now, or the biggest empire takes it all!');
-  if(s.round>=fin+6){ const a=aliveIds(s); const size=p=>Object.values(s.planets).filter(pl=>pl.owner===p).length*10+s.units.filter(u=>u.o===p).length;
-    const w=a.slice().sort((x,y)=>size(y)-size(x))[0]; log(s,`🌀 The void closes. ${s.players[w].name} commands the largest empire left and claims the galaxy.`,w);
+  if(s.round===CQ_END-1) log(s,`⚠ Final round of the war is next! At the end of round ${CQ_END}, if more than one species stands, the biggest empire takes the galaxy.`);
+  if(s.round>CQ_END){ const a=aliveIds(s); const size=p=>Object.values(s.planets).filter(pl=>pl.owner===p).length*10+s.units.filter(u=>u.o===p).length;
+    const w=a.slice().sort((x,y)=>size(y)-size(x))[0]; log(s,`⏳ The war ends. ${s.players[w].name} commands the largest empire left and claims the galaxy.`,w);
     a.filter(x=>x!==w).forEach(x=>{ s.players[x].out=true; s.players[x].vassalOf=w; }); cqWinCheck(s); return; }
-  const ring=cqCollapseRing(s,s.round);
-  if(ring!=null){ let lostU=0, lostP=0; s.cqPrev=aliveIds(s);
-    for(const k in s.hexes){ const h=s.hexes[k]; if(h.void||h.kind==='home'||cqRingOf(s,k)!==ring) continue;
-      h.void=true; h.unstable=false; h.anomaly='collapsar'; h.gate=null; h.tokens=[];
-      s.units.filter(u=>u.hex===k).forEach(u=>{ if(u.o>=0&&s.players[u.o]&&FAC[s.players[u.o].faction]&&FAC[s.players[u.o].faction].homeless&&u.t==='flagship'){ s.players[u.o].arkLost=true; } s.units.splice(s.units.indexOf(u),1); lostU++; });
-      h.planets.forEach(id=>{ const pl=s.planets[id]; if(pl.owner!=null) lostP++; pl.owner=null; pl.voided=true; }); h.planets=[]; }
-    log(s,ring===1?`🌀 THE FINAL COLLAPSE: everything but Aurelion and the capitals falls into the void, taking ${lostP} planet(s) and ${lostU} unit(s) with it!`:`🌀 THE COLLAPSE: the ring ${ring} system${ring>1?'s':''} from Aurelion fall into the void, taking ${lostP} planet(s) and ${lostU} unit(s) with them!`); ev(s,{type:'collapse',ring});
-    syncHome(s); cqScan(s,true); }
-  if(s.phase==='over') return;
-  const nxt=cqCollapseRing(s,s.round+1); if(nxt!=null){ let n=0; for(const k in s.hexes){ if(!s.hexes[k].void&&s.hexes[k].kind!=='home'&&cqRingOf(s,k)===nxt){ s.hexes[k].unstable=true; n++; } }
-    if(n) { log(s,nxt===1?`⚠ THE FINAL COLLAPSE is coming: at the start of next round everything except Aurelion and the capitals falls into the void. Six rounds later the void closes for good!`:`⚠ The Collapse is coming: at the start of next round the outer ring (${n} systems) falls into the void. Anything left there will be lost!`); ev(s,{type:'unstable',ring:nxt}); } } }
+}
 function cqNote(s,victim,by){ if(!CQ(s)||victim==null||by==null||victim<0||by<0||victim===by) return; (s.cqBy=s.cqBy||{})[victim]=by; }
 
 // ---------- TACTICAL ACTION ----------
@@ -3629,7 +3638,7 @@ function act0(s,p,a){
   if(s.phase==='over') return 'Game over';
   if(a.type==='choose'){ const pd=s.pending[0]; if(!pd||pd.p!==p) return 'Not your decision'; if(a.i<0||a.i>=pd.opts.length) return 'Bad option';
     if(a.key&&a.key!==pendingKey(pd)) return 'That choice is out of date. The game has been refreshed, so please choose again.'; resolvePending(s,a.i); advance(s); return null; }
-  if(a.type==='trade'){ return doTrade(s,p,a); }
+  if(a.type==='trade'){ if(isOut(s,p)||(a.to!=null&&isOut(s,a.to))) return 'That species has fallen.'; return doTrade(s,p,a); }
   if(s.pending.length) return 'Waiting for a decision';
   const w=s.await; if(!w||w.p!==p) return 'Not your turn';
   let err=null;
@@ -3880,6 +3889,12 @@ function enemyStrengthAt(s,p,k){ const sh=s.units.filter(u=>u.hex===k&&!u.pl&&u.
 function groundDefAt(s,p,pid){ return s.units.filter(u=>u.pl===pid&&u.o!==p&&E.isGround(s,u)).length; }
 function planetValue(s,p,pid){ const pl=s.planets[pid]; let v=pl.res+pl.inf+(pl.spec?1:0)+(pl.trait?0.5:0); if(pl.throne) v+=7; if(pl.homeOf!==undefined) v+=5; return v; }
 
+// How hard can rivals hit system k next round? (their ships that could reach it, ignoring this round's tokens)
+function counterThreat(s,p,k){ let x=0;
+  for(const Q of s.players){ const q=Q.i; if(q===p||(E.isOut&&E.isOut(s,q))||(E.isAlly&&E.isAlly(s,p,q))) continue;
+    const dist=E.reach(s,q,k); const sh=s.units.filter(u=>u.o===q&&!u.pl&&u.hex!==k&&E.isShip(s,u)&&dist[u.hex]&&E.moveOf(s,u)>0&&dist[u.hex].d<=E.moveOf(s,u));
+    if(sh.length) x=Math.max(x, E.strengthOf(s,sh)*edge(s,q,k,true)); }
+  return x; }
 function evalTarget(s,p,k){
   const P=s.players[p]; const h=s.hexes[k]; if(h.tokens.includes(p)) return null;
   const cq=E.CQ&&E.CQ(s); if(cq&&(h.void||h.unstable)&&!(E.prodCapacity(s,p,k)>0&&!h.unstable)) return null; // never move into a doomed system
@@ -3910,6 +3925,12 @@ function evalTarget(s,p,k){
   if(foe>0&&s.players[p].faction==='grell') score += foe*0.5; // salvage pays
   if(s.players[p].faction==='nhalvesh'&&h.anomaly&&foe>0) score += 1; // fight where the void favours us
   if(h.kind==='home' && h.home!==p) score += canTake?4:0;
+  // Look one move ahead: after this fight, can a neighbour (often the one we just hit) wipe out what we leave here?
+  if(cq){ const left=Math.max(0, myE-foe*0.7); const back=counterThreat(s,p,k);
+    if(back>0){ const keeps=canTake&&h.planets.some(pid=>s.planets[pid].homeOf!=null&&s.planets[pid].homeOf!==p&&s.planets[pid].owner!==p); // a capital worth the risk
+      if(back>left*1.6&&!keeps) return null;          // walking into a slaughter
+      if(back>left*1.05) score*= keeps?0.75:0.45;      // risky: only if nothing better
+      else if(back>left*0.6) score*=0.85; } }
   if(cq){ // Conquest: hunt, finish off the weak, flee the Collapse, and take Aurelion before the end
     score*=1.15; if(foe>0) score+=foe*0.6;
     const owners=[...new Set(h.planets.map(id=>s.planets[id].owner).filter(o=>o!=null&&o>=0&&o!==p))];
@@ -4031,9 +4052,9 @@ function turn(s){
     // TEST: alliances (once per round): break one that now helps a near-winner, or seek one against a runaway leader
     if(E.V2(s) && P.allyTry!==s.round){ P.allyTry=s.round; const goal=s.cfg.vpGoal||10; const al=E.alliesOf(s,p);
       for(const a of al){ const A=s.players[a]; if((A.vp>=goal-2||A.vp>=P.vp+3)&&!(s.allyEnd||[]).includes(Math.min(p,a)+'-'+Math.max(p,a))) E.act(s,p,{type:'trade',to:a,unally:true}); }
-      if(!al.length && !s.laws.includes('embargo')){ const top=Math.max(...s.players.filter(o=>o.i!==p).map(o=>o.vp));
+      if(!al.length && !s.laws.includes('embargo')){ const top=Math.max(...s.players.filter(o=>o.i!==p&&!(E.isOut&&E.isOut(s,o.i))).map(o=>o.vp));
         if(top>=P.vp+2 && E.rnd(s)<0.6){ P.allyAsked=P.allyAsked||{};
-          const c=s.players.filter(o=>o.i!==p&&o.vp<top&&!E.alliesOf(s,o.i).length&&!(P.allyAsked[o.i]>=s.round-2)).sort((a,b)=>Math.abs(a.vp-P.vp)-Math.abs(b.vp-P.vp))[0];
+          const c=s.players.filter(o=>o.i!==p&&!(E.isOut&&E.isOut(s,o.i))&&o.vp<top&&!E.alliesOf(s,o.i).length&&!(P.allyAsked[o.i]>=s.round-2)).sort((a,b)=>Math.abs(a.vp-P.vp)-Math.abs(b.vp-P.vp))[0];
           if(c&&!s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')){ P.allyAsked[c.i]=s.round; E.act(s,p,{type:'trade',to:c.i,ally:true}); if(!c.ai) return; } } } }
     const unused=P.mand.filter(m=>!P.usedMand.includes(m));
     if((STYLE[P.faction]||{}).cards && P.hand.length>=4 && E.rnd(s)<0.5){ const c=P.hand.find(id=>!E.cardBlocked(s,p,id)&&['windfall','requisition','insider','beacon','deploy','theft','scav'].includes(id)); if(c&&!E.act(s,p,{type:'card',id:c})) return; }
@@ -4863,11 +4884,11 @@ const CODEX = [
 <ul><li><b>Wipe them out.</b> A species falls when it has lost <b>every planet</b> it holds. (The homeless Wayfarers also fall when their Worldship is destroyed and they hold no planets.)</li>
 <li><b>The fallen join their killer.</b> Their surviving ships and troops, trade goods, Action cards and one of their technologies pass to whoever took their last planet. Their player stays in the game as a vassal and shares in the victory if their master wins.</li>
 <li><b>War rewards.</b> Anything that would score VP gives <b>Renown</b> instead, and pays out: 2 trade goods per point, a free Cruiser at home (a Dreadnought for 2+ points) and a free research for 2+ points.</li>
-<li><b>Sieges.</b> Enemy warships parked at your capital with none of yours there starve it: you lose half its ground forces (at least 2) each Status Phase.</li>
+<li><b>Sieges.</b> Enemy warships holding a system, with none of the owner's ships there, starve every planet in it. Each Status Phase a besieged planet loses half its ground forces (at least 2). A planet with no ground forces left <b>surrenders</b> to the besieger.</li>
+<li><b>Fallen capitals.</b> While an enemy holds your capital, a third of your other worlds (at least 1) defect to them every Status Phase. Take it back fast.</li>
 <li><b>Alliances</b> still work, until only allies are left. Then they shatter and you fight it out.</li>
 <li><b>No Council.</b> The Galactic Council never meets in Conquest.</li></ul>
-<p><b>The Collapse.</b> From round 8 the edge of the galaxy starts falling into <b>the Void</b>, one ring every 2 rounds. Systems about to fall glow red as <b>Unstable</b> a round ahead. Anything still there when it falls is lost. Capitals never collapse. Void hexes cost no movement to cross, so collapsed space pulls the survivors closer together, but no ship can stop in it.</p>
-<p><b>The Final Collapse</b> leaves only Aurelion and the capitals. Six rounds later the Void closes for good. If more than one species is still standing then, the biggest empire (planets first, then units) takes the galaxy.</p>`},
+<p><b>Time limit.</b> The war lasts 20 rounds. If more than one species is still standing at the end of round 20, the biggest empire (planets first, then units) takes the galaxy.</p>`},
 {id:'testrules', test:true, title:'Oath & Iron: what is new', body:`
 <p><b>Oath &amp; Iron</b> is the next big update for Aurelion. This TEST build tries out its new rules. Games here use their own saves and their own online rooms, so they never mix with the main game.</p>
 <h4>Mandates</h4>
@@ -5122,7 +5143,7 @@ function initSeats(){ const facs=FACS().map(f=>f.id); const sh=[...facs].sort(()
   setup.seats=Array.from({length:10},(_,i)=>({type:i===0?'human':'ai', faction:sh[i], name:''})); }
 function renderSetup(){ const b=$('#setupBody');
   b.innerHTML=`<div class="card col"><div class="disp small gold">PLAYERS</div><div class="chips">${[2,3,4,5,6,7,8,9,10].map(n=>`<button class="chip ${setup.n===n?'on':''}" data-n="${n}">${n}</button>`).join('')}</div><div class="tiny dim" style="margin-top:4px">${setup.n<=6?'Standard galaxy (37 systems).':'Large galaxy (61 systems) for '+setup.n+' players.'+(setup.n>=9?' Adds the Vanguard and Accord mandates so everyone gets one.':'')}</div>
-   ${CQOK()?`<div class="disp small gold" style="margin-top:6px">GAME MODE</div><div class="chips">${[['points','★ Points'],['conquest','☠ Conquest']].map(([m,l])=>`<button class="chip ${setup.mode===m?'on':''}" data-gmode="${m}">${l}</button>`).join('')}</div>`:''}${CQMODE()?`<div class="tiny dim">☠ Conquest: no points race. Take every planet a species holds to wipe it out. The fallen join their killer. From round 8 the edge of the galaxy collapses into the Void, one ring at a time. Last species standing wins.</div>`:`<div class="disp small gold" style="margin-top:6px">GAME LENGTH</div><div class="chips">${[[8,'Skirmish'],[10,'Standard'],[12,'Grand'],[14,'Epic']].map(([n,l])=>`<button class="chip ${setup.vp===n?'on':''}" data-vp="${n}">${l} · ${n} VP</button>`).join('')}</div>
+   ${CQOK()?`<div class="disp small gold" style="margin-top:6px">GAME MODE</div><div class="chips">${[['points','★ Points'],['conquest','☠ Conquest']].map(([m,l])=>`<button class="chip ${setup.mode===m?'on':''}" data-gmode="${m}">${l}</button>`).join('')}</div>`:''}${CQMODE()?`<div class="tiny dim">☠ Conquest: no points race. Take every planet a species holds to wipe it out. The fallen join their killer. Park warships over enemy worlds to starve them into surrender. Last species standing wins (or the biggest empire after round 20).</div>`:`<div class="disp small gold" style="margin-top:6px">GAME LENGTH</div><div class="chips">${[[8,'Skirmish'],[10,'Standard'],[12,'Grand'],[14,'Epic']].map(([n,l])=>`<button class="chip ${setup.vp===n?'on':''}" data-vp="${n}">${l} · ${n} VP</button>`).join('')}</div>
    <div class="tiny dim">${{8:'About 45–60 min with 4 players.',10:'About 75–100 min with 4 players.',12:'About 1.5–2 hr with 4 players.',14:'About 2–3 hr with 4 players.'}[setup.vp]} Same depth at every length. Only the point goal changes.</div>`}</div>
    ${setup.seats.slice(0,setup.n).map((st,i)=>{ const f=NT.FAC[st.faction]; return `<div class="card seat"><div data-fac="${i}" style="cursor:pointer">${ART.portrait(f,52)}</div><div class="col" style="gap:6px">
      <div class="row"><select data-fs="${i}">${FACS().map(x=>`<option value="${x.id}" ${x.id===st.faction?'selected':''}>${x.name}</option>`).join('')}</select><button class="btn sm" data-browse="${i}">Cards</button></div>
@@ -6053,7 +6074,7 @@ function renderLobby(){ sendLobby(); const b=$('#lobbyBody'); const pl=G.pending
    (G.openLobby?`<div class="card"><div class="row"><div class="disp small gold grow">PLAYERS ${pl.length}/${MAX_SEATS}</div><span class="tiny dim">${pl.length<=6?'Standard galaxy':'Large galaxy'}${pl.length>=9?' · +2 mandates':''}</span></div>
       <div class="tiny dim" style="margin-top:2px">A seat opens for each person who joins. When all ${MAX_SEATS} seats are full, a newcomer takes an AI seat, or watches if there are none.</div>
       ${CQOK()?`<div class="disp small gold" style="margin-top:8px">GAME MODE</div><div class="chips">${[['points','★ Points'],['conquest','☠ Conquest']].map(([m,l])=>`<button class="chip ${setup.mode===m?'on':''}" data-lgm="${m}">${l}</button>`).join('')}</div>`:''}
-      ${CQMODE()?`<div class="tiny dim">☠ Conquest: no points race. Take every planet a species holds to wipe it out. The fallen join their killer. From round 8 the edge of the galaxy collapses into the Void, one ring at a time. Last species standing wins.</div>`:`<div class="disp small gold" style="margin-top:8px">GAME LENGTH</div><div class="chips">${[[8,'Skirmish'],[10,'Standard'],[12,'Grand'],[14,'Epic']].map(([n,l])=>`<button class="chip ${setup.vp===n?'on':''}" data-lvp="${n}">${l} · ${n} VP</button>`).join('')}</div>`}</div>`:'')+
+      ${CQMODE()?`<div class="tiny dim">☠ Conquest: no points race. Take every planet a species holds to wipe it out. The fallen join their killer. Park warships over enemy worlds to starve them into surrender. Last species standing wins (or the biggest empire after round 20).</div>`:`<div class="disp small gold" style="margin-top:8px">GAME LENGTH</div><div class="chips">${[[8,'Skirmish'],[10,'Standard'],[12,'Grand'],[14,'Epic']].map(([n,l])=>`<button class="chip ${setup.vp===n?'on':''}" data-lvp="${n}">${l} · ${n} VP</button>`).join('')}</div>`}</div>`:'')+
    pl.map((p,i)=>{ const f=NT.FAC[p.faction]; if(!p.net) return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(p.name)} <span class="small dim">${f.short}</span></b><span class="pill">${p.ai?'AI':'This device'}</span><button class="btn sm" data-lsp="${i}" style="margin-left:6px">${p.ai?'Change':'Change species'}</button>${G.openLobby&&p.ai?`<button class="btn sm ghost" data-lrm="${i}" title="Remove this AI" style="margin-left:4px">✕</button>`:''}</div>`;
      const pr=NET.host.peers[i]; const ok=NET.host.connected(i);
      return `<div class="card row">${ART.emblem(f.id,f.color,36)}<b class="grow">${esc(pr&&pr.name||'Open seat')} <span class="small dim">${f.short}${ok?(p.picked?' · chosen':' · choosing…'):''}</span></b><span class="pill" style="color:${ok?'#4fd07a':'#ffcf6a'}">${ok?'● Joined':pr?'left':'waiting…'}</span>${ok||G.openLobby?'':`<button class="btn sm ghost" data-lsp="${i}" style="margin-left:6px">Change</button>`}${G.openLobby?`<button class="btn sm ghost" data-lrm="${i}" title="${ok?'Remove this player':'Remove this seat'}" style="margin-left:4px">✕</button>`:''}</div>`; }).join('')+
