@@ -371,7 +371,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnHostOnline">Host Online Game</button>
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.41 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.42 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -5612,7 +5612,7 @@ function renderProduce(p){ const s=G.s; const k=s.await.hex; const b=prodBody(p,
   return `<p class="prompt">Production at ${esc(NT.hexLabel(s,k))}</p>`+b.html+`<div class="row"><button class="btn ghost grow" data-a="prodSkip">Build nothing</button><button class="btn gold grow" data-a="prodGo" ${(b.err||!b.count)?'disabled':''}>Build</button></div>`; }
 function secCost(m){ return m&&m.cost?` <i>(costs ${NT.secCostText(m.cost)}, or 1 strategy token)</i>`:''; }
 function prodBody(p,k){ const s=G.s; const P=s.players[p]; const cap=NT.prodCapacity(s,p,k), tcap=NT.troopCap(s,p,k);
-  const v2=NT.V2(s); const hasB=v2&&s.units.some(u=>u.o===p&&u.hex===k&&u.t==='barracks');
+  const v2=NT.V2(s); const hasB=v2&&(s.units.some(u=>u.o===p&&u.hex===k&&u.t==='barracks')||!!NT.worldshipAt(s,p,k)); if(v2&&!hasB&&G.prod.troop) delete G.prod.troop;
   const types=[...(v2?['barracks']:[]),'troop','walker','interceptor','escort','cruiser',...(v2&&NT.D.UNITS.dropship?['dropship']:[]),...(v2&&NT.D.UNITS.lancer?['lancer']:[]),'carrier','dread','flagship','bastion'].filter(t=>t!=='bastion'||NT.hasTech(s,p,'annihilator')).filter(t=>t!=='barracks'||!s.hexes[k].planets.every(id=>s.planets[id].owner!==p||s.units.some(u=>u.pl===id&&u.t==='barracks')));
   if(cap<=0&&tcap>0) types.splice(0,types.length,'troop');
   const {cost,count}=NT.prodCost(s,p,G.prod); const err=count?NT.validateProduce(s,p,k,G.prod):null;
