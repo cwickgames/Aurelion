@@ -363,6 +363,7 @@ table.spec tr.dimr{opacity:.45}
 .oibadge{align-self:center;padding:8px 16px;border-radius:12px;background:linear-gradient(180deg,#2a2010ee,#120d06ee);border:1px solid #f2c14e;color:#ffe7a3;font:800 14px/1.2 Orbitron,sans-serif;letter-spacing:.14em;text-align:center;box-shadow:0 0 22px #f2c14e44}
 .oibadge span{display:block;font:500 11px system-ui,sans-serif;letter-spacing:0;opacity:.9;margin-top:3px;color:#f5ead0}
 .oibadge .oiclock{font:800 22px/1.2 Orbitron,sans-serif;letter-spacing:.08em;color:#fff;opacity:1;margin:4px 0 2px}
+.oibadge .oitrailer{margin-top:8px;width:100%;font:700 13px system-ui,sans-serif;letter-spacing:.02em;background:#f2c14e;color:#1a1206;border:0}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -376,7 +377,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.52 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.53 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -6046,15 +6047,17 @@ window.addEventListener('load',()=>{
   // How to Play: a short captioned video (tutorial.mp4 sits next to the music files).
   // Held for the Oath & Iron update: only shown in TEST until that release goes live.
   if(!window.NT_TEST&&!window.NT_OI_LIVE){ const tb=$('#btnTutorial'); if(tb) tb.style.display='none'; }
-  $('#btnTutorial').onclick=()=>{ try{ MUSIC.hold(true); }catch(e){}
-    const m=modal(`<div class="row" style="align-items:center;margin-bottom:8px"><h3 class="grow" style="margin:0">How to Play</h3><button class="btn sm ghost" data-close>✕</button></div>
+  // shared video player (videos sit next to the music files: GitHub root, the app's www folder, or music/)
+  window.playVideo=(title,file,note,doneNote)=>{ try{ MUSIC.hold(true); }catch(e){}
+    const m=modal(`<div class="row" style="align-items:center;margin-bottom:8px"><h3 class="grow" style="margin:0">${title}</h3><button class="btn sm ghost" data-close>✕</button></div>
       <video id="tutVid" controls playsinline autoplay preload="auto" style="width:100%;max-height:70vh;border-radius:10px;background:#000"></video>
-      <div class="tiny dim" id="tutNote" style="margin-top:6px">About 4 minutes: the basics, the 20 species, then strategy. Tap ✕ anytime.</div>`, ()=>{ try{ MUSIC.hold(false); }catch(e){} });
+      <div class="tiny dim" id="tutNote" style="margin-top:6px">${note}</div>`, ()=>{ try{ MUSIC.hold(false); }catch(e){} });
     m.querySelector('.box').style.maxWidth='960px'; m.querySelector('.box').style.width='94vw';
-    const v=m.querySelector('#tutVid'); const srcs=['tutorial.mp4','music/tutorial.mp4']; let i=0;
-    v.onerror=()=>{ i++; if(i<srcs.length){ v.src=srcs[i]; v.play().catch(()=>{}); } else m.querySelector('#tutNote').textContent='The tutorial video could not be loaded. Check your connection and try again.'; };
-    v.onended=()=>{ m.querySelector('#tutNote').textContent='That\'s it! Tap ✕ and start a New Game.'; };
+    const v=m.querySelector('#tutVid'); const srcs=[file,'music/'+file]; let i=0;
+    v.onerror=()=>{ i++; if(i<srcs.length){ v.src=srcs[i]; v.play().catch(()=>{}); } else m.querySelector('#tutNote').textContent='The video could not be loaded. Check your connection and try again.'; };
+    v.onended=()=>{ if(doneNote) m.querySelector('#tutNote').textContent=doneNote; };
     v.src=srcs[0]; v.play().catch(()=>{}); };
+  $('#btnTutorial').onclick=()=>playVideo('How to Play','tutorial.mp4','About 4 minutes: the basics, the 20 species, then strategy. Tap ✕ anytime.','That\'s it! Tap ✕ and start a New Game.');
   $('#btnCodex').onclick=()=>{ show('codexScr'); $('#codexBody').innerHTML=codexHTML(); };
   document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('title'));
   $('#btnStart').onclick=startFromSetup;
@@ -6065,13 +6068,17 @@ window.addEventListener('load',()=>{
     if(c==='rl') BOARD3D.rotateBy(-Math.PI/6); if(c==='rr') BOARD3D.rotateBy(Math.PI/6); if(c==='tu') BOARD3D.tiltBy(0.15); if(c==='td') BOARD3D.tiltBy(-0.15); if(c==='zi') BOARD3D.zoomBy(0.8); if(c==='zo') BOARD3D.zoomBy(1.25); });
   // ---- Oath & Iron launch: countdown on the live title screen, then the game switches over by itself ----
   if(!window.NT_TEST&&window.NT_OI_LAUNCH){ const mn=$('#title .menu');
+    const trailerBtn='<button class="btn sm oitrailer" id="oiTrailer">▶ Watch the Trailer</button>';
+    const wire=b=>{ const tb=b.querySelector('#oiTrailer'); if(tb) tb.onclick=e=>{ e.stopPropagation(); playVideo('Oath &amp; Iron · Trailer','oath_iron_trailer.mp4','The Oath &amp; Iron update for Aurelion: After the Sundering.'); }; };
     if(window.NT_OI_LIVE){ document.title='Aurelion: Oath & Iron';
-      if(mn){ const b=document.createElement('div'); b.className='oibadge'; b.innerHTML='OATH &amp; IRON<span>is live! 4 new species · Lancers &amp; Dropships · Barracks · new Mandates · Alliances</span>'; mn.insertBefore(b,mn.firstChild); } }
+      if(mn){ const b=document.createElement('div'); b.className='oibadge'; b.innerHTML='OATH &amp; IRON<span>is live! 4 new species · Lancers &amp; Dropships · Barracks · new Mandates · Alliances</span>'+trailerBtn; mn.insertBefore(b,mn.firstChild); wire(b); } }
     else if(mn){ const b=document.createElement('div'); b.className='oibadge'; mn.insertBefore(b,mn.firstChild);
+      b.innerHTML='OATH &amp; IRON<span class="oiclock" id="oiClock"></span><span id="oiWhen">Goes live Friday, Dec 18 · 6:00 PM PST</span>'+trailerBtn; wire(b);
+      const ck=b.querySelector('#oiClock'), wh=b.querySelector('#oiWhen');
       const tick=()=>{ const ms=window.NT_OI_LAUNCH-Date.now();
-        if(ms<=0){ b.innerHTML='OATH &amp; IRON<span>is live! Loading the update…</span>'; if(G.screen==='title'&&!document.querySelector('.modal')){ clearInterval(iv); setTimeout(()=>location.reload(),1200); } return; }
+        if(ms<=0){ ck.textContent='LIVE NOW'; wh.textContent='Loading the update…'; if(G.screen==='title'&&!document.querySelector('.modal')){ clearInterval(iv); setTimeout(()=>location.reload(),1200); } return; }
         const s=Math.floor(ms/1000), d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60), sec=s%60, p=n=>String(n).padStart(2,'0');
-        b.innerHTML=`OATH &amp; IRON<span class="oiclock">${d?d+'d ':''}${p(h)}:${p(m)}:${p(sec)}</span><span>Goes live Friday, Dec 18 · 6:00 PM PST</span>`; };
+        ck.textContent=`${d?d+'d ':''}${p(h)}:${p(m)}:${p(sec)}`; };
       tick(); const iv=setInterval(tick,1000); } }
   if(window.NT_TEST){ document.title='Aurelion: Oath & Iron (TEST)'; const mn=$('#title .menu'); if(mn){ const b=document.createElement('div'); b.className='testbadge'; b.innerHTML='OATH &amp; IRON'+'<span>'+(window.NT_TEST_UNLOCKED?'TEST mode':'TEST build')+' · 4 new species · Lancers &amp; Dropships · Barracks · Alliances</span>'+(window.NT_TEST_UNLOCKED?'<button class="btn sm ghost" id="leaveTest" style="margin-top:6px">Leave TEST mode</button>':''); mn.insertBefore(b,mn.firstChild);
     const lb=b.querySelector('#leaveTest'); if(lb) lb.onclick=()=>{ if(!confirm('Leave TEST mode and go back to the regular game? Your TEST saves stay on this device.')) return; try{ localStorage.removeItem('nt_test_mode'); }catch(e){} location.reload(); }; } }
