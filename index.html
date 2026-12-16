@@ -383,7 +383,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.58 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.59 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1342,14 +1342,14 @@ const NT_FACTIONS = [
  society:'A hereditary court ranked by "Lumen," a measure of a family\'s service to the Throne. The Sovereign-in-Exile is elected for life by the Court of Four Hundred.',
  unique:'The Solari are the only species that kept the Concord\'s procedures alive. They get the most out of the Council and want to reach it early.',
  ability:'Silver Senate', abilityDesc:'You cast +2 votes on every Council edict.',
- ability2:'Courtly Grace', ability2Desc:'When you play the Herald mandate, also gain 1 trade good.',
+ ability2:'Courtly Grace', ability2Desc:'When you play the Herald mandate, also gain 1 trade good.', ability2DescV2:'When you play the Crown mandate, also gain 1 trade good.',
  weakness:'Pampered Legions', weaknessDesc:'Your Troops are 1 worse in ground combat.',
  ftech:'choir', legacy:'Coronation Tithe', legacyDesc:'Every other player gives you 1 trade good (if they have one). Gain 1 command token.',
  home:[{name:'Solara Prime', res:3, inf:3},{name:'Halcyon', res:1, inf:2}], techs:['logistic'], comm:3,
  start:{carrier:2, cruiser:1, escort:1, interceptor:2, troop:4, shipyard:1, bulwark:1},
  flag:{name:'Radiant Accord', combat:5, dice:2, move:1, cap:3, text:'All your other ships in its system get +1 to combat rolls.'},
  style:'Graceful golden hulls with sweeping sail-fins and sun-disc crests.',
- howto:['Race to Aurelion: the Council is your home ground.','Pick Herald often. Extra tokens and trade goods keep you flexible.','Trade generously. Allies vote with you.','Avoid long ground wars; your legions are soft.'],
+ howto:['Race to Aurelion: the Council is your home ground.','Pick Herald often. Extra tokens and trade goods keep you flexible.','Trade generously. Allies vote with you.','Avoid long ground wars; your legions are soft.'], howtoV2:['Race to Aurelion: the Council is your home ground.','Pick the Crown often. It makes you Speaker, scores objectives early and pays you a trade good.','Trade generously. Allies vote with you.','Avoid long ground wars; your legions are soft.'],
  strengths:'Council votes, influence, flexible economy', weaknesses:'Ground combat, slow early military', rivals:'Cinder Legion (they consider the court decadent), Hesperine Accord (old spies of the court)'},
 // ---------------------------------------------------------------- 2
 {id:'vrex', name:'Vrex Brood', short:'Vrex', color:'#7ed957', archetype:'insect', role:'Swarm', difficulty:1,
@@ -1421,7 +1421,7 @@ const NT_FACTIONS = [
  homeworld:'Orrin Exchange is a delta world of floating market-cities, glittering canals and orbital banks. Tollgate is a moon fortified as a customs station.',
  society:'A corporate republic. Votes are weighted by shares, and the Chair is whoever holds the most.',
  unique:'Trade royalty. Orrin turn commodities and deals into a bottomless war chest.',
- ability:'Ledger Lords', abilityDesc:'Commodity value 5. Following the Cartel mandate costs you no strategy token.',
+ ability:'Ledger Lords', abilityDesc:'Commodity value 5. Following the Cartel mandate costs you no strategy token.', abilityDescV2:'Commodity value 5. You follow the Accord mandate for free.',
  ability2:'Dividends', ability2Desc:'Status phase: gain 1 trade good for every 3 planets you control.',
  weakness:'Mercenary Hearts', weaknessDesc:'Dreadnoughts cost you 5.',
  ftech:'futures', legacy:'Hostile Takeover', legacyDesc:'Take control of 1 enemy non-home planet that has no ground forces.',
@@ -1582,7 +1582,7 @@ const NT_FACTIONS = [
  society:'A theocratic empire under the Undying Matriarch, a ruler said to be eight hundred years old.',
  unique:'Long battles favor them completely. The longer a fight lasts, the stronger they get.',
  ability:'Cold Blood', abilityDesc:'From the second round of any combat onward, your units get +1 to combat rolls.',
- ability2:'Ancient Patience', ability2Desc:'Start with +1 strategy token. Your Muster primary places 1 extra Troop.',
+ ability2:'Ancient Patience', ability2Desc:'Start with +1 strategy token. Your Muster primary places 1 extra Troop.', ability2DescV2:'Start with +1 strategy token. When you play the Muster mandate, also place 1 extra Troop (on a Barracks planet, or your home planet).',
  weakness:'Slow to Warm', weaknessDesc:'Your units are 1 worse in the first round of space combat.',
  ftech:'venom', legacy:'The Long Molt', legacyDesc:'Repair all your units, gain 1 command token, and all your units get +1 to combat rolls for the rest of this round.',
  home:[{name:"Tzar'Ka", res:3, inf:2},{name:'Sunscale', res:1, inf:1}], techs:['matrix'], comm:2,
@@ -1601,15 +1601,15 @@ const NT_FACTIONS = [
  homeworld:'Hesper is a twilight world locked between day and night, its cities built along the terminator line in eternal dusk.',
  society:'The Accord is run by the Masked Assembly. No one knows exactly who sits on it, and that\'s the point.',
  unique:'They carry more secret objectives than anyone, and information is their weapon.',
- ability:'Shadow Network', abilityDesc:'Start with 3 secret objectives and score up to 2 secrets each Status phase. Following Insight costs no strategy token.',
- ability2:'Agents Everywhere', ability2Desc:'Your Insight primary steals 3 trade goods from the richest other player, whatever their score.',
+ ability:'Shadow Network', abilityDesc:'Start with 3 secret objectives and score up to 2 secrets each Status phase. Following Insight costs no strategy token.', abilityDescV2:'Start with 3 secret objectives and score up to 2 secrets each Status phase. You follow the Edict mandate for free.',
+ ability2:'Agents Everywhere', ability2Desc:'Your Insight primary steals 3 trade goods from the richest other player, whatever their score.', ability2DescV2:'When you play the Edict mandate, also steal 3 trade goods from the richest other player.',
  weakness:'Soft Hands', weaknessDesc:'Dreadnoughts cost you 5.',
  ftech:'deepcover', legacy:'Kompromat', legacyDesc:'Steal 1 random Action card from every other player.',
  home:[{name:'Hesper', res:3, inf:4}], techs:['logistic'], comm:4,
  start:{carrier:2, cruiser:1, escort:1, interceptor:2, troop:4, shipyard:1, bulwark:1},
  flag:{name:'Masquerade', combat:5, dice:2, move:2, cap:3, text:'All your ships in its system get +1 to combat rolls in the first round.'},
  style:'Ivory hulls with mirrored panels, masked figureheads and silver filigree.',
- howto:['Score secrets. You have more of them than anyone.','Take Insight to steal and draw.','Stay small and quiet, then win on points.'],
+ howto:['Score secrets. You have more of them than anyone.','Take Insight to steal and draw.','Stay small and quiet, then win on points.'], howtoV2:['Score secrets. You have more of them than anyone.','Take Edict to steal trade goods and bend the Council.','Stay small and quiet, then win on points.'],
  strengths:'Secret objectives, card play', weaknesses:'Heavy combat', rivals:'Solari Concord, Thal\'iss Current'},
 // ---------------------------------------------------------------- 15
 {id:'brontar', name:'Brontar Colossi', short:'Brontar', color:'#a8703e', archetype:'stone', role:'Juggernaut', difficulty:1,
@@ -1659,7 +1659,7 @@ const NT_FTECHS = [
   {id:'chitin', faction:'vrex', name:'Chitin Hardening', c:'G', req:{G:1}, desc:'Your Interceptors hit 1 better.'},
   {id:'magma', faction:'kethari', name:'Magma Cannons', c:'R', req:{R:2}, desc:'Your Dreadnoughts roll 2 dice in space combat.'},
   {id:'mindfire', faction:'nythal', name:'Mindfire', c:'Y', req:{Y:1}, desc:'Before each space combat you are in, roll a die: on 6+ destroy the enemy\'s cheapest ship.'},
-  {id:'futures', faction:'orrin', name:'Leveraged Futures', c:'Y', req:{Y:1}, desc:'Your Cartel primary gives +2 trade goods. Status phase: +1 trade good.'},
+  {id:'futures', faction:'orrin', name:'Leveraged Futures', c:'Y', req:{Y:1}, desc:'Your Cartel primary gives +2 trade goods. Status phase: +1 trade good.', descV2:'Your Accord primary gives +2 trade goods. Status phase: +1 trade good.'},
   {id:'pyre', faction:'cinder', name:'Pyre Rounds', c:'R', req:{R:1}, desc:'Each of your bombarding units rolls 1 extra die.'},
   {id:'lattice', faction:'aegis', name:'Shield Lattice', c:'Y', req:{Y:2}, desc:'Cancel the first hit against you in every combat.'},
   {id:'undertow', faction:'thaliss', name:'Undertow', c:'B', req:{B:1}, desc:'When you attack, the defender is 1 worse on combat rolls in round 1.'},
@@ -1668,7 +1668,7 @@ const NT_FTECHS = [
   {id:'lens', faction:'iridane', name:'Lens Arrays', c:'Y', req:{Y:1}, desc:'Your Bulwarks reach adjacent systems and hit 1 better.'},
   {id:'reclaim', faction:'grell', name:'Scrap Reclaimers', c:'R', req:{R:1}, desc:'Whenever one of your non-Interceptor ships is destroyed, roll a die: on 6+ gain 1 trade good.'},
   {id:'venom', faction:'tzarkhet', name:'Venom Barbs', c:'G', req:{G:1}, desc:'Your ground forces get +1 to rolls in the first round of ground combat.'},
-  {id:'deepcover', faction:'hesperine', name:'Deep Cover', c:'Y', req:{Y:1}, desc:'Draw 1 extra Action card whenever you play or follow Insight. +2 hand size.'},
+  {id:'deepcover', faction:'hesperine', name:'Deep Cover', c:'Y', req:{Y:1}, desc:'Draw 1 extra Action card whenever you play or follow Insight. +2 hand size.', descV2:'Draw 1 Action card whenever you play or follow Edict. +2 hand size.'},
   {id:'quake', faction:'brontar', name:'Quake Stride', c:'G', req:{G:2}, desc:'Your Walkers roll 2 dice in ground combat.'},
   {id:'singularity', faction:'nhalvesh', name:'Singularity Core', c:'R', req:{R:2}, desc:'Your Flagship rolls 4 dice.'},
 ];
@@ -3054,6 +3054,7 @@ function activationWarning(s,p,k){ const h=s.hexes[k]; if(!h) return null;
   const build=canProduce(s,p,k)&&!s.units.some(u=>u.hex===k&&!u.pl&&u.o!==p&&u.o>=0&&!isAlly(s,p,u.o)&&isShip(s,u));
   if(mv||land||build) return null;
   return 'You can\'t do anything in this system: none of your ships can reach it, you have no Shipyard here, and no troops here can land. Activating it still spends a tactic token. (It does stop you moving ships out of it this round.)'; }
+function freeFollowV2(P,m){ return (m==='accordx'&&P.faction==='orrin')?'Ledger Lords':(m==='edict'&&P.faction==='hesperine')?'Shadow Network':null; }
 function freeSecondary(P,m){ return m==='herald' || (m==='cartel'&&P.faction==='orrin') || (m==='insight'&&P.faction==='hesperine'); }
 // TEST rules: a secondary costs its listed price, or 1 strategy token instead
 function secCostText(c){ const parts=[]; if(c.res) parts.push(c.res+' resource'+(c.res>1?'s':'')); if(c.inf) parts.push(c.inf+' influence'); if(c.tg) parts.push(c.tg+' trade good'+(c.tg>1?'s':'')); return parts.join(' + ')||'free'; }
@@ -3121,12 +3122,13 @@ function barracksPlanets(s,p){ return [...new Set(s.units.filter(u=>u.o===p&&u.t
 function surveyTargets(s,p){ const src=[...new Set(s.units.filter(u=>u.o===p&&!u.pl&&isShip(s,u)).map(u=>u.hex))]; const out=new Set();
   for(const k of src){ for(const t in s.hexes){ const h=s.hexes[t]; if(h.kind!=='sys'||h.disc) continue; if(hexDist(s.hexes[k],h)<=2) out.add(t); } } return [...out]; }
 PRIMARY.crown=(s,p)=>{ s.speaker=p; log(s,`${pname(s,p)} takes the Crown and becomes Speaker.`,p);
+  if(s.players[p].faction==='solari'){ gainTG(s,p,1); log(s,`Courtly Grace: ${pname(s,p)} gains 1 trade good.`,p); }
   const opts=s.objectives.filter(o=>!o.by.includes(p)&&objMet(s,p,o.id)).map(o=>({label:OBJ[o.id].name+` (+${OBJ[o.id].vp} VP)`,sub:OBJ[o.id].text,val:o.id}));
   if(opts.length){ opts.push({label:'Score nothing (gain 1 command token instead)',val:null}); chooseThen(s,p,'crown','Crown: score a public objective now',opts); }
   else gainTokens(s,p,1); };
 CHOICE_HANDLERS.crown=(s,p,v)=>{ if(v) scoreObj(s,p,v); else gainTokens(s,p,1); };
 SECONDARY.crown=(s,p)=>{ gainTokens(s,p,1); };
-PRIMARY.accordx=(s,p)=>{ gainTG(s,p,2); let n=0; s.players.forEach(o=>{ if(o.i!==p&&o.comm>0&&o.faction!=='nhalvesh'&&s.players[p].faction!=='nhalvesh'){ o.comm--; n++; } }); if(n) gainTG(s,p,n); s.players[p].comm=commValue(s,p);
+PRIMARY.accordx=(s,p)=>{ gainTG(s,p,2); if(hasTech(s,p,'futures')){ gainTG(s,p,2); log(s,`Leveraged Futures: ${pname(s,p)} gains 2 more trade goods.`,p); } let n=0; s.players.forEach(o=>{ if(o.i!==p&&o.comm>0&&o.faction!=='nhalvesh'&&s.players[p].faction!=='nhalvesh'){ o.comm--; n++; } }); if(n) gainTG(s,p,n); s.players[p].comm=commValue(s,p);
   log(s,`${pname(s,p)} calls the Accord: +2 trade goods, +${n} from other players' commodities, and refills commodities.`,p); };
 SECONDARY.accordx=(s,p)=>{ s.players[p].comm=commValue(s,p); };
 PRIMARY.vanguardx=(s,p)=>{ const P=s.players[p]; gainTokens(s,p,1,'tactic'); P.surge=true; P.veilFree=true; log(s,`${pname(s,p)} sounds the Vanguard: +1 tactic token, and their next move gets +1 range and ignores the Dust Veil.`,p); };
@@ -3162,15 +3164,21 @@ CHOICE_HANDLERS.archivexSwap=(s,p,t)=>{ const P=s.players[p]; if(!t){ s.queue.un
   if(!opts.length){ P.techs.push(t); log(s,`${pname(s,p)} has no other ${D.COLOR_NAMES[c]} technology to swap to, so keeps ${TECH[t].name}.`,p); return; }
   log(s,`${pname(s,p)} gives up ${TECH[t].name}.`,p); s.queue.unshift({k:'research',p,free:true,color:c,swapFrom:t}); };
 SECONDARY.archivex=(s,p)=>{ s.queue.unshift({k:'research',p,cost:s.laws.includes('sanction')?6:4}); };
-PRIMARY.edict=(s,p)=>{ if(!s.decks.edict.length) s.decks.edict=shuffle(s,EDICTS.map(e=>e.id).filter(id=>!s.laws.includes(id)));
+function edictPerks(s,p,primary){ const P=s.players[p];
+  if(primary&&P.faction==='hesperine'){ const rich=s.players.filter(o=>o.i!==p&&!isOut(s,o.i)&&o.tg>0).sort((a,b)=>b.tg-a.tg)[0];
+    if(rich){ const n=Math.min(3,rich.tg); rich.tg-=n; gainTG(s,p,n); log(s,`Agents Everywhere: ${P.name} steals ${n} trade good${n>1?'s':''} from ${rich.name}.`,p); } }
+  if(hasTech(s,p,'deepcover')){ drawAction(s,p,1); log(s,`Deep Cover: ${P.name} draws 1 Action card.`,p); } }
+PRIMARY.edict=(s,p)=>{ edictPerks(s,p,true); if(!s.decks.edict.length) s.decks.edict=shuffle(s,EDICTS.map(e=>e.id).filter(id=>!s.laws.includes(id)));
   const id=s.decks.edict[s.decks.edict.length-1]; const e=EDI[id];
   chooseThen(s,p,'edictMode',`Edict revealed: ${e.name}. Call the vote now with your votes doubled, or bury it?`,[{label:'Call the vote now (your votes ×2)',sub:e.type==='elect'?e.forT||'Elect a player':`For: ${e.forT} · Against: ${e.againstT}`,val:'vote'},{label:'Bury it and draw 1 Action card',val:'bury'}],{edict:id}); };
 CHOICE_HANDLERS.edictMode=(s,p,v,ctx)=>{ const id=ctx.edict; const i=s.decks.edict.lastIndexOf(id); if(i<0) return;
   if(v==='bury'){ s.decks.edict.splice(i,1); s.decks.edict.unshift(id); log(s,`${pname(s,p)} buries the edict ${EDI[id].name}.`,p); drawAction(s,p,1); return; }
   s.decks.edict.splice(i,1); s.council={id,votes:[],vetoed:false,double:p}; log(s,`${pname(s,p)} calls an emergency vote on ${EDI[id].name}. Their votes count double.`,p); ev(s,{type:'edict',id});
   const n=s.players.length; const jobs=[]; for(let k=1;k<=n;k++) jobs.push({k:'voteAsk',p:(s.speaker+k)%n}); jobs.push({k:'edictResolve'}); s.queue.unshift(...jobs); };
-SECONDARY.edict=(s,p)=>{ const P=s.players[p]; P.voteNext=(P.voteNext||0)+2; log(s,`${P.name} will have +2 votes at the next council.`,p); };
-PRIMARY.musterx=(s,p)=>{ const hs=Object.values(s.hexes).filter(h=>h.tokens.includes(p)).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
+SECONDARY.edict=(s,p)=>{ edictPerks(s,p,false); const P=s.players[p]; P.voteNext=(P.voteNext||0)+2; log(s,`${P.name} will have +2 votes at the next council.`,p); };
+PRIMARY.musterx=(s,p)=>{ if(s.players[p].faction==='tzarkhet'){ const P=s.players[p]; const bp=barracksPlanets(s,p).sort((a,b)=>(b.id===P.homePlanet)-(a.id===P.homePlanet)); const hp=s.planets[P.homePlanet]; const pl=bp[0]||(hp&&hp.owner===p?hp:null);
+    if(pl&&addUnit(s,p,'troop',pl.hex,pl.id)) log(s,`Ancient Patience: ${P.name} places 1 extra Troop on ${pl.name}.`,p); }
+  const hs=Object.values(s.hexes).filter(h=>h.tokens.includes(p)).map(h=>({label:hexLabel(s,h.k),val:h.k,hex:h.k}));
   freePack(s,p,'muster'); if(hs.length){ hs.push({label:'Done',val:null}); chooseThen(s,p,'musterxTok','Muster: take back a command token (up to 2)',hs,{left:2}); } };
 function musterTroop(s,p,n){ if(n<=0) return; const bp=barracksPlanets(s,p); if(!bp.length){ log(s,`${pname(s,p)} has no Barracks to muster Troops at.`,p); return; }
   if(bp.length===1){ for(let i=0;i<n;i++) addUnit(s,p,'troop',bp[0].hex,bp[0].id); log(s,`${pname(s,p)} musters ${n} Troop${n>1?'s':''} on ${bp[0].name}.`,p); return; }
@@ -3197,8 +3205,8 @@ JOBS.secondaries=(s,j)=>{ const m=j.m; const n=s.players.length; const jobs=[];
   jobs.push({k:'nextTurn'}); s.queue.unshift(...jobs); };
 JOBS.askSecondary=(s,j)=>{ if(s.phase==='over'||isOut(s,j.p)) return; const P=s.players[j.p]; const m=MAN[j.m];
   if(V2(s)){ const c=m.cost||{}; const why=secondaryBlocked(s,j.p,j.m); if(why){ if(!P.ai){ log(s,`${P.name} can't follow ${m.name}: ${why}.`,j.p); ev(s,{type:'secSkip',p:j.p,m:j.m,why}); } return; }
-    const opts=[]; const free=!c.res&&!c.inf&&!c.tg;
-    if(free) opts.push({label:'Follow',sub:m.secondary,warn:secondaryNote(s,j.p,j.m)||undefined,val:'free'});
+    const opts=[]; const fa=freeFollowV2(P,j.m); const free=(!c.res&&!c.inf&&!c.tg)||!!fa;
+    if(free) opts.push({label:fa?`Follow (free: ${fa})`:'Follow',sub:m.secondary,warn:secondaryNote(s,j.p,j.m)||undefined,val:'free'});
     else { if(canPayCost(s,j.p,c)) opts.push({label:`Follow: pay ${secCostText(c)}`,sub:m.secondary,warn:secondaryNote(s,j.p,j.m)||undefined,val:'pay'});
       if(P.cmd.strat>0) opts.push({label:`Follow: spend 1 strategy token (you have ${P.cmd.strat})`,sub:m.secondary,warn:secondaryNote(s,j.p,j.m)||undefined,val:'token'}); }
     if(!opts.length) return; opts.push({label:'Decline',val:false});
@@ -5133,7 +5141,12 @@ function titleAnim(){ const c=$('#titleCanvas'); const g=c.getContext('2d'); con
 // ---------- SETUP ----------
 const setup={n:4, vp:10, mode:'points', seats:[]};
 // species on offer: the four TEST species only appear in TEST-rules games (TEST app, or a site player in a TEST room)
-function rulesNow(){ if(G.s&&G.s.cfg) return G.s.cfg.rules; if(G.mode==='guest'&&typeof NET!=='undefined'&&NET.guest&&NET.guest.rules) return NET.guest.rules; return RULES; }
+function rulesRaw(){ if(G.s&&G.s.cfg) return G.s.cfg.rules; if(G.mode==='guest'&&typeof NET!=='undefined'&&NET.guest&&NET.guest.rules) return NET.guest.rules; return RULES; }
+function rulesNow(){ const r=rulesRaw(); syncRulesText(r==='v2'); return r; }
+// Species powers and techs tied to the old mandates have Oath & Iron wording (…V2 fields); show whichever matches the rules in play.
+function syncRulesText(v2){ if(G._txtV2===v2) return; G._txtV2=v2;
+  const swap=(o,k)=>{ if(o[k+'V2']===undefined) return; if(!('_'+k in o)) o['_'+k]=o[k]; o[k]=v2?o[k+'V2']:o['_'+k]; };
+  Object.values(NT.FAC).forEach(f=>['abilityDesc','ability2Desc','howto'].forEach(k=>swap(f,k))); Object.values(NT.TECH).forEach(x=>swap(x,'desc')); }
 const NUMW={16:'Sixteen',17:'Seventeen',18:'Eighteen',19:'Nineteen',20:'Twenty'};
 function speciesTitle(){ const n=FACS().length; return 'The '+(NUMW[n]||n)+' Species'; }
 function CQOK(){ return rulesNow()==='v2'&&!!window.NT_TEST; } // Conquest is a TEST-only mode for now
@@ -5673,7 +5686,7 @@ function hexInfo(k){ const s=G.s; const h=s.hexes[k];
 }
 
 // ---------- HUD & SHEET ----------
-function render(){ const s=G.s; if(!s||G.screen!=='game') return; if(!G.inBattle) try{ MUSIC.setMood(gameMood()); }catch(e){}
+function render(){ const s=G.s; if(!s||G.screen!=='game') return; rulesNow(); if(!G.inBattle) try{ MUSIC.setMood(gameMood()); }catch(e){}
   const ap=activeLocal(); const ls=localSeats();
   if(ap!==null && ls.length>1 && G.mode!=='guest' && G.viewer!==ap && !G.playing){ handoff(ap); return; }
   if(ap!==null) G.viewer=ap; if(G.viewer===null) G.viewer=ls[0]??null;
@@ -5696,7 +5709,8 @@ function renderStrip(){ const s=G.s; let el=$('#pstrip'); if(!s||G.screen!=='gam
     const st=off?'<i class="st off">offline</i>':acting?'<i class="st go">acting</i>':P.passed&&s.phase==='action'?'<i class="st ps">passed</i>':'';
     return `<button class="pchip${acting?' acting':''}${P.passed&&s.phase==='action'?' passed':''}${off?' off':''}" data-pchip="${i}" style="--pc:${P.color}" title="${esc(P.name)}">${ART.emblem(P.faction,P.color,20)}<span class="nm">${esc(P.name.length>9?P.name.slice(0,8)+'…':P.name)}</span><b>${NT.CQ(s)?(P.out?'☠':''):'★'+P.vp}</b>${st}${i===me()&&localSeats().length===1?'<i class="st you">you</i>':''}</button>`; }).join('');
   if(!G.spectator){ const rd=readyObjectives(me()); el.insertAdjacentHTML('beforeend',`<button class="pchip objchip${rd?' ready':''}" data-objchip style="--pc:#f5c451">🎯 ${rd?rd+' ready':'Objectives'}</button>`); el.querySelector('[data-objchip]').onclick=()=>{ G.tab='cards'; renderTabs(); renderPage(); }; }
-  el.querySelectorAll('[data-pchip]').forEach(b=>b.onclick=()=>{ G.tab='rulers'; G.rulerSel=+b.dataset.pchip; renderTabs(); renderPage(); }); }
+  el.querySelectorAll('[data-pchip]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.pchip; G.tab='galaxy'; renderTabs(); renderPage();
+    const c=document.querySelector(`[data-ruler="${i}"]`); const card=c&&c.closest('.card'); if(card){ card.scrollIntoView({block:'center',behavior:'smooth'}); card.style.boxShadow='0 0 0 2px var(--gold)'; setTimeout(()=>{ card.style.boxShadow=''; },1600); } }); }
 // ---- your-turn alert (online): buzz, chime, flash the tab title, recap what happened ----
 function chime(){ try{ const A=G.actx||(G.actx=new (window.AudioContext||window.webkitAudioContext)()); const t=A.currentTime; [[660,0],[880,0.14],[1320,0.28]].forEach(([f,d])=>{ const o=A.createOscillator(), g=A.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+d); g.gain.exponentialRampToValueAtTime(0.18,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.35); o.connect(g).connect(A.destination); o.start(t+d); o.stop(t+d+0.4); }); }catch(e){} }
 function flashTitle(){ if(G.titleT) return; const base=document.title; let on=false; G.titleT=setInterval(()=>{ if(!document.hidden){ clearInterval(G.titleT); G.titleT=null; document.title=base; return; } on=!on; document.title=on?'★ Your turn!':base; },900); }
