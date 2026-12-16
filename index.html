@@ -383,7 +383,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.57 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.58 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -5752,7 +5752,8 @@ function renderTokens(pd){ const s=G.s; const P=s.players[pd.p]; const n=pd.opts
   return `<p class="prompt">${esc(pd.prompt)}</p><div class="row wrap small" style="margin-bottom:6px"><span class="pill ${left?'gold':''}">${left?`${left} left to place`:'All placed'}</span></div>`
     +rows.map(([nm,desc,cur],i)=>`<div class="urow"><div class="grow small"><b>⚑ ${nm}</b> <span class="dim">· now ${cur} → <b>${cur+v[i]}</b></span><div class="tiny dim">${desc}</div></div>${stepper('tok|'+i,v[i],v[i]+left)}</div>`).join('')
     +`<button class="btn gold" id="tokGo" style="width:100%;margin-top:8px" ${left?'disabled':''}>${left?`Place ${left} more`:'✔ Place tokens'}</button>`; }
-function renderPending(pd){ const s=G.s; let extra=''; if(pd.kind==='roll') return renderRoll(pd);
+function renderPending(pd){ const s=G.s; let extra=''; G.confirmOpt=false; // reset every time: a stale 'tap to select' flag from a tech pick made later picks (like Mandates) do nothing
+  if(pd.kind==='roll') return renderRoll(pd);
   if(pd.kind==='pick'){ return `<p class="prompt">${esc(pd.prompt)}</p>`+pd.opts.map((o,i)=>{ const m=NT.MAN[o.val]; return `<button class="btn opt" data-opt="${i}" ${o.warn?'style="border-color:#ff8a8088"':''}><div class="row">${ART.mandateArt(m,44)}<div class="grow"><b>${esc(o.label)}</b><span class="s"><b>Primary:</b> ${m.primary}</span><span class="s"><b>Secondary:</b> ${m.secondary}${secCost(m)}</span>${o.warn?`<span class="s" style="color:#ff8a80">⚠ ${esc(o.warn)}</span>`:''}</div></div></button>`; }).join(''); }
   if(pd.kind==='vote'){ const e=NT.EDI[pd.ctx.edict]; extra=`<div class="card" style="margin-bottom:8px"><div class="disp tiny gold">${e.type.toUpperCase()}</div><b>${e.name}</b><div class="small"><b>For:</b> ${e.forT}</div>${e.againstT?`<div class="small"><b>Against:</b> ${e.againstT}</div>`:''}</div>`; }
   if(pd.kind==='combatCard'||pd.kind==='retreat'){ extra=`<div class="small dim" style="margin-bottom:6px">${s.combat?esc(NT.hexLabel(s,s.combat.hex)):''}</div>`; }
