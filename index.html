@@ -385,7 +385,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.61 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.62 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3911,7 +3911,9 @@ function evalTarget(s,p,k){
   let movers=E.movableShips(s,p,k);
   if(cq) movers=movers.filter(u=>u.hex===k||!cqBesieging(s,p,u)); // a fleet holding a siege stays put
   let prod = 0; const cap=E.prodCapacity(s,p,k)+(E.troopCap?Math.min(E.troopCap(s,p,k),2):0); const res=E.avail(s,p,'res');
-  if(cap>0 && res>=2) prod = 1.5 + Math.min(res,cap)*0.6;
+  if(cap>0 && res>=2){ // only count production we would really make here (a full troop cap or spent resources made AIs activate for nothing)
+    const keep=s.rng; let spend=0; try{ spend=E.prodCost(s,p,planProduce(s,p,k)).cost||0; }catch(e){ spend=0; } s.rng=keep;
+    if(spend>=2) prod = 1.5 + Math.min(spend,cap)*0.6; }
   if(!movers.length && !prod) return null;
   const my=E.strengthOf(s,movers)+E.strengthOf(s,E.shipsOf(s,p,k));
   const foe=enemyStrengthAt(s,p,k); const ST=style(s,p);
@@ -3935,6 +3937,10 @@ function evalTarget(s,p,k){
   if(foe>0&&s.players[p].faction==='grell') score += foe*0.5; // salvage pays
   if(s.players[p].faction==='nhalvesh'&&h.anomaly&&foe>0) score += 1; // fight where the void favours us
   if(h.kind==='home' && h.home!==p) score += canTake?4:0;
+  if(!cq){ const P=s.players[p]; const lead=s.players.filter(o=>o.i!==p&&!(E.isAlly&&E.isAlly(s,p,o.i))).sort((a,b)=>b.vp-a.vp)[0];
+    if(lead&&lead.vp>=s.cfg.vpGoal-3&&lead.vp>P.vp){ // the race is nearly over and someone else is winning it
+      const theirs=h.planets.filter(pid=>s.planets[pid].owner===lead.i).length; const theirShips=s.units.some(u=>u.o===lead.i&&u.hex===k&&!u.pl);
+      if(theirs||theirShips) score += (canTake?3:1.5)+theirs*1.5+(h.kind==='throne'?4:0); } }
   // Look one move ahead: after this fight, can a neighbour (often the one we just hit) wipe out what we leave here?
   if(cq){ const left=Math.max(0, myE-foe*0.7); const back=counterThreat(s,p,k);
     if(back>0){ const keeps=canTake&&h.planets.some(pid=>s.planets[pid].homeOf!=null&&s.planets[pid].homeOf!==p&&s.planets[pid].owner!==p); // a capital worth the risk
@@ -4014,12 +4020,13 @@ function planInvade(s,p,k){ const g=E.groundInSpace(s,p,k).sort((a,b)=>(a.t==='w
   return alloc; }
 
 function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0;
+  const capNow0=()=>s.units.filter(u=>u.o===p&&!u.pl&&E.isShip(s,u)).reduce((a,u)=>a+(E.stat(s,p,u.t).cap||0),0);
   const cnt=t=>s.units.filter(u=>u.o===p&&u.t===t).length;
   const budget=Math.max(0,E.avail(s,p,'res') - (P.mand.includes('archive')&&!P.usedMand.includes('archive')?6:0));
   const tryAdd=(t,n)=>{ items[t]=(items[t]||0)+n; const err=E.validateProduce(s,p,k,items); const c=E.prodCost(s,p,items).cost; if(err||c>budget){ items[t]-=n; if(!items[t]) delete items[t]; return false;} return true; };
   if(E.V2(s)&&k!==P.home&&!s.units.some(u=>u.o===p&&u.hex===k&&u.t==='barracks')&&budget>=5) tryAdd('barracks',1);
   const troopsHome=s.units.filter(u=>u.o===p&&u.hex===k&&E.isGround(s,u)).length;
-  if(troopsHome<4+(style(s,p).troops||0)) tryAdd('troop',E.stat(s,p,'troop').per||2);
+  if(troopsHome<4+(style(s,p).troops||0)&&s.units.filter(u=>u.o===p&&E.isGround(s,u)).length<capNow0()+8) tryAdd('troop',E.stat(s,p,'troop').per||2);
   if(cnt('flagship')===0 && s.round>=3) tryAdd('flagship',1);
   if(E.hasTech(s,p,'annihilator') && cnt('bastion')<1) tryAdd('bastion',1);
   // carriers when our ground forces outgrow the space to carry them
@@ -4042,10 +4049,11 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0;
   const wts=ws.map(([t,v])=>[t,Math.pow(v/best,3)/(t==='interceptor'?1:(1+0.6*share(t)))]); const tot=wts.reduce((a,x)=>a+x[1],0);
   const pick=()=>{ let r=E.rnd(s)*tot; for(const [t,w] of wts){ if((r-=w)<=0) return t; } return wts[0][0]; };
   const gType=gWorth('walker')>gWorth('troop')*1.15?'walker':'troop'; const gPer=E.stat(s,p,gType).per||1;
+  const groundFull=()=>s.units.filter(u=>u.o===p&&E.isGround(s,u)).length+Object.entries(items).filter(([t])=>t==='troop'||t==='walker').reduce((a,[,n])=>a+n,0) >= capNow+8; // stranded troops win nothing
   const groundShare=0.15+0.08*(ST.troops||0)+(E.CQ&&E.CQ(s)?0.15:0);
   while(guard++<20){ const r=E.rnd(s); let ok=false;
-    if(r<groundShare) ok=tryAdd(gType,gPer); else { const t=pick(); ok=tryAdd(t,E.stat(s,p,t).per||1); }
-    if(!ok){ if(!tryAdd(gType,gPer) && !tryAdd('interceptor',E.stat(s,p,'interceptor').per||2) && !tryAdd('escort',E.stat(s,p,'escort').per||1)) break; } }
+    if(r<groundShare&&!groundFull()) ok=tryAdd(gType,gPer); else { const t=pick(); ok=tryAdd(t,E.stat(s,p,t).per||1); }
+    if(!ok){ if((groundFull()||!tryAdd(gType,gPer)) && !tryAdd('interceptor',E.stat(s,p,'interceptor').per||2) && !tryAdd('escort',E.stat(s,p,'escort').per||1)) break; } }
   return items; }
 
 function turn(s){
@@ -5573,10 +5581,12 @@ function volleyView(title,sub,rows,note){ return new Promise(res=>{ const s=G.s;
       for(let k=0;k<r.rolls.length;k++){ const x=r.rolls[k], sp=spans[k]; sp.classList.remove('tumbling','pending'); sp.innerHTML=ART.die(x.r,x.hit,x.need); if(!skip) sp.classList.add(x.hit?'land-hit':'land'); await pause(gap); }
       live=false; d.querySelector('.hitc').style.visibility='visible'; await pause(SPD.end); const dc=d.querySelector('.deadc'); dc.style.visibility='visible'; if(!skip&&r.dead&&r.dead.length) dc.classList.add('hitpop'); await pause(SPD.end); }
     m.querySelector('#vok').disabled=false; m.querySelector('#vskip').style.display='none'; })(); }); }
+function downloadGame(){ try{ const blob=new Blob([JSON.stringify({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s:G.s})],{type:'application/json'}); const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=`Aurelion game R${G.s.round}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast('Game file saved to your downloads'); }catch(e){ toast('Could not save the file'); } }
 function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction];
   modal(`<div style="text-align:center">${ART.emblem(f.id,f.color,120)}<div class="disp gold">${NT.CQ(s)?'THE GALAXY IS CONQUERED':'THE THRONE OF AURELION IS CLAIMED'}</div><h2 style="color:${f.color}">${esc(P.name)}</h2><p class="dim">${f.name} · Round ${s.round}</p>
   ${NT.CQ(s)?s.players.slice().sort((a,b)=>(a.i===p?-1:b.i===p?1:(b.outRound||99)-(a.outRound||99))).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.i===p?'👑 Last standing':x.outRound?'☠ fell in round '+x.outRound:'☠ swallowed by the void'}${x.vassalOf!=null&&x.i!==p?' · served '+esc(NT.pname(s,x.vassalOf)):''}</b></div>`).join(''):s.players.slice().sort((a,b)=>b.vp-a.vp).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.vp} VP</b></div>`).join('')}
-  <div class="row" style="margin-top:14px"><button class="btn grow" data-close>View board</button><button class="btn gold grow" onclick="location.reload()">Main menu</button></div></div>`);
+  <button class="btn gold" id="vicDl" style="width:100%;margin-top:14px" title="Save this game as a file to send in for bug reports and AI training">💾 Download game file</button><div class="tiny dim" style="margin-top:4px">Send it to the developer to help fix bugs and train the AI.</div><div class="row" style="margin-top:10px"><button class="btn grow" data-close>View board</button><button class="btn grow" onclick="location.reload()">Main menu</button></div></div>`);
+  { const b=document.getElementById('vicDl'); if(b) b.onclick=downloadGame; }
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){} }
 
 // ---------- MAP ----------
@@ -6046,7 +6056,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   pg.querySelectorAll('[data-dicespd]').forEach(x=>x.onclick=()=>{ G.settings.dice=x.dataset.dicespd; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
   const sp=pg.querySelector('#setSpin'); if(sp) sp.onchange=()=>{ G.settings.spin=sp.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const q=pg.querySelector('#quitBtn'); if(q) q.onclick=()=>location.reload();
-  const dl=pg.querySelector('#dlGame'); if(dl) dl.onclick=()=>{ try{ const blob=new Blob([JSON.stringify({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s:G.s})],{type:'application/json'}); const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=`Aurelion game R${G.s.round}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast('Game file saved to your downloads'); }catch(e){ toast('Could not save the file'); } }; const go=pg.querySelector('#goOnline'); if(go) go.onclick=()=>hostOnlineChooser(G.s);
+  const dl=pg.querySelector('#dlGame'); if(dl) dl.onclick=downloadGame; const go=pg.querySelector('#goOnline'); if(go) go.onclick=()=>hostOnlineChooser(G.s);
   const md2=pg.querySelector('#myDossier'); if(md2) md2.onclick=()=>dossier(NT.FAC[P.faction]); const ikb=pg.querySelector('#iconKeyBtn'); if(ikb) ikb.onclick=showKey;
   pg.querySelectorAll('[data-ruler]').forEach(b=>b.onclick=()=>dossier(NT.FAC[s.players[+b.dataset.ruler].faction]));
 }
