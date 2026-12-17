@@ -422,7 +422,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.73 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.74 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -5415,7 +5415,7 @@ function drawAIFactions(players){ if(!randomAI()) return players; const pool=FAC
 function newLocalGame(players,mode){
   drawAIFactions(players); counterNote(players);
   const s=NT.newGame({players, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES});
-  G.s=s; G.mode=mode; G.seenSeq=0; G.viewer=null; G.evq=[]; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); NT.start(s); afterUpdate(); }
+  G.s=s; G.mode=mode; G.seenSeq=0; G.viewer=null; G.evq=[]; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); try{ TEL.warm(); }catch(e){} NT.start(s); afterUpdate(); }
 
 // ---------- SAVE ----------
 function save(){ if(!G.s||G.mode==='guest') return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(G.mode==='host'?{s:G.s,mode:'host',code:NET.host.code,netVer:G.netVer||0,lastAct:G.lastAct||{}}:{s:G.s,mode:G.mode})); }catch(e){} }
@@ -5510,7 +5510,7 @@ function sendNow(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toas
   const err=NT.act(G.s,seat,a); if(err){ toast('⚠ '+esc(err)); return err; }
   { const L=G.s.log; const i=L.lastIndexOf(mark); const fresh=L.slice(i+1).filter(l=>l.p===seat&&!/takes the|activates/.test(l.t)); fresh.slice(-3).forEach(l=>toast(esc(l.t))); }
   G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; afterUpdate(); return null; }
-function afterUpdate(){ const s=G.s; if(!s) return;
+function afterUpdate(){ const s=G.s; if(!s) return; if(s.phase==='over'&&!G._telFired){ G._telFired=true; try{ TEL.gameOver(); }catch(e){} } else if(s.phase!=='over') G._telFired=false;
   if(G.mode==='host'){ NET.host.broadcast(netState()); }
   save();
   for(const e of s.events){ if(e.seq>G.seenSeq){ G.evq.push(e); G.seenSeq=e.seq; } }
@@ -5689,7 +5689,7 @@ function downloadGame(){ try{ const blob=new Blob([JSON.stringify({v:document.ti
 // ---- anonymous game sharing: each finished game with a human player is uploaded once (Firebase Firestore, REST, no SDK) ----
 const TEL=(function(){
   const KEY='AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ', PROJ='aurelion-81d9e';
-  const on=()=>G.settings.share!==false;
+  const on=()=>true; // always on (no player toggle)
   async function token(){ let a=null; try{ a=JSON.parse(localStorage.getItem('nt_fb')||'null'); }catch(e){}
     if(a&&a.id&&a.exp>Date.now()+60000) return a.id;
     let r;
@@ -5704,17 +5704,24 @@ const TEL=(function(){
     return {v:{stringValue:(document.title+' '+((document.querySelector('#title .tiny')||{}).textContent||'')).slice(0,120)},when:{timestampValue:new Date().toISOString()},mode:{stringValue:(G.mode||'local')+(NT.CQ&&NT.CQ(s)?'/conquest':'')},
       rules:{stringValue:(s.cfg&&s.cfg.rules)||'v1'},goal:{integerValue:String((s.cfg&&s.cfg.vpGoal)||10)},round:{integerValue:String(s.round||0)},winner:{stringValue:w!=null?s.players[w].faction+(s.players[w].ai?' (AI)':' (human)'):''},
       players:{arrayValue:{values:s.players.map(P=>({mapValue:{fields:{f:{stringValue:P.faction},ai:{booleanValue:!!P.ai},vp:{integerValue:String(P.vp||0)}}}}))}}}; }
-  async function send(fields){ const t=await token(); const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(!r.ok){ let t=''; try{ t=(await r.json()).error.message; }catch(e){} throw new Error('Save failed ('+r.status+') '+t); } }
+  async function send(fields){ const t=await token(); const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(!r.ok){ let t=''; try{ t=(await r.json()).error.message; }catch(e){} throw new Error('Save failed ('+r.status+') '+t); } }
   function queue(){ try{ return JSON.parse(localStorage.getItem('nt_telq')||'[]'); }catch(e){ return []; } }
   function setQ(q){ try{ localStorage.setItem('nt_telq',JSON.stringify(q.slice(-5))); }catch(e){} }
-  async function flush(){ if(!on()||!navigator.onLine) return; const q=queue(); if(!q.length) return; const left=[]; for(const f of q){ try{ await send(f); }catch(e){ left.push(f); } } setQ(left); }
-  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host') return; if(!s.players.some(P=>!P.ai)) return;
+  let busy=false;
+  async function flush(){ if(busy||!on()||!navigator.onLine) return; busy=true; try{ const q=queue(); if(!q.length) return; const sent=new Set();
+      for(const f of q){ try{ await send(f); sent.add(f.when&&f.when.timestampValue); }catch(e){} }
+      setQ(queue().filter(f=>!sent.has(f.when&&f.when.timestampValue))); } finally{ busy=false; } }
+  function warm(){ if(on()) token().catch(()=>{}); } // sign in while the game is played, so the end-of-game upload is one quick request
+  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host') return; if(!s.players.some(P=>!P.ai)) return; if(s._shared) return;
       const id=(s.cfg&&s.cfg.seed||s.rng)+':'+s.round+':'+s.players.map(P=>P.vp).join('.'); if(G._telSent===id) return; G._telSent=id;
       const fields=record(); fields.file={stringValue:await pack({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s})};
-      try{ await send(fields); }catch(e){ const q=queue(); q.push(fields); setQ(q); } }catch(e){} }
+      s._shared=true; const q=queue(); q.push(fields); setQ(q); // saved on the device first, so closing the app mid-upload loses nothing
+      await flush(); }catch(e){} }
   setTimeout(()=>flush().catch(()=>{}),8000);
   async function test(){ try{ await send({v:{stringValue:'upload test'},when:{timestampValue:new Date().toISOString()},mode:{stringValue:'test'},file:{stringValue:'test'}}); return 'Upload works ✓'; }catch(e){ return 'Upload failed: '+(e&&e.message||e); } }
-  return {gameOver,flush,test};
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') flush().catch(()=>{}); });
+  addEventListener('online',()=>flush().catch(()=>{}));
+  return {gameOver,flush,test,warm};
 })();
 window.NT_TEL=TEL;
 function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction]; setTimeout(()=>TEL.gameOver(),1500);
@@ -6161,7 +6168,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="row wrap" style="margin-top:6px">${o.mand.map(m=>`<div class="mandcard ${o.usedMand.includes(m)?'used':''}">${ART.mandateArt(NT.MAN[m],36)}${NT.MAN[m].name}</div>`).join('')}</div></div>`).join('')
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
-      <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small" style="margin-bottom:6px"><input type="checkbox" id="setShare" ${G.settings.share!==false?'checked':''}> Share finished games anonymously to help improve the AI <button class="btn sm ghost" id="testShare" style="padding:2px 8px;margin-left:4px">Test upload</button></label><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label><div class="row small" style="gap:6px;margin-top:6px"><span>AI turn speed</span>${[['calm','Calm'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${aiPace()===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
+      <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label><div class="row small" style="gap:6px;margin-top:6px"><span>AI turn speed</span>${[['calm','Calm'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${aiPace()===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Turn alerts (online): ${[['on','Sound & buzz'],['off','Off']].map(([v,l])=>`<button class="chip ${(G.settings.alerts||'on')===v?'on':''}" data-alerts="${v}">${l}</button>`).join('')}</div>
       <div class="row small wrap" style="margin-top:6px;gap:6px">Map look: ${[['vivid','Vivid'],['soft','Soft Galaxy'],['deep','Deep Space'],['slate','Midnight Slate'],['dusk','Dusk']].map(([v,l])=>`<button class="chip ${(G.settings.look||'vivid')===v?'on':''}" data-look="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Planets on map: ${[['art','Painted art'],['3d','3D globes']].map(([v,l])=>`<button class="chip ${(G.settings.planets||'art')===v?'on':''}" data-plsty="${v}">${l}</button>`).join('')}</div>
