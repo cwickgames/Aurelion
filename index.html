@@ -422,7 +422,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.74 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.76 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2724,6 +2724,8 @@ function choice(s,p,kind,prompt,opts,ctx){ push(s,{kind,p,prompt,opts,ctx:ctx||{
 const JOBS = {};
 JOBS.startRound=(s)=>{
   if(s.allyEnd&&s.allyEnd.length){ s.allyEnd.forEach(k=>{ s.allies=s.allies.filter(x=>x!==k); const [a,b]=k.split('-').map(Number); log(s,`The alliance between ${pname(s,a)} and ${pname(s,b)} has ended. They may fight again.`,a); }); s.allyEnd=[]; }
+  { const tp=s.thronePlanet&&s.planets[s.thronePlanet]; const own=tp?tp.owner:null; // longest unbroken hold on Aurelion, in rounds
+    s.players.forEach(P=>{ if(own===P.i){ P.aurRun=(P.aurRun||0)+1; P.stats=P.stats||{}; P.stats.aurBest=Math.max(P.stats.aurBest||0,P.aurRun); } else P.aurRun=0; }); }
   s.round++; s.phase='strategy'; s.players.forEach(p=>{p.mand=[];p.usedMand=[];p.passed=!!p.out;p.surge=false;p.veilFree=false;p.killsR=0;p.cr=null; p.comm=commValue(s,p.i);});
   for(const id in s.planets){ const x=s.planets[id]; if(x.shield&&x.shield<s.round) x.shield=0; }
   for(const id in s.mandates){ const m=s.mandates[id]; if(m.owner===null && s.round>1) m.bonus++; m.owner=null; m.used=false; }
@@ -3425,7 +3427,7 @@ function capturePlanet(s,p,pid){ const pl=s.planets[pid]; const prev=pl.owner;
   if(prev===p) return; s.units.filter(u=>u.pl===pid&&u.o!==p&&isStruct(s,u)).forEach(u=>{
     if(fxHas(s,p,'spoils')&&s.units.filter(x=>x.o===p&&x.t===u.t).length<stat(s,p,u.t).limit){ u.o=p; log(s,`${pname(s,p)} seizes the ${UNITS[u.t].name} on ${pl.name} intact.`,p); } else removeUnit(s,u); });
   if(CQ(s)&&pl.homeOf!=null&&pl.homeOf!==p&&prev===pl.homeOf){ (s.cqStats=s.cqStats||{}).capitals=((s.cqStats||{}).capitals||0)+1; }
-  cqNote(s,prev,p); pl.owner=p; pl.exh=true; log(s,`${pname(s,p)} takes control of ${pl.name}.`,p); ev(s,{type:'capture',p,pid});
+  cqNote(s,prev,p); pl.owner=p; pl.exh=true; bump(s,p,'planets'); if(prev!=null&&prev>=0) bump(s,p,'conq'); if(pl.throne) bump(s,p,'aur'); log(s,`${pname(s,p)} takes control of ${pl.name}.`,p); ev(s,{type:'capture',p,pid});
   if(pl.throne && !s.throneTaken){ s.throneTaken=true; gainVP(s,p,1,'First to seize Aurelion'); log(s,'The Galactic Council will now convene each round.'); } }
 
 
@@ -3603,7 +3605,7 @@ function validateProduce(s,p,hex,items){ const cap=prodCapacity(s,p,hex); const 
 function doProduce(s,p,hex,items){ const {cost}=prodCost(s,p,items); pay(s,p,cost,'res');
   const parts=[]; const gpl=groundSpot(s,p,hex);
   if(items.barracks){ const site=barracksSite(s,p,hex); if(site&&addUnit(s,p,'barracks',hex,site)) parts.push('1 Barracks on '+s.planets[site].name); }
-  for(const t in items){ const k=items[t]; if(!k||t==='barracks') continue; const gp=gpl(t); for(let i=0;i<k;i++) addUnit(s,p,t,hex,UNITS[t].cls==='ground'?gp:null); parts.push(k+' '+UNITS[t].name); }
+  for(const t in items){ const k=items[t]; if(!k||t==='barracks') continue; const gp=gpl(t); for(let i=0;i<k;i++) addUnit(s,p,t,hex,UNITS[t].cls==='ground'?gp:null); parts.push(k+' '+UNITS[t].name); if(UNITS[t].cls==='ship') bump(s,p,'built',k); }
   if(parts.length){ log(s,`${pname(s,p)} produces ${parts.join(', ')} (${cost} res).`,p); ev(s,{type:'produce',p,hex,items}); } }
 
 // ---------- COMPONENT ACTIONS ----------
@@ -5510,7 +5512,7 @@ function sendNow(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toas
   const err=NT.act(G.s,seat,a); if(err){ toast('⚠ '+esc(err)); return err; }
   { const L=G.s.log; const i=L.lastIndexOf(mark); const fresh=L.slice(i+1).filter(l=>l.p===seat&&!/takes the|activates/.test(l.t)); fresh.slice(-3).forEach(l=>toast(esc(l.t))); }
   G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; afterUpdate(); return null; }
-function afterUpdate(){ const s=G.s; if(!s) return; if(s.phase==='over'&&!G._telFired){ G._telFired=true; try{ TEL.gameOver(); }catch(e){} } else if(s.phase!=='over') G._telFired=false;
+function afterUpdate(){ const s=G.s; if(!s) return; if(s.phase==='over'&&!G._telFired){ G._telFired=true; try{ TEL.gameOver(); }catch(e){} try{ LB.gameOver(); }catch(e){} } else if(s.phase!=='over') G._telFired=false;
   if(G.mode==='host'){ NET.host.broadcast(netState()); }
   save();
   for(const e of s.events){ if(e.seq>G.seenSeq){ G.evq.push(e); G.seenSeq=e.seq; } }
@@ -5721,9 +5723,111 @@ const TEL=(function(){
   async function test(){ try{ await send({v:{stringValue:'upload test'},when:{timestampValue:new Date().toISOString()},mode:{stringValue:'test'},file:{stringValue:'test'}}); return 'Upload works ✓'; }catch(e){ return 'Upload failed: '+(e&&e.message||e); } }
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') flush().catch(()=>{}); });
   addEventListener('online',()=>flush().catch(()=>{}));
-  return {gameOver,flush,test,warm};
+  function setSession(id,rt,expSec){ const a={id,rt,exp:Date.now()+(+expSec||3600)*1000}; try{ localStorage.setItem('nt_fb',JSON.stringify(a)); }catch(e){} }
+  function clearSession(){ try{ localStorage.removeItem('nt_fb'); }catch(e){} }
+  return {gameOver,flush,test,warm,token,setSession,clearSession,KEY,PROJ};
 })();
 window.NT_TEL=TEL;
+
+// ---- leaderboard: a commander profile per device (anonymous sign-in + a chosen name), stats added after every finished game ----
+// Online games against other people count toward Rankings; games against the AI have their own tab. TEST builds only until launch.
+const LB=(function(){
+  const ON=()=>!!window.NT_TEST; const BASE=()=>`https://firestore.googleapis.com/v1/projects/${TEL.PROJ}/databases/(default)/documents`;
+  const M=[['w','Wins'],['wr','Win rate'],['planets','Planets conquered'],['kills','Enemies destroyed'],['built','Ships built'],['aur','Aurelion taken'],['aurBest','Longest Aurelion hold']];
+  const enc=v=>v===null||v===undefined?{nullValue:null}:typeof v==='string'?{stringValue:v}:typeof v==='boolean'?{booleanValue:v}:typeof v==='number'?(Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v}):Array.isArray(v)?{arrayValue:{values:v.map(enc)}}:{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,enc(x)]))}};
+  const dec=v=>!v?null:'stringValue' in v?v.stringValue:'integerValue' in v?+v.integerValue:'doubleValue' in v?+v.doubleValue:'booleanValue' in v?v.booleanValue:'nullValue' in v?null:'mapValue' in v?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,dec(x)])):'arrayValue' in v?(v.arrayValue.values||[]).map(dec):null;
+  const uidOf=t=>{ try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).user_id; }catch(e){ return null; } };
+  async function prof(){ const t=await TEL.token(); const uid=uidOf(t); const r=await fetch(`${BASE()}/players/${uid}?key=${TEL.KEY}`,{headers:{Authorization:'Bearer '+t}}); let d=null; if(r.ok){ d=dec({mapValue:{fields:(await r.json()).fields||{}}}); } return {t,uid,d}; }
+  async function save(t,uid,d){ const r=await fetch(`${BASE()}/players/${uid}?key=${TEL.KEY}`,{method:'PATCH',keepalive:true,headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({fields:enc(d).mapValue.fields})}); if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(r.status+' '+m); } }
+  const blank=()=>({g:0,w:0,vp:0,planets:0,conq:0,kills:0,built:0,aur:0,aurBest:0,wr:0});
+  function localName(){ try{ return localStorage.getItem('nt_cmdr')||''; }catch(e){ return ''; } }
+  // pending results wait on the device until saved (same idea as game uploads)
+  const pend=()=>{ try{ return JSON.parse(localStorage.getItem('nt_lbq')||'[]'); }catch(e){ return []; } }; const setPend=q=>{ try{ localStorage.setItem('nt_lbq',JSON.stringify(q.slice(-10))); }catch(e){} };
+  async function flush(){ if(!ON()||!localName()) return; const q=pend(); if(!q.length) return;
+    try{ const {t,uid,d}=await prof(); const D=d&&d.name?d:{name:localName(),on:blank(),ai:blank(),sp:{}}; D.name=localName()||D.name; D.on=Object.assign(blank(),D.on||{}); D.ai=Object.assign(blank(),D.ai||{}); D.sp=D.sp||{};
+      for(const x of q){ const b=D[x.b]; b.g++; if(x.win) b.w++; for(const k of ['vp','planets','conq','kills','built','aur']) b[k]+=x[k]||0; b.aurBest=Math.max(b.aurBest,x.aurBest||0); b.wr=b.g>=5?Math.round(1000*b.w/b.g)/1000:0;
+        const sp=D.sp[x.f]=D.sp[x.f]||{g:0,w:0}; sp.g++; if(x.win) sp.w++; }
+      D.updated=new Date().toISOString(); await save(t,uid,D); setPend([]); }catch(e){} }
+  function gameOver(){ try{ const s=G.s; if(!ON()||!s||s._lb) return; const p=G.mode==='local'?(s.players.filter(P=>!P.ai).length===1?s.players.findIndex(P=>!P.ai):-1):me(); if(p==null||p<0) return;
+      s._lb=true; const P=s.players[p], st=P.stats||{}; const humans=s.players.filter(x=>!x.ai).length;
+      const x={b:(G.mode==='host'||G.mode==='client')&&humans>=2?'on':'ai',f:P.faction,win:s.winner===p,vp:P.vp||0,planets:st.planets||0,conq:st.conq||0,kills:st.kills||0,built:st.built||0,aur:st.aur||0,aurBest:st.aurBest||0};
+      const q=pend(); q.push(x); setPend(q); flush(); }catch(e){} }
+  async function top(bucket,metric){ const r=await fetch(`${BASE()}:runQuery?key=${TEL.KEY}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId:'players'}],orderBy:[{field:{fieldPath:bucket+'.'+metric},direction:'DESCENDING'}],limit:100}})}); // single-field order: no composite index needed
+    if(!r.ok){ let m=''; try{ m=(await r.json())[0].error.message; }catch(e){} throw new Error(m||r.status); }
+    return (await r.json()).filter(x=>x.document).map(x=>({id:x.document.name.split('/').pop(),...dec({mapValue:{fields:x.document.fields}})})).filter(r=>!r.merged&&r[bucket]&&r[bucket].g>0).slice(0,50); }
+
+  // ---- accounts: link the profile to Google or an email + password so it follows the player to any device ----
+  const ACC=()=>{ try{ return JSON.parse(localStorage.getItem('nt_acct')||'null'); }catch(e){ return null; } };
+  const setAcc=a=>{ try{ a?localStorage.setItem('nt_acct',JSON.stringify(a)):localStorage.removeItem('nt_acct'); }catch(e){} };
+  const native=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+  const IDT=p=>`https://identitytoolkit.googleapis.com/v1/accounts:${p}?key=${TEL.KEY}`;
+  async function idt(p,body){ const r=await fetch(IDT(p),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error((j.error&&j.error.message)||String(r.status)); return j; }
+  async function getDoc(uid){ const r=await fetch(`${BASE()}/players/${uid}?key=${TEL.KEY}`); if(!r.ok) return null; return dec({mapValue:{fields:(await r.json()).fields||{}}}); }
+  function addB(a,b){ const o=Object.assign(blank(),a||{}); const x=Object.assign(blank(),b||{}); for(const k of ['g','w','vp','planets','conq','kills','built','aur']) o[k]+=x[k]; o.aurBest=Math.max(o.aurBest,x.aurBest); o.wr=o.g>=5?Math.round(1000*o.w/o.g)/1000:0; return o; }
+  // move this device's guest profile into the signed-in account (stats add up), then mark the guest copy as merged
+  async function adopt(newTok,newUid,newRt,exp,acc){ let oldTok=null, oldUid=null; try{ oldTok=await TEL.token(); oldUid=uidOf(oldTok); }catch(e){}
+    if(oldUid&&oldUid!==newUid){ const A=await getDoc(oldUid), B=await getDoc(newUid);
+      if(A&&!A.merged&&((A.on&&A.on.g)||(A.ai&&A.ai.g))){ const sp=Object.assign({},(B&&B.sp)||{}); for(const f in (A.sp||{})){ const a=A.sp[f]; sp[f]={g:((sp[f]||{}).g||0)+(a.g||0),w:((sp[f]||{}).w||0)+(a.w||0)}; }
+        const D={name:(B&&B.name)||A.name||localName()||'Commander',on:addB(B&&B.on,A.on),ai:addB(B&&B.ai,A.ai),sp,updated:new Date().toISOString()}; await save(newTok,newUid,D);
+        try{ await fetch(`${BASE()}/players/${oldUid}?key=${TEL.KEY}&updateMask.fieldPaths=merged`,{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+oldTok},body:JSON.stringify({fields:{merged:{stringValue:newUid}}})}); }catch(e){}
+        try{ localStorage.setItem('nt_cmdr',D.name); }catch(e){} }
+      else if(B&&B.name){ try{ localStorage.setItem('nt_cmdr',B.name); }catch(e){} } }
+    TEL.setSession(newTok,newRt,exp); setAcc(acc); }
+  async function withEmail(email,pw,create){ email=email.trim();
+    if(create){ const t=await TEL.token(); const cur=await getDoc(uidOf(t));
+      try{ const j=await idt('update',{idToken:t,email,password:pw,returnSecureToken:true}); TEL.setSession(j.idToken,j.refreshToken,j.expiresIn); setAcc({type:'email',email}); // same profile, now with a login
+        if(!cur||!cur.name){ /* make sure a profile exists */ } return 'created'; }
+      catch(e){ if(String(e.message).includes('EMAIL_EXISTS')) throw new Error('That email already has an account. Tap Sign in instead.'); throw e; } }
+    const j=await idt('signInWithPassword',{email,password:pw,returnSecureToken:true}); await adopt(j.idToken,j.localId,j.refreshToken,j.expiresIn,{type:'email',email}); return 'signed in'; }
+  async function withGoogle(){ const V='10.12.2'; const A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`); const AU=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+    const app=A.getApps().find(x=>x.name==='nt')||A.initializeApp({apiKey:TEL.KEY,authDomain:TEL.PROJ+'.firebaseapp.com',projectId:TEL.PROJ},'nt'); const auth=AU.getAuth(app);
+    const res=await AU.signInWithPopup(auth,new AU.GoogleAuthProvider()); const u=res.user; const tok=await u.getIdToken();
+    await adopt(tok,u.uid,u.refreshToken,3600,{type:'google',email:u.email}); try{ await AU.signOut(auth); }catch(e){} }
+  const nice=m=>{ m=String(m||''); return m.includes('INVALID_LOGIN')||m.includes('INVALID_PASSWORD')||m.includes('EMAIL_NOT_FOUND')?'Wrong email or password.':m.includes('WEAK_PASSWORD')?'Password must be at least 6 characters.':m.includes('INVALID_EMAIL')?'That email address doesn\'t look right.':m.includes('TOO_MANY')?'Too many tries. Wait a few minutes.':m.includes('OPERATION_NOT_ALLOWED')?'Email sign-in isn\'t switched on yet.':m.includes('popup')?'The Google window was blocked or closed. Try again.':m; };
+  function emailBox(then){ const m=modal(`<h3 style="margin:0 0 6px">Save progress with email</h3><p class="small dim">Use this email and password to sign in on any device.</p>
+      <input id="acEm" type="email" placeholder="Email" autocomplete="email" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b0f22;color:#e8ecff;font:inherit;margin-bottom:6px">
+      <input id="acPw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b0f22;color:#e8ecff;font:inherit">
+      <div id="acMsg" class="small" style="min-height:18px;margin:6px 0;color:#ff9f80"></div>
+      <button class="btn gold" id="acNew" style="width:100%">Create account (keeps your current stats)</button>
+      <button class="btn" id="acIn" style="width:100%;margin-top:6px">Sign in to an existing account</button>
+      <button class="btn ghost" id="acForgot" style="width:100%;margin-top:6px">Forgot password</button>
+      <button class="btn ghost" data-close style="width:100%;margin-top:6px">Cancel</button>`);
+    const em=()=>m.querySelector('#acEm').value, pw=()=>m.querySelector('#acPw').value, msg=t=>m.querySelector('#acMsg').textContent=t;
+    const go=async create=>{ if(!em()||!pw()){ msg('Enter your email and password.'); return; } msg('Working…'); try{ await withEmail(em(),pw(),create); m.remove(); toast(create?'Account created. Your progress is saved.':'Signed in. Your progress is loaded.'); await flush(); if(then) then(); }catch(e){ msg(nice(e.message)); } };
+    m.querySelector('#acNew').onclick=()=>go(true); m.querySelector('#acIn').onclick=()=>go(false);
+    m.querySelector('#acForgot').onclick=async()=>{ if(!em()){ msg('Type your email first.'); return; } try{ await idt('sendOobCode',{requestType:'PASSWORD_RESET',email:em().trim()}); msg(''); toast('Password reset email sent'); }catch(e){ msg(nice(e.message)); } }; }
+  function accountHTML(){ const a=ACC(); if(a) return `<div class="small" style="margin-bottom:8px">✓ Signed in${a.email?' as <b>'+esc(a.email)+'</b>':''} · <a href="#" data-signout style="color:var(--gold)">sign out</a></div>`;
+    return `<div class="card" style="padding:8px 10px;margin-bottom:8px"><div class="small" style="margin-bottom:6px">Your profile is only on this device. Link an account to keep it on any phone or browser.</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">${native()?'':'<button class="btn sm" data-google>Sign in with Google</button>'}<button class="btn sm" data-email>Use email</button></div>${native()?'<div class="tiny dim" style="margin-top:4px">Google sign-in in the app is coming soon. Use email here, or Google on the website.</div>':''}</div>`; }
+  function wireAccount(m,reopen){ const g=m.querySelector('[data-google]'); if(g) g.onclick=async()=>{ g.disabled=true; g.textContent='Opening Google…'; try{ await withGoogle(); m.remove(); toast('Signed in with Google. Your progress is saved.'); await flush(); reopen(); }catch(e){ g.disabled=false; g.textContent='Sign in with Google'; toast(nice(e.message||e.code)); } };
+    const e=m.querySelector('[data-email]'); if(e) e.onclick=()=>{ m.remove(); emailBox(reopen); };
+    const so=m.querySelector('[data-signout]'); if(so) so.onclick=ev=>{ ev.preventDefault(); if(!confirm('Sign out? This device will start a new guest profile. Sign back in any time to get your progress back.')) return; TEL.clearSession(); setAcc(null); try{ localStorage.removeItem('nt_cmdr'); }catch(e){} m.remove(); toast('Signed out'); }; }
+  let view={b:'on',m:'w'};
+  async function open(){ if(!localName()){ askName(open); return; }
+    const m=modal(`<h3 style="margin:0 0 6px">🏆 Leaderboard</h3><div class="small dim" style="margin-bottom:6px">Commander <b class="gold">${esc(localName())}</b> · <a href="#" data-rename style="color:var(--gold)">change name</a></div>${accountHTML()}
+      <div class="row" style="gap:6px;margin-bottom:6px"><button class="chip ${view.b==='on'?'on':''}" data-b="on">Online rankings</button><button class="chip ${view.b==='ai'?'on':''}" data-b="ai">vs AI</button></div>
+      <div class="row" style="gap:4px;flex-wrap:wrap;margin-bottom:8px">${M.map(([k,l])=>`<button class="chip ${view.m===k?'on':''}" data-m="${k}" style="font-size:11px">${l}</button>`).join('')}</div>
+      <div id="lbBody" class="small dim">Loading…</div><div class="tiny dim" style="margin-top:8px">${view.b==='on'?'Online games against other people only.':'Games against AI opponents.'} Win rate needs 5+ games.</div>
+      <button class="btn gold" data-close style="width:100%;margin-top:10px">Close</button>`);
+    m.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{ view.b=b.dataset.b; m.remove(); open(); });
+    m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ view.m=b.dataset.m; m.remove(); open(); });
+    m.querySelector('[data-rename]').onclick=e=>{ e.preventDefault(); m.remove(); askName(open); }; wireAccount(m,open);
+    const body=m.querySelector('#lbBody'); let myId=null; try{ myId=uidOf(await TEL.token()); }catch(e){}
+    try{ await flush(); const rows=await top(view.b,view.m); const fmt=(r)=>{ const b=r[view.b]||{}; const v=b[view.m]||0; return view.m==='wr'?Math.round(v*100)+'%':view.m==='aurBest'?v+' rd'+(v===1?'':'s'):v; };
+      body.innerHTML=rows.length?`<table class="ut" style="width:100%"><tr><th>#</th><th>Commander</th><th>${M.find(x=>x[0]===view.m)[1]}</th><th>Games</th></tr>${rows.map((r,i)=>`<tr style="${r.id===myId?'color:var(--gold);font-weight:700':''}"><td>${i+1}</td><td>${esc(r.name||'?')}</td><td>${fmt(r)}</td><td>${(r[view.b]||{}).g||0}</td></tr>`).join('')}</table>`:'<p>No games recorded yet. Finish a game to get on the board.</p>'; }
+    catch(e){ body.innerHTML='<p>Could not load the leaderboard: '+esc(e.message||e)+'</p>'; } }
+  function askName(then){ const m=modal(`<h3 style="margin:0 0 6px">Choose your commander name</h3><p class="small dim">Shown on the leaderboard. 2–20 letters, numbers or spaces.</p><input id="cmdrName" maxlength="20" value="${esc(localName())}" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0b0f22;color:#e8ecff;font:inherit"><button class="btn gold" id="cmdrOk" style="width:100%;margin-top:10px">Save</button><div class="small dim" style="text-align:center;margin-top:8px">Already have an account? ${native()?'':'<a href="#" data-google style="color:var(--gold)">Google</a> · '}<a href="#" data-email style="color:var(--gold)">Email</a></div><button class="btn ghost" data-close style="width:100%;margin-top:6px">Cancel</button>`);
+    wireAccount(m,()=>open());
+    const inp=m.querySelector('#cmdrName'); setTimeout(()=>inp.focus(),50);
+    m.querySelector('#cmdrOk').onclick=async()=>{ const n=inp.value.replace(/[^\p{L}\p{N} _\-']/gu,'').trim().slice(0,20); if(n.length<2){ toast('Pick a name of 2–20 characters'); return; }
+      try{ localStorage.setItem('nt_cmdr',n); }catch(e){} m.remove();
+      try{ const {t,uid,d}=await prof(); const D=d&&d.name?d:{on:blank(),ai:blank(),sp:{}}; D.name=n; D.updated=new Date().toISOString(); await save(t,uid,D); }catch(e){ toast('Name saved on this device; it will sync when online'); }
+      if(then) then(); }; }
+  setTimeout(()=>flush().catch(()=>{}),9000);
+  return {open,gameOver,flush,on:ON};
+})();
+window.NT_LB=LB;
+
 function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction]; setTimeout(()=>TEL.gameOver(),1500);
   modal(`<div style="text-align:center">${ART.emblem(f.id,f.color,120)}<div class="disp gold">${NT.CQ(s)?'THE GALAXY IS CONQUERED':'THE THRONE OF AURELION IS CLAIMED'}</div><h2 style="color:${f.color}">${esc(P.name)}</h2><p class="dim">${f.name} · Round ${s.round}</p>
   ${NT.CQ(s)?s.players.slice().sort((a,b)=>(a.i===p?-1:b.i===p?1:(b.outRound||99)-(a.outRound||99))).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.i===p?'👑 Last standing':x.outRound?'☠ fell in round '+x.outRound:'☠ swallowed by the void'}${x.vassalOf!=null&&x.i!==p?' · served '+esc(NT.pname(s,x.vassalOf)):''}</b></div>`).join(''):s.players.slice().sort((a,b)=>b.vp-a.vp).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.vp} VP</b></div>`).join('')}
@@ -6407,6 +6511,7 @@ window.addEventListener('load',()=>{
     v.src=srcs[0]; v.play().catch(()=>{}); };
   $('#btnTutorial').onclick=()=>playVideo('How to Play','tutorial.mp4','About 4 minutes: the basics, the 20 species, then strategy. Tap ✕ anytime.','That\'s it! Tap ✕ and start a New Game.');
   $('#btnCodex').onclick=()=>{ show('codexScr'); $('#codexBody').innerHTML=codexHTML(); };
+  if(LB.on()&&!$('#btnLB')){ const lb=document.createElement('button'); lb.className='btn ghost'; lb.id='btnLB'; lb.textContent='🏆 Leaderboard'; $('#btnCodex').after(lb); lb.onclick=()=>LB.open(); }
   document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('title'));
   $('#btnStart').onclick=startFromSetup;
   { const ho=$('#btnHostOnline'); if(ho) ho.onclick=()=>{ if(!setup.seats.length) initSeats(); openOnlineLobby(); }; }
