@@ -385,7 +385,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.62 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.64 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3798,6 +3798,12 @@ function choose(s,pd){
         crown:2.6,accordx:2.4,vanguardx:1.9,foundryx:2.4,archivex:3.1,edict:1.6,musterx:2,salvage:1.6,survey:1.8,sanctuary:1.5};
       if(s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))) w.crown+=2.5; if(P.tg<2) w.accordx+=1; if(E.V2(s)&&E.barracksPlanets(s,p).length<2) w.foundryx+=1.2;
       if(s.units.some(u=>u.o===p&&u.d)) w.salvage+=1;
+      { const tr=s.units.filter(u=>u.o===p&&u.t==='troop').length; const lim=(E.D.UNITS.troop&&E.D.UNITS.troop.limit)||20; if(tr>=lim-2){ w.muster-=3; w.musterx-=3; } }
+      if(P.tg>=12){ w.foundry+=1.5; w.foundryx+=1.5; w.archive+=1; w.archivex+=1; } // a pile of trade goods should become shipyards and tech
+      { const lead=s.players.filter(o=>o.i!==p&&!(E.isOut&&E.isOut(s,o.i))&&!(E.isAlly&&E.isAlly(s,p,o.i))).sort((a,b)=>b.vp-a.vp)[0];
+        if(lead&&lead.vp>=s.cfg.vpGoal-2&&lead.vp>P.vp&&!(E.CQ&&E.CQ(s))){ // a rival is about to win: take the mandate that would let them score on the spot
+          const canScore=s.objectives.some(x=>!x.by.includes(lead.i)&&E.objMet(s,lead.i,x.id))||s.planets[s.thronePlanet].owner===lead.i;
+          if(canScore){ w.dominion+=5; w.crown+=5; } } }
       if(P.cmd.tactic<2) w.herald+=2; if(E.avail(s,p,'res')>=6) w.archive+=1; if(s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))) w.dominion+=2.5;
       if(s.planets[s.thronePlanet].owner===p) w.dominion+=2; if(P.tg<2) w.cartel+=1; if(s.round===1) w.foundry+=1;
       const fav=(STYLE[P.faction]||{}).mand||{}; for(const m in fav) if(w[m]!=null) w[m]+=fav[m];
@@ -3814,9 +3820,9 @@ function choose(s,pd){
       const side=(likeFor[e.id]??(E.rnd(s)<0.5))?'for':'against';
       return idxOf(x=>x.val&&x.val.o===side&&!x.val.full) >=0 && o.some(x=>x.val&&x.val.o===side&&!x.val.full) ? o.findIndex(x=>x.val&&x.val.o===side&&!x.val.full) : idxOf(x=>x.val&&x.val.o===side); }
     case 'secondary': { const m=pd.ctx.m;
-      if(E.V2(s)){ const want2={crown:P.cmd.tactic<3,accordx:true,vanguardx:E.rnd(s)<0.4,foundryx:E.rnd(s)<0.6,archivex:true,edict:E.rnd(s)<0.3,musterx:E.rnd(s)<0.5,salvage:true,survey:E.rnd(s)<0.6,sanctuary:E.rnd(s)<0.3};
+      if(E.V2(s)){ const want2={crown:P.cmd.tactic<3,accordx:true,vanguardx:E.rnd(s)<0.4,foundryx:E.rnd(s)<0.6,archivex:true,edict:E.rnd(s)<0.3,musterx:!troopCapped(s,p)&&E.rnd(s)<0.5,salvage:true,survey:E.rnd(s)<0.6,sanctuary:E.rnd(s)<0.3};
         if(!want2[m]) return o.length-1; const pi=o.findIndex(x=>x.val==='pay'||x.val==='free'); if(pi>=0) return pi; const ti=o.findIndex(x=>x.val==='token'); if(ti>=0&&P.cmd.strat>=2) return ti; return o.length-1; }
-      const want={herald:P.cmd.tactic<3,envoy:false,cartel:true,foundry:E.rnd(s)<0.5,muster:E.rnd(s)<0.4,archive:true,insight:E.rnd(s)<0.5,dominion:P.secrets.length<2&&E.rnd(s)<0.5};
+      const want={herald:P.cmd.tactic<3,envoy:false,cartel:true,foundry:E.rnd(s)<0.5,muster:!troopCapped(s,p)&&E.rnd(s)<0.4,archive:true,insight:E.rnd(s)<0.5,dominion:P.secrets.length<2&&E.rnd(s)<0.5};
       if(m!=='herald' && m!=='cartel' && P.cmd.strat<2 && m!=='archive') return 1;
       return want[m]?0:1; }
     case 'combatCard': return 0;
@@ -3893,6 +3899,16 @@ function cqCapital(s,q){ const Q=s.players[q]; return Q&&Q.home&&s.hexes[Q.home]
 function cqBesieging(s,p,u){ const h=s.hexes[u.hex]; if(h.kind!=='home'||h.home===p) return false; return h.planets.some(id=>{ const o=s.planets[id].owner; return o!=null&&o>=0&&o!==p&&!E.isAlly(s,p,o); }); }
 function cqStaging(s,p,k){ const v=cqVictim(s,p); if(v==null) return false; const cap=cqCapital(s,v); return !!cap&&k!==cap&&E.neighbors(s,cap).includes(k); }
 
+// Don't fly carriers away and leave Interceptors/Troops to be lost: take them along if the move allows it, otherwise keep the carrier home.
+function noStrand(s,p,dest,ids){ ids=ids.slice(); let guard=0;
+  while(guard++<12){ const st=E.strandedBy(s,p,ids); const ks=Object.keys(st); if(!ks.length) break; let fixed=false;
+    for(const k of ks){ const left=s.units.filter(u=>u.o===p&&u.hex===k&&!u.pl&&!ids.includes(u.id)&&(E.isFighter(s,u)||E.isGround(s,u)));
+      for(const u of left){ const t=ids.concat([u.id]); if(!E.validateMove(s,p,dest,t)){ ids=t; fixed=true; if(!E.strandedBy(s,p,ids)[k]) break; } }
+      if(!E.strandedBy(s,p,ids)[k]){ continue; }
+      const car=s.units.filter(u=>ids.includes(u.id)&&u.hex===k&&(E.stat(s,p,u.t).cap||0)>0).sort((a,b)=>(E.stat(s,p,a.t).cap||0)-(E.stat(s,p,b.t).cap||0))[0];
+      if(car){ const cargoNow=s.units.filter(u=>ids.includes(u.id)&&u.hex===k&&(E.isFighter(s,u)||E.isGround(s,u))).map(u=>u.id); ids=ids.filter(id=>id!==car.id&&!cargoNow.includes(id)); fixed=true; } }
+    if(!fixed) break; }
+  return ids; }
 // ---- planning ----
 function enemyStrengthAt(s,p,k){ const sh=s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&E.isShip(s,u)); let x=E.strengthOf(s,sh);
   const bw=s.units.filter(u=>u.t==='bulwark'&&u.o!==p&&u.o>=0&&(u.hex===k)); x+=bw.length*0.5; return x; }
@@ -3908,7 +3924,7 @@ function counterThreat(s,p,k){ let x=0;
 function evalTarget(s,p,k){
   const P=s.players[p]; const h=s.hexes[k]; if(h.tokens.includes(p)) return null;
   const cq=E.CQ&&E.CQ(s); if(cq&&(h.void||h.unstable)&&!(E.prodCapacity(s,p,k)>0&&!h.unstable)) return null; // never move into a doomed system
-  let movers=E.movableShips(s,p,k);
+  let movers=safeMovers(s,p,k);
   if(cq) movers=movers.filter(u=>u.hex===k||!cqBesieging(s,p,u)); // a fleet holding a siege stays put
   let prod = 0; const cap=E.prodCapacity(s,p,k)+(E.troopCap?Math.min(E.troopCap(s,p,k),2):0); const res=E.avail(s,p,'res');
   if(cap>0 && res>=2){ // only count production we would really make here (a full troop cap or spent resources made AIs activate for nothing)
@@ -3966,9 +3982,11 @@ function evalTarget(s,p,k){
 
 function bestTarget(s,p){ let best=null; for(const k in s.hexes){ const e=evalTarget(s,p,k); if(e&&(!best||e.score>best.score)) best=e; } return best; }
 
+function troopCapped(s,p){ return s.units.filter(u=>u.o===p&&u.t==='troop').length>=((E.D.UNITS.troop&&E.D.UNITS.troop.limit)||20)-1; }
+function safeMovers(s,p,k){ const all=E.movableShips(s,p,k); const d=E.reach(s,p,k); const ok=all.filter(u=>!(d[u.hex]&&d[u.hex].col)); return ok; } // routes through a Collapsar lose ships
 function planMove(s,p,k){
   const P=s.players[p]; const h=s.hexes[k];
-  const allMovers=E.movableShips(s,p,k); const movers=allMovers.filter(u=>!E.isFighter(s,u)); const soloF=allMovers.filter(u=>E.isFighter(s,u));
+  const allMovers=safeMovers(s,p,k); const movers=allMovers.filter(u=>!E.isFighter(s,u)); const soloF=allMovers.filter(u=>E.isFighter(s,u));
   const foe=enemyStrengthAt(s,p,k);
   const contested = foe>0 || h.kind==='throne' || (h.kind==='home'&&h.home!==p) || (E.CQ&&E.CQ(s)&&cqStaging(s,p,k));
   let fleetLeft=E.poolLimit(s,p,k)-E.fleetCount(s,p,k);
@@ -4058,15 +4076,17 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0;
 
 function turn(s){
   const w=s.await; const p=w.p; const P=s.players[p];
-  if(w.kind==='move'){ const ids=planMove(s,p,w.hex); let err=E.act(s,p,{type:'move',ids}); if(err) err=E.act(s,p,{type:'move',ids:[]}); if(err){ s.await={p,kind:'busy'}; s.queue.unshift({k:'afterCombat',p,hex:w.hex}); } return; }
+  if(w.kind==='move'){ const ids=noStrand(s,p,w.hex,planMove(s,p,w.hex)); let err=E.act(s,p,{type:'move',ids}); if(err) err=E.act(s,p,{type:'move',ids:[]}); if(err){ s.await={p,kind:'busy'}; s.queue.unshift({k:'afterCombat',p,hex:w.hex}); } return; }
   if(w.kind==='invade'){ const alloc=planInvade(s,p,w.hex); const any=Object.values(alloc).some(a=>a.length); E.act(s,p,any?{type:'invade',alloc}:{type:'skip'}); return; }
   if(w.kind==='produce'){ const items=planProduce(s,p,w.hex); const err=Object.keys(items).length? E.act(s,p,{type:'produce',items}) : 'none'; if(err){ if(E.act(s,p,{type:'skip'})){ s.await={p,kind:'busy'}; s.queue.unshift({k:'endTactical',p}); } } return; }
   if(w.kind==='action'){
     // free trade pact between AIs (TEST: offer it to the trailing AI, not always the same partner)
     if(P.comm>0 && !s.laws.includes('embargo')){ let q;
-      if(E.V2(s)){ const c=s.players.filter(o=>o.i!==p&&o.ai&&o.comm>0); q=c.sort((a,b)=>a.vp-b.vp)[0]||s.players.filter(o=>o.i!==p&&o.ai).sort((a,b)=>a.vp-b.vp)[0]; }
-      else q=s.players.find(o=>o.i!==p&&o.ai&&o.comm>0) || s.players.find(o=>o.i!==p&&o.ai);
-      if(q) E.act(s,p,{type:'trade',to:q.i,pact:true}); }
+      if(!P.pactTry||P.pactTry.r!==s.round) P.pactTry={r:s.round,to:[]};
+      const okQ=o=>o.i!==p&&o.ai&&!(E.isOut&&E.isOut(s,o.i))&&!P.pactTry.to.includes(o.i)&&o.vp<s.cfg.vpGoal-2; // one offer per partner per round; don't feed a near-winner
+      if(E.V2(s)){ const c=s.players.filter(o=>okQ(o)&&o.comm>0); q=c.sort((a,b)=>a.vp-b.vp)[0]||s.players.filter(okQ).sort((a,b)=>a.vp-b.vp)[0]; }
+      else q=s.players.find(o=>okQ(o)&&o.comm>0) || s.players.find(okQ);
+      if(q){ P.pactTry.to.push(q.i); E.act(s,p,{type:'trade',to:q.i,pact:true}); } }
     // TEST: alliances (once per round): break one that now helps a near-winner, or seek one against a runaway leader
     if(E.V2(s) && P.allyTry!==s.round){ P.allyTry=s.round; const goal=s.cfg.vpGoal||10; const al=E.alliesOf(s,p);
       for(const a of al){ const A=s.players[a]; if((A.vp>=goal-2||A.vp>=P.vp+3)&&!(s.allyEnd||[]).includes(Math.min(p,a)+'-'+Math.max(p,a))) E.act(s,p,{type:'trade',to:a,unally:true}); }
@@ -4075,7 +4095,7 @@ function turn(s){
           const c=s.players.filter(o=>o.i!==p&&!(E.isOut&&E.isOut(s,o.i))&&o.vp<top&&!E.alliesOf(s,o.i).length&&!(P.allyAsked[o.i]>=s.round-2)).sort((a,b)=>Math.abs(a.vp-P.vp)-Math.abs(b.vp-P.vp))[0];
           if(c&&!s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')){ P.allyAsked[c.i]=s.round; E.act(s,p,{type:'trade',to:c.i,ally:true}); if(!c.ai) return; } } } }
     const unused=P.mand.filter(m=>!P.usedMand.includes(m));
-    if((STYLE[P.faction]||{}).cards && P.hand.length>=4 && E.rnd(s)<0.5){ const c=P.hand.find(id=>!E.cardBlocked(s,p,id)&&['windfall','requisition','insider','beacon','deploy','theft','scav'].includes(id)); if(c&&!E.act(s,p,{type:'card',id:c})) return; }
+    if((STYLE[P.faction]||{}).cards && P.hand.length>=4 && E.rnd(s)<0.5){ const c=P.hand.find(id=>!E.cardBlocked(s,p,id)&&!(id==='deploy'&&troopCapped(s,p))&&['windfall','requisition','insider','beacon','deploy','theft','scav'].includes(id)); if(c&&!E.act(s,p,{type:'card',id:c})) return; }
     if(E.legacyReady(s,p) && (E.rnd(s)<0.45 || unused.length===0)){ if(!E.act(s,p,{type:'legacy'})) return; }
     if(!E.seekBlocked(s,p) && E.avail(s,p,'inf')>=E.SEEK_COST+2 && E.rnd(s)<0.3){ if(!E.act(s,p,{type:'seek'})) return; }
     if(unused.includes('dominion') && s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))){ E.act(s,p,{type:'strategic',m:'dominion'}); return; }
@@ -4084,7 +4104,7 @@ function turn(s){
     if(early && (P.cmd.tactic<1 || E.rnd(s)<0.35)){ E.act(s,p,{type:'strategic',m:early}); return; }
     if(P.cmd.tactic>0){ const t=bestTarget(s,p); if(t && t.score>=2.5){ const err=E.act(s,p,{type:'tactical',hex:t.k}); if(!err) return; } }
     if(unused.length){ E.act(s,p,{type:'strategic',m:unused[0]}); return; }
-    const card=P.hand.find(id=>!E.cardBlocked(s,p,id)&&['windfall','requisition','insider','beacon','deploy','theft'].includes(id) || (id==='scav'&&E.avail(s,p,'res')>=3) || (id==='repairs'&&s.units.some(u=>u.o===p&&u.d)) || (id==='sabotage'));
+    const card=P.hand.find(id=>!E.cardBlocked(s,p,id)&&!(id==='deploy'&&troopCapped(s,p))&&['windfall','requisition','insider','beacon','deploy','theft'].includes(id) || (id==='scav'&&E.avail(s,p,'res')>=3) || (id==='repairs'&&s.units.some(u=>u.o===p&&u.d)) || (id==='sabotage'));
     if(card){ const err=E.act(s,p,{type:'card',id:card}); if(!err) return; }
     if(E.act(s,p,{type:'pass'})){ P.passed=true; s.await={p,kind:'busy'}; s.queue.unshift({k:'nextTurn'}); } return;
   }
