@@ -372,6 +372,43 @@ table.spec tr.dimr{opacity:.45}
 .oibadge .oitrailer{margin-top:8px;width:100%;font:700 13px system-ui,sans-serif;letter-spacing:.02em;background:#f2c14e;color:#1a1206;border:0}
 
 .aimystery{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--disp,serif);font-size:26px;color:var(--gold);background:radial-gradient(circle at 40% 35%,#2a3350,#0b0f1c);border:1px solid rgba(232,200,120,.45);box-shadow:0 0 12px rgba(232,200,120,.15) inset}
+
+/* ---------- PC / desktop layout (body.pc: Steam build, or TEST on a big screen with a mouse) ---------- */
+body.pc{--pw:min(440px,34vw)}
+body.pchd{--pw:480px}
+body.pc #sheet,body.pc #page,body.pc #tabs{width:var(--pw)}
+body.pc #hud,body.pc .toastwrap{right:var(--pw)}
+body.pc #pstrip{right:var(--pw)}
+body.pc #btnRecenter{right:calc(var(--pw) + 8px)!important}
+body.pc .ctl3d{right:calc(var(--pw) + 8px)}
+body.pchd #sheetBody>*,body.pchd #page .body>*{zoom:1.1}
+body.pchd #tabs{height:calc(50px + var(--sab))}
+body.pchd #tabs button{font-size:13px}
+body.pchd #sheet,body.pchd #page{bottom:calc(50px + var(--sab))}
+/* menus: a centered column instead of edge-to-edge */
+body.pc #setup .body,body.pc #lobby .body,body.pc #join .body,body.pc #codexScr .body{max-width:1000px;width:100%;margin:0 auto}
+body.pc .scr>.top{padding-left:max(14px,calc(50vw - 500px));padding-right:max(14px,calc(50vw - 500px))}
+body.pc #setup>div:last-child{display:flex;justify-content:center}
+body.pc #btnStart{max-width:460px}
+body.pc #title .logo h1{font-size:68px;letter-spacing:6px}
+body.pc #title .logo .sub{font-size:15px;letter-spacing:7px}
+body.pc #title .logoicon{width:112px;height:112px;border-radius:26px}
+body.pc #title .menu{width:420px;padding:24px 34px}
+body.pc #title .menu .btn{font-size:17px;padding:14px 16px}
+/* mouse affordances */
+body.pc .btn:not(:disabled):hover{filter:brightness(1.18)}
+body.pc #tabs button:hover{color:var(--gold)}
+body.pc .chip:hover{border-color:var(--gold)}
+#maptip{position:fixed;display:none;z-index:70;pointer-events:none;max-width:300px;padding:8px 11px;border-radius:10px;background:#0a0e20f2;border:1px solid #c9a24a88;box-shadow:0 6px 22px #000a;font-size:13px;line-height:1.35;color:#e8ecff}
+#maptip .mt-h{font-family:Orbitron,Exo\ 2,sans-serif;font-size:13px;color:var(--gold);margin-bottom:3px;letter-spacing:.5px}
+#maptip .mt-a{font-size:11.5px;color:#c58cff;margin-bottom:3px}
+#maptip .mt-p{margin:3px 0}
+#maptip .mt-f{font-size:12px;margin-top:2px}
+#maptip .mt-d{font-size:11.5px;color:var(--dim);margin-top:3px}
+table.keyt{width:100%;border-collapse:collapse;font-size:13px}
+table.keyt td{padding:4px 6px;border-bottom:1px solid #ffffff12}
+table.keyt td:first-child{white-space:nowrap;width:1%}
+kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;border:1px solid #3a4580;font-family:inherit;font-size:12px;color:#e8ecff}
 </style>
 </head><body>
 <div id="title" class="scr">
@@ -385,7 +422,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.70 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.72 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -2567,8 +2604,9 @@ function reach(s,p,target){
   // backward 0-1 search from target; returns {k:{d,col}}
   const ignoreVeil = hasTech(s,p,'weave') || s.players[p].faction==='nythal';
   const phase = hasTech(s,p,'phase');
+  const blocked=new Set(); for(const u of s.units){ if(!u.pl && u.o!==p && !isAlly(s,p,u.o) && isShip(s,u)) blocked.add(u.hex); } // hexes holding enemy ships (one scan, not one per hex)
   const passable=(k)=>{ const h=s.hexes[k]; if(h.anomaly==='pulsar') return false; if(h.anomaly==='debris'&&!phase) return false;
-    if(h.anomaly==='veil'&&!ignoreVeil) return false; if(enemyShipOwners(s,k,p).length) return false; return true; };
+    if(h.anomaly==='veil'&&!ignoreVeil) return false; if(blocked.has(k)) return false; return true; };
   const th=s.hexes[target]; if(th.anomaly==='pulsar' || th.void || (th.anomaly==='debris'&&!phase)) return {};
   if(s.laws.includes('demil') && target===s.throneHex) return {};
   const dist={}; dist[target]={d:0,col:false}; const dq=[target];
@@ -3792,15 +3830,22 @@ if (typeof module!=='undefined') module.exports = NT;
 const NT_AI = (function(){
 const E = (typeof NT!=='undefined') ? NT : require('./engine.js');
 const U = E.D.UNITS;
+// ---- tunable weights (self-play training adjusts these; Conquest always uses the original set) ----
+const W0={safe:1.35,tac:2.5,early:0.35,legacy:0.45,seek:0.3,kill:1.2,noTake:0.15,dist:0.15,prodB:1.5,prodP:0.6,lead:3,homeB:4,disc:1.5,unch:3.5,throneG:5,throneV:7,homeV:5,need:1.6,
+  gshare:0.15,carMin:2,troopHome:4,tkT:1.2,tkF:1.0,tkS:0.7,m_crown:2.6,m_accordx:2.4,m_vanguardx:1.9,m_foundryx:2.4,m_archivex:3.1,m_edict:1.6,m_musterx:2,objCrown:2.5,pickNoise:1.2,objGo:0,resObj:0,prodObj:0,scoreBest:0,spendSave:0,objProg:0};
+const WCQ=Object.assign({},W0); // frozen: Conquest AI is tuned separately
+// trained by self-play (Dec 16 2026): beat the original AI 265-135 over 400 four-player TEST-rules games
+const WT=Object.assign({},W0,{"safe":1.35,"tac":2.5,"early":0.501,"legacy":0.45,"seek":0.3,"kill":1.137,"noTake":0.15,"dist":0.15,"prodB":1.5,"prodP":0.398,"lead":3,"homeB":4,"disc":1.5,"unch":5.347,"throneG":4,"throneV":7,"homeV":5,"need":1.383,"gshare":0.15,"carMin":2,"troopHome":4,"tkT":1.027,"tkF":1,"tkS":0.7,"m_crown":2.6,"m_accordx":2.4,"m_vanguardx":1.9,"m_foundryx":2.4,"m_archivex":3.1,"m_edict":1.6,"m_musterx":2,"objCrown":2.5,"pickNoise":1.2,"objGo":3,"objProg":4,"scoreBest":1}); // used in standard games (Points mode)
+function wOf(s,p){ if(E.CQ&&E.CQ(s)) return WCQ; const P=p!=null&&p>=0?s.players[p]:null; return (P&&P.aiw)||WT; }
 
 function choose(s,pd){
   const p=pd.p; const P=p>=0?s.players[p]:null; const o=pd.opts;
   const idxOf=f=>{ const i=o.findIndex(f); return i<0?0:i; };
   switch(pd.kind){
-    case 'pick': {
+    case 'pick': { const W=wOf(s,p);
       const w={herald:2,envoy:1.5,cartel:2.5,foundry:2,muster:2,archive:3.2,insight:1.8,dominion:2.6,vanguard:1.8,accord:2.2,
-        crown:2.6,accordx:2.4,vanguardx:1.9,foundryx:2.4,archivex:3.1,edict:1.6,musterx:2,salvage:1.6,survey:1.8,sanctuary:1.5};
-      if(s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))) w.crown+=2.5; if(P.tg<2) w.accordx+=1; if(E.V2(s)&&E.barracksPlanets(s,p).length<2) w.foundryx+=1.2;
+        crown:W.m_crown,accordx:W.m_accordx,vanguardx:W.m_vanguardx,foundryx:W.m_foundryx,archivex:W.m_archivex,edict:W.m_edict,musterx:W.m_musterx,salvage:1.6,survey:1.8,sanctuary:1.5};
+      if(s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))) w.crown+=W.objCrown; if(P.tg<2) w.accordx+=1; if(E.V2(s)&&E.barracksPlanets(s,p).length<2) w.foundryx+=1.2;
       if(s.units.some(u=>u.o===p&&u.d)) w.salvage+=1;
       { const tr=s.units.filter(u=>u.o===p&&u.t==='troop').length; const lim=(E.D.UNITS.troop&&E.D.UNITS.troop.limit)||20; if(tr>=lim-2){ w.muster-=3; w.musterx-=3; } }
       if(P.tg>=12){ w.foundry+=1.5; w.foundryx+=1.5; w.archive+=1; w.archivex+=1; } // a pile of trade goods should become shipyards and tech
@@ -3811,12 +3856,16 @@ function choose(s,pd){
       if(P.cmd.tactic<2) w.herald+=2; if(E.avail(s,p,'res')>=6) w.archive+=1; if(s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))) w.dominion+=2.5;
       if(s.planets[s.thronePlanet].owner===p) w.dominion+=2; if(P.tg<2) w.cartel+=1; if(s.round===1) w.foundry+=1;
       const fav=(STYLE[P.faction]||{}).mand||{}; for(const m in fav) if(w[m]!=null) w[m]+=fav[m];
-      let best=0,bv=-1; o.forEach((op,i)=>{ const v=(w[op.val]||1)+(s.mandates[op.val].bonus||0)*0.8+E.rnd(s)*1.2; if(v>bv){bv=v;best=i;} }); return best; }
-    case 'scorePublic': case 'scoreSecret': return 0;
-    case 'tokens': { let best=0,bv=-1e9; o.forEach((op,i)=>{ const [t,f,st]=op.val; const fl=P.cmd.fleet+f, ta=P.cmd.tactic+t, sa=P.cmd.strat+st;
-        const v=Math.min(ta,6)*1.2+Math.min(fl,6)*1.0+Math.min(sa,3)*0.7 - (fl>7?2:0); if(v>bv){bv=v;best=i;} }); return best; }
+      let best=0,bv=-1; o.forEach((op,i)=>{ const v=(w[op.val]||1)+(s.mandates[op.val].bonus||0)*0.8+E.rnd(s)*W.pickNoise; if(v>bv){bv=v;best=i;} }); return best; }
+    case 'scorePublic': case 'scoreSecret': { const W=wOf(s,p); if(!(W.scoreBest>0)) return 0; // take the most points; on a tie take a 'spend' objective (planets refresh right after)
+      const OB=E.D.OBJ1.concat(E.D.OBJ2,E.D.SECRETS||[],E.D.SSECRETS||[]); let best=0,bv=-1; o.forEach((op,i)=>{ if(!op.val) return; const d=OB.find(z=>z.id===op.val); const v=((d&&d.vp)||1)+(d&&d.spend?0.5:0); if(v>bv){bv=v;best=i;} }); return best; }
+    case 'tokens': { const W=wOf(s,p); let best=0,bv=-1e9; o.forEach((op,i)=>{ const [t,f,st]=op.val; const fl=P.cmd.fleet+f, ta=P.cmd.tactic+t, sa=P.cmd.strat+st;
+        const v=Math.min(ta,6)*W.tkT+Math.min(fl,6)*W.tkF+Math.min(sa,3)*W.tkS - (fl>7?2:0); if(v>bv){bv=v;best=i;} }); return best; }
     case 'research': { const pref=['annihilator','gaia','fold','dread2','carrier2','matrix','siege','escort2','troop2','plating','logistic','crops','sails','ledger','scanners','cruiser2','interceptor2','phase','uplift','rebirth','overmind','shipyard2','bulwark2','weave'];
-      let best=o.length-1,bv=1e9; o.forEach((op,i)=>{ if(!op.val) return; const T=E.TECH[op.val]; const r=pref.indexOf(op.val); const v=(T&&T.faction===P.faction?-6+(T.unit?2:0):(r<0?50:r))+E.rnd(s)*4; if(v<bv){bv=v;best=i;} }); return best; }
+      const W=wOf(s,p); const ob0=W.resObj>0?objPts(s,p):0;
+      let best=o.length-1,bv=1e9; o.forEach((op,i)=>{ if(!op.val) return; const T=E.TECH[op.val]; const r=pref.indexOf(op.val); let v=(T&&T.faction===P.faction?-6+(T.unit?2:0):(r<0?50:r))+E.rnd(s)*4;
+        if(W.resObj>0){ P.techs.push(op.val); try{ const d=objPts(s,p)-ob0; if(d>0) v-=d*W.resObj; } finally{ P.techs.pop(); } }
+        if(v<bv){bv=v;best=i;} }); return best; }
     case 'vote': { const e=E.EDI[pd.ctx.edict];
       if(e.type==='elect') return idxOf(x=>x.val&&x.val.o==='p'+p&&x.val.bribe) >=0 && o.some(x=>x.val&&x.val.o==='p'+p&&x.val.bribe) && e.id==='monument' ? o.findIndex(x=>x.val&&x.val.o==='p'+p&&x.val.bribe) : idxOf(x=>x.val&&x.val.o==='p'+p&&x.val.full);
       const mn=Math.min(...s.players.map(x=>x.vp));
@@ -3917,7 +3966,7 @@ function noStrand(s,p,dest,ids){ ids=ids.slice(); let guard=0;
 function enemyStrengthAt(s,p,k){ const sh=s.units.filter(u=>u.hex===k&&!u.pl&&u.o!==p&&E.isShip(s,u)); let x=E.strengthOf(s,sh);
   const bw=s.units.filter(u=>u.t==='bulwark'&&u.o!==p&&u.o>=0&&(u.hex===k)); x+=bw.length*0.5; return x; }
 function groundDefAt(s,p,pid){ return s.units.filter(u=>u.pl===pid&&u.o!==p&&E.isGround(s,u)).length; }
-function planetValue(s,p,pid){ const pl=s.planets[pid]; let v=pl.res+pl.inf+(pl.spec?1:0)+(pl.trait?0.5:0); if(pl.throne) v+=7; if(pl.homeOf!==undefined) v+=5; return v; }
+function planetValue(s,p,pid){ const W=wOf(s,p); const pl=s.planets[pid]; let v=pl.res+pl.inf+(pl.spec?1:0)+(pl.trait?0.5:0); if(pl.throne) v+=W.throneV; if(pl.homeOf!==undefined) v+=W.homeV; return v; }
 
 // How hard can rivals hit system k next round? (their ships that could reach it, ignoring this round's tokens)
 function counterThreat(s,p,k){ let x=0;
@@ -3926,19 +3975,19 @@ function counterThreat(s,p,k){ let x=0;
     if(sh.length) x=Math.max(x, E.strengthOf(s,sh)*edge(s,q,k,true)); }
   return x; }
 function evalTarget(s,p,k){
-  const P=s.players[p]; const h=s.hexes[k]; if(h.tokens.includes(p)) return null;
+  const P=s.players[p]; const h=s.hexes[k]; if(h.tokens.includes(p)) return null; const W=wOf(s,p);
   const cq=E.CQ&&E.CQ(s); if(cq&&(h.void||h.unstable)&&!(E.prodCapacity(s,p,k)>0&&!h.unstable)) return null; // never move into a doomed system
   let movers=safeMovers(s,p,k);
   if(cq) movers=movers.filter(u=>u.hex===k||!cqBesieging(s,p,u)); // a fleet holding a siege stays put
   let prod = 0; const cap=E.prodCapacity(s,p,k)+(E.troopCap?Math.min(E.troopCap(s,p,k),2):0); const res=E.avail(s,p,'res');
   if(cap>0 && res>=2){ // only count production we would really make here (a full troop cap or spent resources made AIs activate for nothing)
     const keep=s.rng; let spend=0; try{ spend=E.prodCost(s,p,planProduce(s,p,k)).cost||0; }catch(e){ spend=0; } s.rng=keep;
-    if(spend>=2) prod = 1.5 + Math.min(spend,cap)*0.6; }
+    if(spend>=2) prod = W.prodB + Math.min(spend,cap)*W.prodP; }
   if(!movers.length && !prod) return null;
   const my=E.strengthOf(s,movers)+E.strengthOf(s,E.shipsOf(s,p,k));
   const foe=enemyStrengthAt(s,p,k); const ST=style(s,p);
   const myE=my*edge(s,p,k,true);
-  if(foe>0 && myE<foe*((ST.safe||1.35)*(cq?0.85:1))) return null;
+  if(foe>0 && myE<foe*((ST.safe?ST.safe*W.safe/1.35:W.safe)*(cq?0.85:1))) return null;
   // a homeless Worldship never takes a fair fight
   if(ST.ark&&foe>0&&movers.some(u=>u.t==='flagship')&&myE<foe*2.2) return null;
   // ground capacity available among movers' origins
@@ -3949,21 +3998,28 @@ function evalTarget(s,p,k){
     ground+=Math.min(byO[o], spare); }
   ground += E.groundInSpace(s,p,k).length;
   let pv=0; let need=0;
-  if(h.charted){ for(const pid of h.planets){ const pl=s.planets[pid]; if(pl.owner===p) continue; const d=groundDefAt(s,p,pid); need+=d?Math.ceil(d*1.6/groundEdge(s,p,pid))+1:1; pv+=planetValue(s,p,pid)*(d?0.8:1); } }
-  else pv = 3.5;
-  if(!h.disc && h.kind==='sys') pv+=1.5;
+  if(h.charted){ for(const pid of h.planets){ const pl=s.planets[pid]; if(pl.owner===p) continue; const d=groundDefAt(s,p,pid); need+=d?Math.ceil(d*W.need/groundEdge(s,p,pid))+1:1; pv+=planetValue(s,p,pid)*(d?0.8:1); } }
+  else pv = W.unch;
+  if(!h.disc && h.kind==='sys') pv+=W.disc;
   let canTake = ground>=need;
-  if(h.kind==='throne'){ if(ground<5) canTake=false; }
+  if(h.kind==='throne'){ if(ground<W.throneG) canTake=false; }
   const agg=ST.agg||1;
-  let score = (canTake? pv*(ST.inv&&h.planets.some(pid=>s.planets[pid].owner!==null&&s.planets[pid].owner!==p)?ST.inv:1) : pv*0.15) + prod;
-  if(foe>0) score += foe*1.2*agg; // destroying enemies is good (more so for warlike species)
+  let objBonus=0;
+  if(!cq&&(W.objGo>0||W.objProg>0)&&OBJBASE&&OBJBASE.p===p&&movers.length){ // would this move complete an objective? (take the planets / park a ship here, check, undo)
+    const saved=[]; const mv=movers[0], oh=mv.hex;
+    try{ if(canTake) for(const pid of h.planets){ const pl=s.planets[pid]; if(pl.owner!==p){ saved.push([pl,pl.owner]); pl.owner=p; } }
+      if(!foe||myE>=foe*1.5) mv.hex=k;
+      const d=objPts(s,p)-OBJBASE.v; if(d>0) objBonus=d*W.objGo; if(W.objProg>0){ const g=objProgSum(s,p)-OBJBASE.g; if(g>0) objBonus+=g*W.objProg; } }
+    finally{ for(const [pl,o] of saved) pl.owner=o; mv.hex=oh; } }
+  let score = objBonus + (canTake? pv*(ST.inv&&h.planets.some(pid=>s.planets[pid].owner!==null&&s.planets[pid].owner!==p)?ST.inv:1) : pv*W.noTake) + prod;
+  if(foe>0) score += foe*W.kill*agg; // destroying enemies is good (more so for warlike species)
   if(foe>0&&s.players[p].faction==='grell') score += foe*0.5; // salvage pays
   if(s.players[p].faction==='nhalvesh'&&h.anomaly&&foe>0) score += 1; // fight where the void favours us
-  if(h.kind==='home' && h.home!==p) score += canTake?4:0;
+  if(h.kind==='home' && h.home!==p) score += canTake?W.homeB:0;
   if(!cq){ const P=s.players[p]; const lead=s.players.filter(o=>o.i!==p&&!(E.isAlly&&E.isAlly(s,p,o.i))).sort((a,b)=>b.vp-a.vp)[0];
     if(lead&&lead.vp>=s.cfg.vpGoal-3&&lead.vp>P.vp){ // the race is nearly over and someone else is winning it
       const theirs=h.planets.filter(pid=>s.planets[pid].owner===lead.i).length; const theirShips=s.units.some(u=>u.o===lead.i&&u.hex===k&&!u.pl);
-      if((theirs&&canTake)||(theirShips&&foe>0)) score += (canTake?3:1.5)+(canTake?theirs*1.5:0)+(h.kind==='throne'?4:0); } } // only when the move can actually take something or fight
+      if((theirs&&canTake)||(theirShips&&foe>0)) score += (canTake?W.lead:W.lead/2)+(canTake?theirs*1.5:0)+(h.kind==='throne'?4:0); } } // only when the move can actually take something or fight
   // Look one move ahead: after this fight, can a neighbour (often the one we just hit) wipe out what we leave here?
   if(cq){ const left=Math.max(0, myE-foe*0.7); const back=counterThreat(s,p,k);
     if(back>0){ const keeps=canTake&&h.planets.some(pid=>s.planets[pid].homeOf!=null&&s.planets[pid].homeOf!==p&&s.planets[pid].owner!==p); // a capital worth the risk
@@ -3982,12 +4038,22 @@ function evalTarget(s,p,k){
       if(h.kind==='home'&&h.planets.some(id=>s.planets[id].owner===v)&&myE>=foe*1.2) score+=canTake?10:7; // invade or besiege their capital
       if(!foe&&cqStaging(s,p,k)){ const gm=movers.length; score+=2+gm*0.8+ground*0.4; } } } // gather the army next door
   // distance penalty: prefer near home
-  score -= E.hexDist(h,s.hexes[P.home])*0.15;
+  score -= E.hexDist(h,s.hexes[P.home])*W.dist;
   if(!movers.length) score = prod;
   return {k,score,movers,prod};
 }
 
-function bestTarget(s,p){ let best=null; for(const k in s.hexes){ const e=evalTarget(s,p,k); if(e&&(!best||e.score>best.score)) best=e; } return best; }
+// points we could score from objectives right now (public ones we haven't scored, and our unscored secrets that are simple 'have' checks)
+function objPts(s,p){ const P=s.players[p]; let v=0; const OB=E.D.OBJ1.concat(E.D.OBJ2);
+  for(const x of s.objectives){ if(x.by.includes(p)) continue; const o=OB.find(z=>z.id===x.id); if(!o||o.spend) continue; try{ if(E.objMet(s,p,x.id)) v+=o.vp||1; }catch(e){} }
+  for(const id of P.secrets){ const o=(E.D.SECRETS||[]).concat(E.D.SSECRETS||[]).find(z=>z.id===id); if(!o||o.ev) continue; try{ if(E.secretMet(s,p,id)) v+=o.vp||1; }catch(e){} }
+  return v; }
+// progress toward objectives we haven't scored (each one 0..1, weighted by its points)
+function objProgSum(s,p){ const P=s.players[p]; let v=0; const OB=E.D.OBJ1.concat(E.D.OBJ2);
+  for(const x of s.objectives){ if(x.by.includes(p)) continue; const o=OB.find(z=>z.id===x.id); if(!o||o.spend) continue; let pr=null; try{ pr=E.objProgress(s,p,x.id); }catch(e){} if(pr&&pr.need) v+=(o.vp||1)*Math.min(1,pr.have/pr.need); }
+  return v; }
+let OBJBASE=null;
+function bestTarget(s,p){ let best=null; { const W=wOf(s,p); OBJBASE=W.objGo>0||W.objProg>0?{p,v:objPts(s,p),g:W.objProg>0?objProgSum(s,p):0}:null; } for(const k in s.hexes){ const e=evalTarget(s,p,k); if(e&&(!best||e.score>best.score)) best=e; } return best; }
 
 function troopCapped(s,p){ return s.units.filter(u=>u.o===p&&u.t==='troop').length>=((E.D.UNITS.troop&&E.D.UNITS.troop.limit)||20)-1; }
 function safeMovers(s,p,k){ const all=E.movableShips(s,p,k); const d=E.reach(s,p,k); const ok=all.filter(u=>!(d[u.hex]&&d[u.hex].col)); return ok; } // routes through a Collapsar lose ships
@@ -4039,26 +4105,32 @@ function planMove(s,p,k){
 
 function planInvade(s,p,k){ const g=E.groundInSpace(s,p,k).sort((a,b)=>(a.t==='walker'?-1:1)); const targets=E.invadablePlanets(s,p,k).map(pid=>({pid,d:groundDefAt(s,p,pid),v:planetValue(s,p,pid)})).sort((a,b)=>b.v-a.v);
   const alloc={}; let i=0;
-  for(const t of targets){ const need=t.d?Math.ceil(t.d*1.6/groundEdge(s,p,t.pid))+1:1; alloc[t.pid]=[]; for(let n=0;n<need&&i<g.length;n++) alloc[t.pid].push(g[i++].id); }
+  for(const t of targets){ const need=t.d?Math.ceil(t.d*wOf(s,p).need/groundEdge(s,p,t.pid))+1:1; alloc[t.pid]=[]; for(let n=0;n<need&&i<g.length;n++) alloc[t.pid].push(g[i++].id); }
   while(i<g.length && targets.length){ const t=targets.find(t=>t.d)||targets[0]; alloc[t.pid].push(g[i++].id); }
   for(const t of targets){ if(alloc[t.pid].length && t.d && alloc[t.pid].length<t.d+1){ /* too weak: skip */ alloc[t.pid]=[]; } }
   return alloc; }
 
-function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0;
+function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0; const W=wOf(s,p);
   const capNow0=()=>s.units.filter(u=>u.o===p&&!u.pl&&E.isShip(s,u)).reduce((a,u)=>a+(E.stat(s,p,u.t).cap||0),0);
   const cnt=t=>s.units.filter(u=>u.o===p&&u.t===t).length;
-  const budget=Math.max(0,E.avail(s,p,'res') - (P.mand.includes('archive')&&!P.usedMand.includes('archive')?6:0));
+  let reserve=(P.mand.includes('archive')&&!P.usedMand.includes('archive')?6:0);
+  if(W.spendSave>0&&!(E.CQ&&E.CQ(s))){ const OB=E.D.OBJ1.concat(E.D.OBJ2); const av=E.avail(s,p,'res'); // keep enough unspent to score a 'spend resources' objective this status phase
+    for(const x of s.objectives){ if(x.by.includes(p)) continue; const d=OB.find(z=>z.id===x.id); if(d&&d.spend&&d.spend.res&&av>=d.spend.res){ reserve=Math.max(reserve,d.spend.res); } } }
+  const budget=Math.max(0,E.avail(s,p,'res') - reserve);
   const tryAdd=(t,n)=>{ items[t]=(items[t]||0)+n; const err=E.validateProduce(s,p,k,items); const c=E.prodCost(s,p,items).cost; if(err||c>budget){ items[t]-=n; if(!items[t]) delete items[t]; return false;} return true; };
   if(E.V2(s)&&k!==P.home&&!s.units.some(u=>u.o===p&&u.hex===k&&u.t==='barracks')&&budget>=5) tryAdd('barracks',1);
   const troopsHome=s.units.filter(u=>u.o===p&&u.hex===k&&E.isGround(s,u)).length;
-  if(troopsHome<4+(style(s,p).troops||0)&&s.units.filter(u=>u.o===p&&E.isGround(s,u)).length<capNow0()+8) tryAdd('troop',E.stat(s,p,'troop').per||2);
+  if(troopsHome<W.troopHome+(style(s,p).troops||0)&&s.units.filter(u=>u.o===p&&E.isGround(s,u)).length<capNow0()+8) tryAdd('troop',E.stat(s,p,'troop').per||2);
   if(cnt('flagship')===0 && s.round>=3) tryAdd('flagship',1);
+  if(W.prodObj>0&&!(E.CQ&&E.CQ(s))){ const ob0=objPts(s,p); // build what completes an objective (Dreadnoughts for Armada / Iron Fleet, a Bastion...)
+    for(const t of ['dread','bastion','flagship']){ if(!E.stat(s,p,t)||!E.stat(s,p,t).cost) continue; const fake={id:-1,o:p,t,hex:k}; s.units.push(fake); let d=0; try{ d=objPts(s,p)-ob0; } finally{ s.units.pop(); }
+      if(d>0&&E.rnd(s)<Math.min(1,W.prodObj)) tryAdd(t,1); } }
   if(E.hasTech(s,p,'annihilator') && cnt('bastion')<1) tryAdd('bastion',1);
   // carriers when our ground forces outgrow the space to carry them
   const myShips=s.units.filter(u=>u.o===p&&!u.pl&&E.isShip(s,u));
   const capNow=myShips.reduce((a,u)=>a+(E.stat(s,p,u.t).cap||0),0);
   const groundAll=s.units.filter(u=>u.o===p&&E.isGround(s,u)).length;
-  if(cnt('carrier')<2 || (capNow<Math.min(12,groundAll*0.6) && cnt('carrier')<6)) tryAdd('carrier',1);
+  if(cnt('carrier')<W.carMin || (capNow<Math.min(12,groundAll*0.6) && cnt('carrier')<6)) tryAdd('carrier',1);
   // a fleet with almost no warships gets one first
   const warN=myShips.filter(u=>!E.isFighter(s,u)&&u.t!=='carrier'&&u.t!=='dropship').length;
   if(warN<2){ const wbest=['dread','cruiser','escort'].map(x=>[x,E.stat(s,p,x)]).sort((a,b)=>(b[1].dice||1)*(11-b[1].combat)*(b[1].sustain?1.7:1)*(b[1].per||1)/b[1].cost-(a[1].dice||1)*(11-a[1].combat)*(a[1].sustain?1.7:1)*(a[1].per||1)/a[1].cost)[0][0]; tryAdd(wbest,E.stat(s,p,wbest).per||1); }
@@ -4075,14 +4147,14 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0;
   const pick=()=>{ let r=E.rnd(s)*tot; for(const [t,w] of wts){ if((r-=w)<=0) return t; } return wts[0][0]; };
   const gType=gWorth('walker')>gWorth('troop')*1.15?'walker':'troop'; const gPer=E.stat(s,p,gType).per||1;
   const groundFull=()=>s.units.filter(u=>u.o===p&&E.isGround(s,u)).length+Object.entries(items).filter(([t])=>t==='troop'||t==='walker').reduce((a,[,n])=>a+n,0) >= capNow+8; // stranded troops win nothing
-  const groundShare=0.15+0.08*(ST.troops||0)+(E.CQ&&E.CQ(s)?0.15:0);
+  const groundShare=W.gshare+0.08*(ST.troops||0)+(E.CQ&&E.CQ(s)?0.15:0);
   while(guard++<20){ const r=E.rnd(s); let ok=false;
     if(r<groundShare&&!groundFull()) ok=tryAdd(gType,gPer); else { const t=pick(); ok=tryAdd(t,E.stat(s,p,t).per||1); }
     if(!ok){ if((groundFull()||!tryAdd(gType,gPer)) && !tryAdd('interceptor',E.stat(s,p,'interceptor').per||2) && !tryAdd('escort',E.stat(s,p,'escort').per||1)) break; } }
   return items; }
 
 function turn(s){
-  const w=s.await; const p=w.p; const P=s.players[p];
+  const w=s.await; const p=w.p; const P=s.players[p]; const W=wOf(s,p);
   if(w.kind==='move'){ const ids=noStrand(s,p,w.hex,planMove(s,p,w.hex)); let err=E.act(s,p,{type:'move',ids}); if(err) err=E.act(s,p,{type:'move',ids:[]}); if(err){ s.await={p,kind:'busy'}; s.queue.unshift({k:'afterCombat',p,hex:w.hex}); } return; }
   if(w.kind==='invade'){ const alloc=planInvade(s,p,w.hex); const any=Object.values(alloc).some(a=>a.length); E.act(s,p,any?{type:'invade',alloc}:{type:'skip'}); return; }
   if(w.kind==='produce'){ const items=planProduce(s,p,w.hex); const err=Object.keys(items).length? E.act(s,p,{type:'produce',items}) : 'none'; if(err){ if(E.act(s,p,{type:'skip'})){ s.await={p,kind:'busy'}; s.queue.unshift({k:'endTactical',p}); } } return; }
@@ -4103,13 +4175,13 @@ function turn(s){
           if(c&&!s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')){ P.allyAsked[c.i]=s.round; E.act(s,p,{type:'trade',to:c.i,ally:true}); if(!c.ai) return; } } } }
     const unused=P.mand.filter(m=>!P.usedMand.includes(m));
     if((STYLE[P.faction]||{}).cards && P.hand.length>=4 && E.rnd(s)<0.5){ const c=P.hand.find(id=>!E.cardBlocked(s,p,id)&&!(id==='deploy'&&troopCapped(s,p))&&['windfall','requisition','insider','beacon','deploy','theft','scav'].includes(id)); if(c&&!E.act(s,p,{type:'card',id:c})) return; }
-    if(E.legacyReady(s,p) && (E.rnd(s)<0.45 || unused.length===0)){ if(!E.act(s,p,{type:'legacy'})) return; }
-    if(!E.seekBlocked(s,p) && E.avail(s,p,'inf')>=E.SEEK_COST+2 && E.rnd(s)<0.3){ if(!E.act(s,p,{type:'seek'})) return; }
+    if(E.legacyReady(s,p) && (E.rnd(s)<W.legacy || unused.length===0)){ if(!E.act(s,p,{type:'legacy'})) return; }
+    if(!E.seekBlocked(s,p) && E.avail(s,p,'inf')>=E.SEEK_COST+2 && E.rnd(s)<W.seek){ if(!E.act(s,p,{type:'seek'})) return; }
     if(unused.includes('dominion') && s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))){ E.act(s,p,{type:'strategic',m:'dominion'}); return; }
     if(unused.includes('crown') && s.objectives.some(x=>!x.by.includes(p)&&E.objMet(s,p,x.id))){ E.act(s,p,{type:'strategic',m:'crown'}); return; }
     const early=unused.find(m=>['cartel','archive','herald','insight','accordx','archivex','foundryx','vanguardx','survey'].includes(m));
-    if(early && (P.cmd.tactic<1 || E.rnd(s)<0.35)){ E.act(s,p,{type:'strategic',m:early}); return; }
-    if(P.cmd.tactic>0){ const t=bestTarget(s,p); if(t && t.score>=2.5){ const err=E.act(s,p,{type:'tactical',hex:t.k}); if(!err) return; } }
+    if(early && (P.cmd.tactic<1 || E.rnd(s)<W.early)){ E.act(s,p,{type:'strategic',m:early}); return; }
+    if(P.cmd.tactic>0){ const t=bestTarget(s,p); if(t && t.score>=W.tac){ const err=E.act(s,p,{type:'tactical',hex:t.k}); if(!err) return; } }
     if(unused.length){ E.act(s,p,{type:'strategic',m:unused[0]}); return; }
     const card=P.hand.find(id=>!E.cardBlocked(s,p,id)&&!(id==='deploy'&&troopCapped(s,p))&&['windfall','requisition','insider','beacon','deploy','theft'].includes(id) || (id==='scav'&&E.avail(s,p,'res')>=3) || (id==='repairs'&&s.units.some(u=>u.o===p&&u.d)) || (id==='sabotage'));
     if(card){ const err=E.act(s,p,{type:'card',id:card}); if(!err) return; }
@@ -4118,7 +4190,7 @@ function turn(s){
   // unknown — avoid infinite loop
   s.await={p,kind:'done'};
 }
-const api={choose,turn,bestTarget,planMove,planInvade,planProduce,evalTarget};
+const api={choose,turn,bestTarget,planMove,planInvade,planProduce,evalTarget,W0,WT,setTrained:o=>Object.assign(WT,o)};
 E.setAI(api);
 return api;
 })();
@@ -4727,6 +4799,10 @@ function initInput(){ const c=R.domElement; const pts=new Map(); let pan=null, p
   c.addEventListener('pointerup',up); c.addEventListener('pointercancel',e=>{ pts.delete(e.pointerId); pinch=null; pan=null; });
   c.addEventListener('wheel',e=>{ e.preventDefault(); const anchor=groundLocal(e.clientX,e.clientY); view.dist=Math.max(3.5,Math.min(48,view.dist*(e.deltaY<0?0.88:1.12))); keepUnder(anchor,e.clientX,e.clientY); lastInput=performance.now(); },{passive:false});
 }
+function pickAt(cx,cy){ if(!on||!R) return null; const r=R.domElement.getBoundingClientRect(); if(!r.width) return null; const m=new THREE.Vector2(((cx-r.left)/r.width)*2-1, -((cy-r.top)/r.height)*2+1); placeCamera(); ray.setFromCamera(m,cam);
+  for(const h of ray.intersectObjects(dyn.children,true)){ let o=h.object; while(o&&!o.userData.hk&&o!==dyn) o=o.parent; if(o&&o.userData.hk) return o.userData.hk; }
+  const th=ray.intersectObjects(gridG.children.filter(o=>o.userData.key),false)[0]; return th?th.object.userData.key:null; }
+function panBy(dx,dy){ if(!R) return; const r=R.domElement.getBoundingClientRect(); const cx=r.left+r.width/2, cy=r.top+r.height/2, st=Math.min(r.width,r.height)*0.12; const a=groundLocal(cx,cy); if(!a) return; keepUnder(a,cx-dx*st,cy-dy*st); anim=null; lastInput=performance.now(); }
 function focus(k){ const h=gameRef&&gameRef.hexes[k]; if(!h) return; const p=hp(h); anim={tx:p.x,tz:p.z,dist:Math.min(view.dist,6.5),t0:performance.now(),fx:target.x,fz:target.z,fd:view.dist}; lastInput=performance.now(); }
 function rotateBy(a){ anim=Object.assign(anim||{}, {yaw:view.yaw+a, fy:view.yaw, t0:performance.now()}); lastInput=performance.now(); }
 function tiltBy(a){ view.pitch=Math.max(0.3,Math.min(1.5,view.pitch+a)); lastInput=performance.now(); }
@@ -4801,7 +4877,7 @@ function updateArrow(now){ const a=G.arrows; if(arrowObj&&(!a||now>a.until)){ wo
     const prog=Math.min(1,(1-(a.until-now)/1100)*1.3); arrowObj.children.forEach(c=>{ if(c.userData.curve){ const p=c.userData.curve.getPoint(prog), q=c.userData.curve.getPoint(Math.min(1,prog+0.02)); c.position.copy(p); c.lookAt(q); c.rotateY(-Math.PI/2); } }); }
 }
 function setActive(v){ if(!el) return; el.style.display=v?'block':'none'; }
-return {supported, init, sync, frame, setShipStyle, setPlanetStyle, setLook, lookInfo:()=>[skyRef&&skyRef.color.getHexString(), skyRef&&skyRef.visible, look.bloom, fx&&fx.bloom.strength], reset, setActive, rotateBy, tiltBy, zoomBy, focus, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
+return {supported, init, sync, frame, setShipStyle, setPlanetStyle, setLook, lookInfo:()=>[skyRef&&skyRef.color.getHexString(), skyRef&&skyRef.visible, look.bloom, fx&&fx.bloom.strength], reset, setActive, rotateBy, tiltBy, zoomBy, focus, pickAt, panBy, get on(){ return on; }, dbg:()=>({R,scene,dyn,cam,view,fx:!!fx,fxo:fx,perf})};
 })();
 
 /* PeerJS 1.5.4 (MIT) — https://peerjs.com */
@@ -5609,7 +5685,38 @@ function volleyView(title,sub,rows,note){ return new Promise(res=>{ const s=G.s;
       live=false; d.querySelector('.hitc').style.visibility='visible'; await pause(SPD.end); const dc=d.querySelector('.deadc'); dc.style.visibility='visible'; if(!skip&&r.dead&&r.dead.length) dc.classList.add('hitpop'); await pause(SPD.end); }
     m.querySelector('#vok').disabled=false; m.querySelector('#vskip').style.display='none'; })(); }); }
 function downloadGame(){ try{ const blob=new Blob([JSON.stringify({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s:G.s})],{type:'application/json'}); const u=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=u; a.download=`Aurelion game R${G.s.round}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast('Game file saved to your downloads'); }catch(e){ toast('Could not save the file'); } }
-function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction];
+
+// ---- anonymous game sharing: each finished game with a human player is uploaded once (Firebase Firestore, REST, no SDK) ----
+const TEL=(function(){
+  const KEY='AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ', PROJ='aurelion-81d9e';
+  const on=()=>G.settings.share!==false;
+  async function token(){ let a=null; try{ a=JSON.parse(localStorage.getItem('nt_fb')||'null'); }catch(e){}
+    if(a&&a.id&&a.exp>Date.now()+60000) return a.id;
+    let r;
+    if(a&&a.rt){ r=await fetch('https://securetoken.googleapis.com/v1/token?key='+KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.rt)});
+      if(r.ok){ const j=await r.json(); a={id:j.id_token,rt:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000}; localStorage.setItem('nt_fb',JSON.stringify(a)); return a.id; } }
+    r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
+    if(!r.ok) throw new Error('auth '+r.status); const j=await r.json(); a={id:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn||3600)*1000}; try{ localStorage.setItem('nt_fb',JSON.stringify(a)); }catch(e){} return a.id; }
+  async function pack(obj){ const txt=JSON.stringify(obj);
+    try{ if(typeof CompressionStream!=='undefined'){ const cs=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip')); const buf=new Uint8Array(await new Response(cs).arrayBuffer()); let b=''; for(let i=0;i<buf.length;i+=0x8000) b+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000)); return 'gz:'+btoa(b); } }catch(e){}
+    return 'js:'+txt; }
+  function record(){ const s=G.s; const w=s.winner!=null?s.winner:null;
+    return {v:{stringValue:(document.title+' '+((document.querySelector('#title .tiny')||{}).textContent||'')).slice(0,120)},when:{timestampValue:new Date().toISOString()},mode:{stringValue:(G.mode||'local')+(NT.CQ&&NT.CQ(s)?'/conquest':'')},
+      rules:{stringValue:(s.cfg&&s.cfg.rules)||'v1'},goal:{integerValue:String((s.cfg&&s.cfg.vpGoal)||10)},round:{integerValue:String(s.round||0)},winner:{stringValue:w!=null?s.players[w].faction+(s.players[w].ai?' (AI)':' (human)'):''},
+      players:{arrayValue:{values:s.players.map(P=>({mapValue:{fields:{f:{stringValue:P.faction},ai:{booleanValue:!!P.ai},vp:{integerValue:String(P.vp||0)}}}}))}}}; }
+  async function send(fields){ const t=await token(); const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(!r.ok) throw new Error('save '+r.status); }
+  function queue(){ try{ return JSON.parse(localStorage.getItem('nt_telq')||'[]'); }catch(e){ return []; } }
+  function setQ(q){ try{ localStorage.setItem('nt_telq',JSON.stringify(q.slice(-5))); }catch(e){} }
+  async function flush(){ if(!on()||!navigator.onLine) return; const q=queue(); if(!q.length) return; const left=[]; for(const f of q){ try{ await send(f); }catch(e){ left.push(f); } } setQ(left); }
+  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host') return; if(!s.players.some(P=>!P.ai)) return;
+      const id=(s.cfg&&s.cfg.seed||s.rng)+':'+s.round+':'+s.players.map(P=>P.vp).join('.'); if(G._telSent===id) return; G._telSent=id;
+      const fields=record(); fields.file={stringValue:await pack({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s})};
+      try{ await send(fields); }catch(e){ const q=queue(); q.push(fields); setQ(q); } }catch(e){} }
+  setTimeout(()=>flush().catch(()=>{}),8000);
+  return {gameOver,flush};
+})();
+window.NT_TEL=TEL;
+function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction]; setTimeout(()=>TEL.gameOver(),1500);
   modal(`<div style="text-align:center">${ART.emblem(f.id,f.color,120)}<div class="disp gold">${NT.CQ(s)?'THE GALAXY IS CONQUERED':'THE THRONE OF AURELION IS CLAIMED'}</div><h2 style="color:${f.color}">${esc(P.name)}</h2><p class="dim">${f.name} · Round ${s.round}</p>
   ${NT.CQ(s)?s.players.slice().sort((a,b)=>(a.i===p?-1:b.i===p?1:(b.outRound||99)-(a.outRound||99))).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.i===p?'👑 Last standing':x.outRound?'☠ fell in round '+x.outRound:'☠ swallowed by the void'}${x.vassalOf!=null&&x.i!==p?' · served '+esc(NT.pname(s,x.vassalOf)):''}</b></div>`).join(''):s.players.slice().sort((a,b)=>b.vp-a.vp).map(x=>`<div class="row" style="justify-content:space-between"><span style="color:${x.color}">${esc(x.name)}</span><b>${x.vp} VP</b></div>`).join('')}
   <button class="btn gold" id="vicDl" style="width:100%;margin-top:14px" title="Save this game as a file to send in for bug reports and AI training">💾 Download game file</button><div class="tiny dim" style="margin-top:4px">Send it to the developer to help fix bugs and train the AI.</div><div class="row" style="margin-top:10px"><button class="btn grow" data-close>View board</button><button class="btn grow" onclick="location.reload()">Main menu</button></div></div>`);
@@ -6053,7 +6160,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="row wrap" style="margin-top:6px">${o.mand.map(m=>`<div class="mandcard ${o.usedMand.includes(m)?'used':''}">${ART.mandateArt(NT.MAN[m],36)}${NT.MAN[m].name}</div>`).join('')}</div></div>`).join('')
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
-      <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label><div class="row small" style="gap:6px;margin-top:6px"><span>AI turn speed</span>${[['calm','Calm'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${aiPace()===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
+      <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small" style="margin-bottom:6px"><input type="checkbox" id="setShare" ${G.settings.share!==false?'checked':''}> Share finished games anonymously to help improve the AI</label><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label><div class="row small" style="gap:6px;margin-top:6px"><span>AI turn speed</span>${[['calm','Calm'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${aiPace()===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Turn alerts (online): ${[['on','Sound & buzz'],['off','Off']].map(([v,l])=>`<button class="chip ${(G.settings.alerts||'on')===v?'on':''}" data-alerts="${v}">${l}</button>`).join('')}</div>
       <div class="row small wrap" style="margin-top:6px;gap:6px">Map look: ${[['vivid','Vivid'],['soft','Soft Galaxy'],['deep','Deep Space'],['slate','Midnight Slate'],['dusk','Dusk']].map(([v,l])=>`<button class="chip ${(G.settings.look||'vivid')===v?'on':''}" data-look="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Planets on map: ${[['art','Painted art'],['3d','3D globes']].map(([v,l])=>`<button class="chip ${(G.settings.planets||'art')===v?'on':''}" data-plsty="${v}">${l}</button>`).join('')}</div>
@@ -6062,7 +6169,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="tiny dim">${MUSIC.available?(MUSIC.track?'Now playing: '+MUSIC.track.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'Music starts on your first tap.'):'Music files not found (the music folder must sit next to the game file).'}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Combat dice: ${[['dramatic','Dramatic'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${(G.settings.dice||'dramatic')===v?'on':''}" data-dicespd="${v}">${l}</button>`).join('')}</div>
       ${!G.has3D?`<div class="small" style="margin-top:6px;color:#ff8a80">3D board unavailable: ${esc(G.no3D||'unknown')}</div>`:''}${G.has3D?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="set3D" ${G.settings.board3d!==false?'checked':''}> 3D holo-table board (off = flat 2D map)</label>
-      <label class="row small" style="margin-top:6px"><input type="checkbox" id="setFx" ${G.settings.fx!==false?'checked':''}> Glow &amp; lighting effects (turn off on slow devices)</label>
+      ${window.NT_TEST&&!window.NT_DESKTOP?`<label class="row small" style="margin-top:6px"><input type="checkbox" id="setPC" ${G.settings.pcLayout!==false?'checked':''}> PC layout on big screens (keyboard shortcuts, hover info). Press ? for keys.</label>`:''}<label class="row small" style="margin-top:6px"><input type="checkbox" id="setFx" ${G.settings.fx!==false?'checked':''}> Glow &amp; lighting effects (turn off on slow devices)</label>
       <label class="row small" style="margin-top:6px"><input type="checkbox" id="setSpin" ${G.settings.spin===true?'checked':''}> Slowly turn the table when idle (off by default)</label>`:''}
       <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">${G.mode==='local'&&s.players.filter(o=>!o.ai).length>1?'<button class="btn sm" id="goOnline">🌐 Host this game online</button>':''}<button class="btn sm ghost" id="dlGame" title="Save a copy of this game as a file (useful for bug reports)">💾 Download game file</button><button class="btn red sm" id="quitBtn">Quit to menu</button></div>`; }
   if(G.tab==='log'){ title='Chronicle'; body=s.log.slice().reverse().map(l=>`<div class="small" style="padding:4px 0;border-bottom:1px solid #ffffff0a;${l.p!=null&&l.p>=0?`border-left:3px solid ${s.players[l.p].color};padding-left:6px`:''}"><span class="dim tiny">R${l.r}</span> ${esc(l.t)}</div>`).join(''); }
@@ -6075,7 +6182,9 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   pg.querySelector('#pgClose').onclick=()=>{ G.tab='map'; pg.dataset.tab=''; renderTabs(); };
   pg.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{ G.tab='map'; renderTabs(); send({type:'card',id:b.dataset.play}); });
   pg.querySelectorAll('[data-pace]').forEach(b=>b.onclick=()=>{ G.settings.aiPace=b.dataset.pace; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
+  const ssh=pg.querySelector('#setShare'); if(ssh) ssh.onchange=()=>{ G.settings.share=ssh.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const sa=pg.querySelector('#setAIB'); if(sa) sa.onchange=()=>{ G.settings.aiBattles=sa.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
+  const spc=pg.querySelector('#setPC'); if(spc) spc.onchange=()=>{ G.settings.pcLayout=spc.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} PC.apply(); };
   const s3=pg.querySelector('#set3D'); if(s3) s3.onchange=()=>{ G.settings.board3d=s3.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} applyBoardMode(); };
   const fxb=pg.querySelector('#setFx'); if(fxb) fxb.onchange=()=>{ G.settings.fx=fxb.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   pg.querySelectorAll('[data-autopay]').forEach(x=>x.onclick=()=>{ G.settings.autoPay=x.dataset.autopay; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
@@ -6327,6 +6436,70 @@ window.addEventListener('load',()=>{
       CAP.App.minimizeApp&&CAP.App.minimizeApp(); }); }catch(e){}
   }
 });
+
+// ================= DESKTOP (PC / Steam) LAYOUT =================
+// On in the desktop build (window.NT_DESKTOP) and in TEST on a big landscape screen with a mouse.
+// ?pc=1 / ?pc=0 in the address forces it on or off. Phones and tablets never change.
+const PC=(function(){
+  let forced=null; try{ const q=new URLSearchParams(location.search).get('pc'); if(q==='1') forced=true; if(q==='0') forced=false; }catch(e){}
+  const big=matchMedia('(min-width:1100px) and (min-height:600px) and (orientation:landscape)'), fine=matchMedia('(pointer:fine)');
+  function allowed(){ if(forced!==null) return forced; if(window.NT_DESKTOP) return true; return !!window.NT_TEST&&G.settings.pcLayout!==false; }
+  function on(){ return allowed()&&big.matches&&(fine.matches||forced===true||!!window.NT_DESKTOP); }
+  let was=null;
+  function apply(){ const o=on(); document.body.classList.toggle('pc',o); document.body.classList.toggle('pchd',o&&innerWidth>=1600&&innerHeight>=900);
+    if(was!==null&&was!==o&&G.screen==='game'){ try{ renderTabs(); renderPage(); render(); }catch(e){} } was=o; }
+  const tip=document.createElement('div'); tip.id='maptip'; document.body.appendChild(tip); let tipKey=null, tipT=0;
+  function hideTip(){ tipKey=null; tip.style.display='none'; }
+  function hexTip(k){ const s=G.s, h=s&&s.hexes[k]; if(!h) return '';
+    const an={debris:'Debris Belt: impassable without Phase Hulls',veil:'Dust Veil: ships stop on entry',collapsar:'Collapsar: +1 move, risky',pulsar:'Pulsar: impassable'}[h.anomaly];
+    let t=`<div class="mt-h">${esc(NT.hexLabel(s,k))}</div>`;
+    if(h.void) t+='<div class="mt-a">The Void: ships cross it but cannot stop</div>'; else if(an) t+=`<div class="mt-a">${an}</div>`;
+    if(!h.charted) t+='<div class="mt-d">Uncharted. Send ships to reveal it.</div>';
+    else h.planets.forEach(pid=>{ const pl=s.planets[pid]; const g={}; s.units.forEach(u=>{ if(u.pl===pid&&U[u.t]&&U[u.t].cls==='ground') g[u.o]=(g[u.o]||0)+1; });
+      const gt=Object.entries(g).map(([o,n])=>`<span style="color:${pcolor(+o)}">${n} troop${n>1?'s':''}</span>`).join(', ');
+      t+=`<div class="mt-p"><b>${esc(pl.name)}</b> <span class="gold">⬢${NT.planetRes(s,pid)}</span> <span style="color:#9fd0ff">✦${pl.inf}</span>${pl.exh?' <span class="dim">(exhausted)</span>':''}<br><span class="tiny">${pl.owner===null?'<span class="dim">Unclaimed</span>':`<span style="color:${pcolor(pl.owner)}">${esc(NT.pname(s,pl.owner))}</span>`}${gt?' · '+gt:''}</span></div>`; });
+    const sh={}; s.units.forEach(u=>{ if(u.hex===k&&!u.pl&&U[u.t]&&U[u.t].cls!=='ground'&&U[u.t].cls!=='struct'){ (sh[u.o]=sh[u.o]||{})[u.t]=(sh[u.o][u.t]||0)+1; } });
+    const fl=Object.entries(sh).map(([o,c])=>`<div class="mt-f"><span style="color:${pcolor(+o)}">${esc(NT.pname(s,+o))}</span>: ${Object.entries(c).map(([ut,n])=>`${n} ${esc((U[ut].name||ut).replace(/s$/,''))}${n>1?'s':''}`).join(', ')}</div>`).join('');
+    if(fl) t+=fl;
+    if(h.tokens&&h.tokens.length) t+=`<div class="mt-d">Command tokens: ${h.tokens.map(p=>`<span style="color:${pcolor(p)}">${esc(NT.pname(s,p))}</span>`).join(', ')}</div>`;
+    return t; }
+  function hover(e){ if(!document.body.classList.contains('pc')||e.pointerType==='touch'||e.buttons){ hideTip(); return; } if(G.screen!=='game'||!G.s) return;
+    const now=performance.now(); if(now-tipT<60) return; tipT=now; let k=null;
+    if(use3D()){ if(BOARD3D.pickAt) k=BOARD3D.pickAt(e.clientX,e.clientY); }
+    else { const r=mapCanvas.getBoundingClientRect(); const w=screenToWorld(e.clientX-r.left,e.clientY-r.top); const hk=pixelToHex(w.x,w.y); k=G.s.hexes[hk]?hk:null; }
+    if(!k){ hideTip(); return; }
+    if(k!==tipKey){ tipKey=k; tip.innerHTML=hexTip(k); }
+    tip.style.display='block'; const tw=tip.offsetWidth, th=tip.offsetHeight; let x=e.clientX+18, y=e.clientY+16;
+    if(x+tw>innerWidth-8) x=e.clientX-tw-14; if(y+th>innerHeight-8) y=innerHeight-th-8; tip.style.left=x+'px'; tip.style.top=Math.max(8,y)+'px'; }
+  function setTab(id){ G.tab=id; renderTabs(); renderPage(); }
+  function keysHTML(){ const r=(k,d)=>`<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`;
+    return `<h3 style="margin:0 0 8px">Keyboard shortcuts</h3><table class="keyt">${r('1','Turn panel')}${r('2','Empire')}${r('3','Cards')}${r('4','Rulers')}${r('5','Log')}${r('6','Codex')}${r('W A S D / arrows','Move the map')}${r('+ / − or mouse wheel','Zoom')}${r('Q / E','Turn the 3D board')}${r('R / F','Tilt the 3D board')}${r('Space','Re-center the map')}${r('Esc','Close a window or clear the selection')}${r('M','Music on/off')}${r('?','This list')}</table><div class="tiny dim" style="margin-top:8px">Hover over any system to see its planets and fleets. Hold the mouse wheel and drag to orbit the 3D board.</div><button class="btn gold" data-close style="width:100%;margin-top:10px">Close</button>`; }
+  function pan(dx,dy){ if(use3D()){ if(BOARD3D.panBy) BOARD3D.panBy(dx,dy); } else { G.view.x+=dx*60/G.view.z; G.view.y+=dy*60/G.view.z; } }
+  function zoom(f){ if(use3D()) BOARD3D.zoomBy(1/f); else G.view.z=Math.max(0.3,Math.min(3,G.view.z*f)); }
+  function key(e){ if(!document.body.classList.contains('pc')) return; if(e.ctrlKey||e.metaKey||e.altKey) return;
+    const tg=e.target; if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable)) return;
+    if(document.querySelector('.tcpick')) return;
+    const mo=[...document.querySelectorAll('.modal')].pop();
+    if(e.key==='Escape'){ hideTip(); if(mo){ const c=mo.querySelector('[data-close]'); if(c) c.click(); else mo.remove(); e.preventDefault(); return; }
+      if(G.screen==='game'){ if(G.tab!=='map'){ setTab('map'); return; } if(G.selHex){ G.selHex=null; render(); } return; }
+      if(G.screen&&G.screen!=='title'){ const b=document.querySelector('#'+G.screen+' [data-back]'); if(b) b.click(); } return; }
+    if(mo) return;
+    if(e.key==='?'||e.key==='F1'){ e.preventDefault(); modal(keysHTML()); return; }
+    if(e.key==='m'||e.key==='M'){ try{ MUSIC.setMuted(!MUSIC.muted); const mb=$('#musBtn'); if(mb){ mb.textContent=MUSIC.muted?'🔇':'♪'; mb.classList.toggle('off',MUSIC.muted); } toast(MUSIC.muted?'Music off':'Music on'); }catch(err){} return; }
+    if(G.screen!=='game'||!G.s) return;
+    const tabs={'1':'map','2':'empire','3':'cards','4':'galaxy','5':'log','6':'codex'}; if(tabs[e.key]){ setTab(tabs[e.key]); return; }
+    const k=e.key.toLowerCase(); const mv={arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0],arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1]}[k];
+    if(mv){ e.preventDefault(); hideTip(); pan(mv[0],mv[1]); return; }
+    if(e.key==='+'||e.key==='='){ zoom(1.15); return; } if(e.key==='-'||e.key==='_'){ zoom(1/1.15); return; }
+    if(use3D()){ if(k==='q'){ BOARD3D.rotateBy(-0.35); return; } if(k==='e'){ BOARD3D.rotateBy(0.35); return; } if(k==='r'){ BOARD3D.tiltBy(0.1); return; } if(k==='f'){ BOARD3D.tiltBy(-0.1); return; } }
+    if(e.key===' '){ e.preventDefault(); const b=$('#btnRecenter'); if(b) b.click(); return; } }
+  function init(){ apply(); addEventListener('resize',apply); document.addEventListener('keydown',key);
+    ['#map','#map3d'].forEach(sel=>{ const el=$(sel); if(el){ el.addEventListener('pointermove',hover); el.addEventListener('pointerleave',hideTip); el.addEventListener('pointerdown',hideTip); } });
+    document.addEventListener('wheel',()=>hideTip(),{passive:true}); }
+  return {init,apply,on,keysHTML};
+})();
+window.NT_PC=PC;
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>PC.init()); else PC.init();
 })();
 
 addEventListener('resize',()=>{ if(G.screen==='game'){ try{ renderTabs(); }catch(e){} } });

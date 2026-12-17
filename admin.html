@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aurelion · Game Records</title>
+<meta name="robots" content="noindex">
+<style>
+body{margin:0;background:#05070f;color:#e8ecff;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:18px}
+h1{font-size:22px;color:#e9c46a;margin:0 0 4px;letter-spacing:1px}
+.dim{color:#8f98c0}.small{font-size:13px}
+button{background:#1a2246;color:#e8ecff;border:1px solid #3a4580;border-radius:10px;padding:10px 14px;font:inherit;cursor:pointer;margin:4px 6px 4px 0}
+button.gold{background:linear-gradient(180deg,#f3d27a,#c99a3a);color:#1a1405;border:none;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.card{background:#0c1124;border:1px solid #263064;border-radius:12px;padding:10px 12px}
+.card b{display:block;font-size:22px;color:#e9c46a}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+th,td{padding:6px 5px;border-bottom:1px solid #ffffff14;text-align:left;vertical-align:top}
+th{color:#8f98c0;font-weight:600}
+.h{color:#7dffa8}.a{color:#ff9f80}
+#msg{margin:10px 0;min-height:20px}
+</style></head><body><div class="wrap">
+<h1>AURELION · GAME RECORDS</h1>
+<div class="dim small">Finished games shared by players. Only the admin account can read this.</div>
+<div style="margin-top:12px"><button class="gold" id="signin">Sign in with Google</button><button id="signout" style="display:none">Sign out</button>
+<button id="dlAll" disabled>Download all games (one file)</button><button id="dlCsv" disabled>Download summary (CSV)</button></div>
+<div id="msg" class="small dim"></div>
+<div class="cards" id="cards"></div>
+<div id="bySpecies"></div>
+<table id="tbl"></table>
+</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, getDocs, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ",authDomain:"aurelion-81d9e.firebaseapp.com",projectId:"aurelion-81d9e",storageBucket:"aurelion-81d9e.firebasestorage.app",messagingSenderId:"920877157228",appId:"1:920877157228:web:7503423b83da76ca28c149"});
+const auth=getAuth(app), db=getFirestore(app);
+const $=s=>document.querySelector(s); const msg=t=>$('#msg').textContent=t;
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let rows=[];
+$('#signin').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>msg('Sign-in failed: '+e.message));
+$('#signout').onclick=()=>signOut(auth);
+async function unpack(f){ if(!f) return null; if(f.startsWith('js:')) return JSON.parse(f.slice(3));
+  if(f.startsWith('gz:')){ const bin=atob(f.slice(3)); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    const ds=new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip')); return JSON.parse(await new Response(ds).text()); } return null; }
+function save(name,text,type){ const b=new Blob([text],{type}); const u=URL.createObjectURL(b); const a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),3000); }
+async function load(){ msg('Loading games…');
+  try{ const snap=await getDocs(query(collection(db,'games'),orderBy('when','desc'),limit(5000))); rows=snap.docs.map(d=>({id:d.id,...d.data()})); }
+  catch(e){ msg('Could not read games: '+e.message+(e.code==='permission-denied'?' (signed in with the admin account? are the Firestore rules published?)':'')); return; }
+  render(); $('#dlAll').disabled=$('#dlCsv').disabled=!rows.length; msg(rows.length+' games loaded.'); }
+function render(){ const hum=rows.filter(r=>(r.players||[]).some(p=>!p.ai)); const hw=rows.filter(r=>(r.winner||'').includes('(human)')).length;
+  const avgR=rows.length?(rows.reduce((a,r)=>a+(r.round||0),0)/rows.length).toFixed(1):'–';
+  $('#cards').innerHTML=[['Games',rows.length],['Human wins',hw],['Human win rate',hum.length?Math.round(100*hw/hum.length)+'%':'–'],['Avg rounds',avgR],['Last 7 days',rows.filter(r=>r.when&&(Date.now()-r.when.toDate())<7*864e5).length]].map(([l,v])=>`<div class="card"><span class="dim small">${l}</span><b>${v}</b></div>`).join('');
+  const sp={}; for(const r of rows) for(const p of (r.players||[])){ if(p.ai) continue; const o=sp[p.f]=sp[p.f]||{g:0,w:0}; o.g++; if(r.winner===p.f+' (human)') o.w++; }
+  const sl=Object.entries(sp).sort((a,b)=>b[1].g-a[1].g);
+  $('#bySpecies').innerHTML=sl.length?`<div class="dim small" style="margin-top:6px">Species humans play (wins / games): ${sl.map(([f,o])=>`<b>${esc(f)}</b> ${o.w}/${o.g}`).join(' · ')}</div>`:'';
+  $('#tbl').innerHTML='<tr><th>When</th><th>Mode</th><th>Rounds</th><th>Winner</th><th>Players (VP)</th><th></th></tr>'+rows.slice(0,400).map((r,i)=>`<tr><td>${r.when?esc(r.when.toDate().toLocaleString()):''}</td><td>${esc(r.mode)} · ${esc(r.rules)} · ${esc(r.goal)} VP</td><td>${esc(r.round)}</td><td class="${(r.winner||'').includes('human')?'h':'a'}">${esc(r.winner)}</td><td>${(r.players||[]).map(p=>`<span class="${p.ai?'a':'h'}">${esc(p.f)}</span> ${esc(p.vp)}`).join(', ')}</td><td><button data-i="${i}" style="padding:4px 8px">File</button></td></tr>`).join('');
+  $('#tbl').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{ const r=rows[+b.dataset.i]; const g=await unpack(r.file); save(`Aurelion game ${r.id}.json`,JSON.stringify(g),'application/json'); }); }
+$('#dlAll').onclick=async()=>{ msg('Unpacking '+rows.length+' games…'); const out=[]; for(const r of rows){ try{ out.push({id:r.id,when:r.when?r.when.toDate().toISOString():null,mode:r.mode,rules:r.rules,goal:r.goal,round:r.round,winner:r.winner,players:r.players,game:await unpack(r.file)}); }catch(e){} }
+  save(`Aurelion games ${new Date().toISOString().slice(0,10)} (${out.length}).json`,JSON.stringify(out),'application/json'); msg('Saved '+out.length+' games. Send that file to Claude for AI training.'); };
+$('#dlCsv').onclick=()=>{ const lines=['when,mode,rules,goal,round,winner,players']; for(const r of rows) lines.push([r.when?r.when.toDate().toISOString():'',r.mode,r.rules,r.goal,r.round,r.winner,(r.players||[]).map(p=>p.f+(p.ai?'(AI)':'(H)')+':'+p.vp).join(' ')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(',')); save('Aurelion games summary.csv',lines.join('\n'),'text/csv'); };
+onAuthStateChanged(auth,u=>{ $('#signin').style.display=u?'none':''; $('#signout').style.display=u?'':'none'; if(u){ msg('Signed in as '+u.email); load(); } else { rows=[]; $('#cards').innerHTML=$('#tbl').innerHTML=$('#bySpecies').innerHTML=''; $('#dlAll').disabled=$('#dlCsv').disabled=true; msg('Sign in with the admin Google account.'); } });
+</script></body></html>
