@@ -385,7 +385,7 @@ table.spec tr.dimr{opacity:.45}
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.65 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.70 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -1790,56 +1790,56 @@ NT_FACTIONS.forEach(f=>{ f.lock=NT_LOCKS[f.id]||[]; });
 // Worth 2 VP. Drawn with the "Seek a Species Secret" action: 4 influence + your action, one held at a time.
 // chk is read by speciesSecretMet in engine.js.
 const NT_SSECRETS = [
- {id:'ss_sol1', species:'solari', name:'The Crown Restored', text:'Control Aurelion and planets worth 10+ influence.', chk:{k:'throneInf',n:10}},
- {id:'ss_sol2', species:'solari', name:'Voice of the Council', text:'Have 12 or more Council votes available.', chk:{k:'votes',n:12}},
- {id:'ss_sol3', species:'solari', name:'Gilded Halls', text:'Control 3 Harmonic planets.', chk:{k:'trait',trait:'harmonic',n:3}},
- {id:'ss_vre1', species:'vrex', name:'Blot Out the Stars', text:'Have 12 Interceptors on the board.', chk:{k:'units',t:'interceptor',n:12}},
- {id:'ss_vre2', species:'vrex', name:'Consume', text:'Control 9 planets.', chk:{k:'planets',n:9}},
- {id:'ss_vre3', species:'vrex', name:'Nest Worlds', text:'Have Troops on 6 different planets.', chk:{k:'troopPlanets',n:6}},
- {id:'ss_ket1', species:'kethari', name:'Iron Armada', text:'Have 4 Dreadnoughts in one system.', chk:{k:'unitsIn1',t:'dread',n:4}},
- {id:'ss_ket2', species:'kethari', name:'Forge Worlds', text:'Control 3 Forge planets.', chk:{k:'trait',trait:'forge',n:3}},
- {id:'ss_ket3', species:'kethari', name:'Unbroken Industry', text:'Have 3 Shipyards on the board.', chk:{k:'units',t:'shipyard',n:3}},
+ {id:'ss_sol1', species:'solari', name:'The Crown Restored', text:'Control Aurelion and planets worth a combined 12 influence.', chk:{k:'throneInf',n:12}},
+ {id:'ss_sol2', species:'solari', name:'Voice of the Council', text:'Have 17 or more Council votes available.', chk:{k:'votes',n:17}},
+ {id:'ss_sol3', species:'solari', name:'Gilded Halls', text:'Control 4 Harmonic planets.', chk:{k:'trait',trait:'harmonic',n:4}},
+ {id:'ss_vre1', species:'vrex', name:'Blot Out the Stars', text:'Have 10 Interceptors outside your home system.', chk:{k:'units',t:'interceptor',n:10,out:true}},
+ {id:'ss_vre2', species:'vrex', name:'Consume', text:'Control 10 planets.', chk:{k:'planets',n:10}},
+ {id:'ss_vre3', species:'vrex', name:'Nest Worlds', text:'Have Troops on 8 different planets.', chk:{k:'troopPlanets',n:8}},
+ {id:'ss_ket1', species:'kethari', name:'Iron Armada', text:'Have 4 Dreadnoughts together in one system outside your home system.', chk:{k:'unitsIn1',t:'dread',n:4,out:true}},
+ {id:'ss_ket2', species:'kethari', name:'Forge Worlds', text:'Control 4 Forge planets.', chk:{k:'trait',trait:'forge',n:4}},
+ {id:'ss_ket3', species:'kethari', name:'Unbroken Industry', text:'Have 3 Shipyards and 3 Dreadnoughts on the board.', chk:{k:'all',of:[{k:'units',t:'shipyard',n:3},{k:'units',t:'dread',n:3}]}},
  {id:'ss_nyt1', species:'nythal', name:'Ghost Fleet', text:'Have ships in 2 different anomaly systems.', chk:{k:'anomalies',n:2}},
- {id:'ss_nyt2', species:'nythal', name:'Behind the Lines', text:'Have ships in another player\'s home system.', chk:{k:'enemyHome'}},
- {id:'ss_nyt3', species:'nythal', name:'Silent Knives', text:'Win 2 space combats as the attacker this game.', chk:{k:'stat',s:'attSpace',n:2}},
- {id:'ss_orr1', species:'orrin', name:'The Golden Vault', text:'Have 18 trade goods.', chk:{k:'tg',n:18}},
- {id:'ss_orr2', species:'orrin', name:'Monopoly', text:'Control planets with a combined 15 resources.', chk:{k:'res',n:15}},
- {id:'ss_orr3', species:'orrin', name:'Market Makers', text:'Own 3 Cyber technologies.', chk:{k:'techColor',c:'Y',n:3}},
- {id:'ss_cin1', species:'cinder', name:'Holy War', text:'Win 2 invasions this game.', chk:{k:'stat',s:'inv',n:2}},
- {id:'ss_cin2', species:'cinder', name:'The Purge', text:'Destroy 5 enemy ships this game.', chk:{k:'stat',s:'kills',n:5}},
+ {id:'ss_nyt2', species:'nythal', name:'Behind the Lines', text:'Have ships in 2 other players\' home systems at once.', chk:{k:'enemyHomes',n:2}},
+ {id:'ss_nyt3', species:'nythal', name:'Silent Knives', text:'Win 3 space combats as the attacker this game.', chk:{k:'stat',s:'attSpace',n:3}},
+ {id:'ss_orr1', species:'orrin', name:'The Golden Vault', text:'Have 22 trade goods.', chk:{k:'tg',n:22}},
+ {id:'ss_orr2', species:'orrin', name:'Monopoly', text:'Control planets with a combined 18 resources.', chk:{k:'res',n:18}},
+ {id:'ss_orr3', species:'orrin', name:'Market Makers', text:'Own 4 Cyber technologies.', chk:{k:'techColor',c:'Y',n:4}},
+ {id:'ss_cin1', species:'cinder', name:'Holy War', text:'Win 3 invasions this game.', chk:{k:'stat',s:'inv',n:3}},
+ {id:'ss_cin2', species:'cinder', name:'The Purge', text:'Own 4 Arms technologies and destroy 3 enemy ships this game.', chk:{k:'all',of:[{k:'techColor',c:'R',n:4},{k:'stat',s:'kills',n:3}]}},
  {id:'ss_cin3', species:'cinder', name:'Ash Crown', text:'Control a planet in another player\'s home system.', chk:{k:'enemyHomePlanet'}},
- {id:'ss_aeg1', species:'aegis', name:'Unbreakable', text:'Win 2 combats as the defender this game.', chk:{k:'stat',s:'defWins',n:2}},
+ {id:'ss_aeg1', species:'aegis', name:'Unbreakable', text:'Win 3 combats as the defender this game.', chk:{k:'stat',s:'defWins',n:3}},
  {id:'ss_aeg2', species:'aegis', name:'Bulwark Network', text:'Have Bulwarks on 5 different planets.', chk:{k:'bulwarkPlanets',n:5}},
  {id:'ss_aeg3', species:'aegis', name:'Last Directive', text:'Have your Flagship and 3 Dreadnoughts on the board.', chk:{k:'flagPlus',t:'dread',n:3}},
- {id:'ss_tha1', species:'thaliss', name:'Deep Tide', text:'Hold 6 Action cards.', chk:{k:'hand',n:6}},
- {id:'ss_tha2', species:'thaliss', name:'Ocean Reach', text:'Control planets in 7 different systems.', chk:{k:'planetSystems',n:7}},
- {id:'ss_tha3', species:'thaliss', name:'Every Current', text:'Have ships in 6 different systems.', chk:{k:'shipSystems',n:6}},
- {id:'ss_vel1', species:'velkari', name:'Skyward', text:'Have ships in 8 different systems.', chk:{k:'shipSystems',n:8}},
- {id:'ss_vel2', species:'velkari', name:'Far Horizon', text:'Have ships 5 or more systems away from your home.', chk:{k:'far',n:5}},
- {id:'ss_vel3', species:'velkari', name:'Eyrie Worlds', text:'Control 3 planets with technology specialties.', chk:{k:'spec',n:3}},
- {id:'ss_kaa1', species:'kaastor', name:'Overgrowth', text:'Have 15 Troops on the board.', chk:{k:'units',t:'troop',n:15}},
- {id:'ss_kaa2', species:'kaastor', name:'Rooted Empire', text:'Control 10 planets.', chk:{k:'planets',n:10}},
- {id:'ss_kaa3', species:'kaastor', name:'Verdant Bloom', text:'Control 3 Verdant planets.', chk:{k:'trait',trait:'verdant',n:3}},
- {id:'ss_iri1', species:'iridane', name:'Grand Library', text:'Own 9 technologies.', chk:{k:'techs',n:9}},
+ {id:'ss_tha1', species:'thaliss', name:'Deep Tide', text:'Hold 8 Action cards.', chk:{k:'hand',n:8}},
+ {id:'ss_tha2', species:'thaliss', name:'Ocean Reach', text:'Control planets in 8 different systems.', chk:{k:'planetSystems',n:8}},
+ {id:'ss_tha3', species:'thaliss', name:'Every Current', text:'Have ships in 7 different systems.', chk:{k:'shipSystems',n:7}},
+ {id:'ss_vel1', species:'velkari', name:'Far Horizon', text:'Have ships 6 or more systems away from your home.', chk:{k:'far',n:6}},
+ {id:'ss_vel2', species:'velkari', name:'Eyrie Worlds', text:'Control 4 planets with technology specialties.', chk:{k:'spec',n:4}},
+ {id:'ss_vel3', species:'velkari', name:'Skyward', text:'Own 4 Drive technologies.', chk:{k:'techColor',c:'B',n:4}},
+ {id:'ss_kaa1', species:'kaastor', name:'Overgrowth', text:'Have 10 Troops outside your home system.', chk:{k:'units',t:'troop',n:10,out:true}},
+ {id:'ss_kaa2', species:'kaastor', name:'Rooted Empire', text:'Control 9 planets, with Troops on at least 7 of them.', chk:{k:'all',of:[{k:'planets',n:9},{k:'troopPlanets',n:7}]}},
+ {id:'ss_kaa3', species:'kaastor', name:'Verdant Bloom', text:'Control 4 Verdant planets.', chk:{k:'trait',trait:'verdant',n:4}},
+ {id:'ss_iri1', species:'iridane', name:'Grand Library', text:'Own 10 technologies.', chk:{k:'techs',n:10}},
  {id:'ss_iri2', species:'iridane', name:'Prism Wall', text:'Have 6 Bulwarks on the board.', chk:{k:'units',t:'bulwark',n:6}},
  {id:'ss_iri3', species:'iridane', name:'Full Spectrum', text:'Own 2 technologies of every color.', chk:{k:'allColors',n:2}},
- {id:'ss_gre1', species:'grell', name:'The Boneyard', text:'Destroy 6 enemy ships this game.', chk:{k:'stat',s:'kills',n:6}},
- {id:'ss_gre2', species:'grell', name:'Scrap Fortune', text:'Have 10 trade goods.', chk:{k:'tg',n:10}},
+ {id:'ss_gre1', species:'grell', name:'The Boneyard', text:'Destroy 10 enemy ships this game.', chk:{k:'stat',s:'kills',n:10}},
+ {id:'ss_gre2', species:'grell', name:'Scrap Fortune', text:'Have 12 trade goods after destroying 4 enemy ships this game.', chk:{k:'all',of:[{k:'tg',n:12},{k:'stat',s:'kills',n:4}]}},
  {id:'ss_gre3', species:'grell', name:'Patchwork Navy', text:'Have 8 Escorts on the board.', chk:{k:'units',t:'escort',n:8}},
- {id:'ss_tza1', species:'tzarkhet', name:'War of Attrition', text:'Win 4 combats this game.', chk:{k:'stat',s:'wins',n:4}},
- {id:'ss_tza2', species:'tzarkhet', name:'The Long Hunt', text:'Destroy 6 enemy ships this game.', chk:{k:'stat',s:'kills',n:6}},
- {id:'ss_tza3', species:'tzarkhet', name:'Blooded Legions', text:'Have 12 Troops on the board.', chk:{k:'units',t:'troop',n:12}},
+ {id:'ss_tza1', species:'tzarkhet', name:'War of Attrition', text:'Win 6 combats this game.', chk:{k:'stat',s:'wins',n:6}},
+ {id:'ss_tza2', species:'tzarkhet', name:'The Long Hunt', text:'Win 4 combats and destroy 6 enemy ships this game.', chk:{k:'all',of:[{k:'stat',s:'wins',n:4},{k:'stat',s:'kills',n:6}]}},
+ {id:'ss_tza3', species:'tzarkhet', name:'Blooded Legions', text:'Have 8 Troops together in one system outside your home system.', chk:{k:'unitsIn1',t:'troop',n:8,out:true}},
  {id:'ss_hes1', species:'hesperine', name:'Puppet Master', text:'Have scored 3 other secret objectives.', chk:{k:'scored',n:3}},
- {id:'ss_hes2', species:'hesperine', name:'Whispers', text:'Hold 6 Action cards.', chk:{k:'hand',n:6}},
- {id:'ss_hes3', species:'hesperine', name:'Shadow Treasury', text:'Have 12 trade goods.', chk:{k:'tg',n:12}},
- {id:'ss_bro1', species:'brontar', name:'Mountain Range', text:'Have Walkers on 4 different planets.', chk:{k:'walkerPlanets',n:4}},
- {id:'ss_bro2', species:'brontar', name:'Unmovable', text:'Win 2 combats as the defender this game.', chk:{k:'stat',s:'defWins',n:2}},
- {id:'ss_bro3', species:'brontar', name:'Stone Dominion', text:'Control 8 planets.', chk:{k:'planets',n:8}},
- {id:'ss_nha1', species:'nhalvesh', name:'Event Horizon', text:'Have ships in 3 different anomaly systems.', chk:{k:'anomalies',n:3}},
- {id:'ss_nha2', species:'nhalvesh', name:'Devour Fleets', text:'Destroy 6 enemy ships this game.', chk:{k:'stat',s:'kills',n:6}},
+ {id:'ss_hes2', species:'hesperine', name:'Whispers', text:'Hold 6 Action cards after scoring another secret objective.', chk:{k:'all',of:[{k:'hand',n:6},{k:'scored',n:1}]}},
+ {id:'ss_hes3', species:'hesperine', name:'Shadow Treasury', text:'Have 14 trade goods and 8 Council votes available.', chk:{k:'all',of:[{k:'tg',n:14},{k:'votes',n:8}]}},
+ {id:'ss_bro1', species:'brontar', name:'Mountain Range', text:'Have Walkers on 5 planets outside your home system.', chk:{k:'walkerPlanets',n:5,out:true}},
+ {id:'ss_bro2', species:'brontar', name:'Unmovable', text:'Win 2 combats as the defender with 6 Walkers on the board.', chk:{k:'all',of:[{k:'stat',s:'defWins',n:2},{k:'units',t:'walker',n:6}]}},
+ {id:'ss_bro3', species:'brontar', name:'Stone Dominion', text:'Control 8 planets, with Walkers on at least 3 of them.', chk:{k:'all',of:[{k:'planets',n:8},{k:'walkerPlanets',n:3}]}},
+ {id:'ss_nha1', species:'nhalvesh', name:'Event Horizon', text:'Have ships in 3 anomaly systems, one of them 3 or more systems from your home.', chk:{k:'all',of:[{k:'anomalies',n:3},{k:'far',n:3}]}},
+ {id:'ss_nha2', species:'nhalvesh', name:'Devour Fleets', text:'Destroy 6 enemy ships with ships in an anomaly system.', chk:{k:'all',of:[{k:'stat',s:'kills',n:6},{k:'anomalies',n:1}]}},
  {id:'ss_nha3', species:'nhalvesh', name:'Gravity\'s Throne', text:'Have ships in Aurelion and in an anomaly system.', chk:{k:'throneAnomaly'}},
 ];
-NT_SSECRETS.forEach(o=>o.vp=2);
+NT_SSECRETS.forEach(o=>o.vp=2); // three per species, 2 VP each, no two alike across all species
 if (typeof module!=='undefined') module.exports = {NT_FACTIONS, NT_FTECHS, NT_LORE, NT_SSECRETS};
 
 // ================= AURELION — original game content =================
@@ -2237,18 +2237,18 @@ T({id:'grovespire2', faction:'oruun', unit:true, replaces:'bulwark2', name:'Grov
 
 // ---------- THEIR SECRET OBJECTIVES (2 VP each) ----------
 [
- {id:'ss_rav1', species:'ravvik', name:'Total Conquest', text:'Win 3 invasions this game.', chk:{k:'stat',s:'inv',n:3}},
- {id:'ss_rav2', species:'ravvik', name:'Garrison Empire', text:'Have Troops on 6 different planets.', chk:{k:'troopPlanets',n:6}},
- {id:'ss_rav3', species:'ravvik', name:'Banner on Their Soil', text:'Control a planet in another player\'s home system.', chk:{k:'enemyHomePlanet'}},
- {id:'ss_zha1', species:'zhal', name:'Rich Pickings', text:'Have 15 trade goods.', chk:{k:'tg',n:15}},
- {id:'ss_zha2', species:'zhal', name:'Ten Thousand Wings', text:'Have 12 Interceptors on the board.', chk:{k:'units',t:'interceptor',n:12}},
- {id:'ss_zha3', species:'zhal', name:'Raid Routes', text:'Have ships in 7 different systems.', chk:{k:'shipSystems',n:7}},
- {id:'ss_myr1', species:'myrr', name:'The Long Road', text:'Have ships 5 or more systems away from where you started.', chk:{k:'far',n:5}},
+ {id:'ss_rav1', species:'ravvik', name:'Total Conquest', text:'Win 4 invasions and control 8 planets.', chk:{k:'all',of:[{k:'stat',s:'inv',n:4},{k:'planets',n:8}]}},
+ {id:'ss_rav2', species:'ravvik', name:'Garrison Empire', text:'Have Troops on 7 planets and 9 Troops outside your home system.', chk:{k:'all',of:[{k:'troopPlanets',n:7},{k:'units',t:'troop',n:9,out:true}]}},
+ {id:'ss_rav3', species:'ravvik', name:'Banner on Their Soil', text:'Control a planet in another player\'s home system after winning 2 invasions.', chk:{k:'all',of:[{k:'enemyHomePlanet'},{k:'stat',s:'inv',n:2}]}},
+ {id:'ss_zha1', species:'zhal', name:'Rich Pickings', text:'Have 16 trade goods and ships 4 or more systems from your home.', chk:{k:'all',of:[{k:'tg',n:16},{k:'far',n:4}]}},
+ {id:'ss_zha2', species:'zhal', name:'Ten Thousand Wings', text:'Have 8 Interceptors together in one system outside your home system.', chk:{k:'unitsIn1',t:'interceptor',n:8,out:true}},
+ {id:'ss_zha3', species:'zhal', name:'Raid Routes', text:'Have ships in 6 systems after winning 2 space combats as the attacker.', chk:{k:'all',of:[{k:'shipSystems',n:6},{k:'stat',s:'attSpace',n:2}]}},
+ {id:'ss_myr1', species:'myrr', name:'The Long Road', text:'Have ships 5 or more systems from where you started, and planets in 4 systems.', chk:{k:'all',of:[{k:'far',n:5},{k:'planetSystems',n:4}]}},
  {id:'ss_myr2', species:'myrr', name:'Ark Armada', text:'Have your Flagship and 3 Cruisers on the board.', chk:{k:'flagPlus',t:'cruiser',n:3}},
- {id:'ss_myr3', species:'myrr', name:'Many Harbors', text:'Control planets in 6 different systems.', chk:{k:'planetSystems',n:6}},
- {id:'ss_oru1', species:'oruun', name:'Garden of Worlds', text:'Control planets with a combined 15 resources.', chk:{k:'res',n:15}},
- {id:'ss_oru2', species:'oruun', name:'Verdant Bloom', text:'Control 3 Verdant planets.', chk:{k:'trait',trait:'verdant',n:3}},
- {id:'ss_oru3', species:'oruun', name:'Patient Empire', text:'Control 8 planets.', chk:{k:'planets',n:8}},
+ {id:'ss_myr3', species:'myrr', name:'Many Harbors', text:'Control planets in 6 systems, 2 of them with technology specialties.', chk:{k:'all',of:[{k:'planetSystems',n:6},{k:'spec',n:2}]}},
+ {id:'ss_oru1', species:'oruun', name:'Garden of Worlds', text:'Control planets worth 20 resources, including 2 Verdant planets.', chk:{k:'all',of:[{k:'res',n:20},{k:'trait',trait:'verdant',n:2}]}},
+ {id:'ss_oru2', species:'oruun', name:'Deep Roots', text:'Own 5 Genetics technologies.', chk:{k:'techColor',c:'G',n:5}},
+ {id:'ss_oru3', species:'oruun', name:'Patient Empire', text:'Control 9 planets and have 3 Bulwarks on the board.', chk:{k:'all',of:[{k:'planets',n:9},{k:'units',t:'bulwark',n:3}]}},
 ].forEach(o=>{ o.vp=2; SSECRETS.push(o); });
 })();
 
@@ -2916,7 +2916,7 @@ function objProgress(s,p,id){ const P=s.players[p]; const own=ownedPlanets(s,p);
     case 'dualfront': return pr(new Set(own.map(x=>x.hex)).size,6);
     case 'mogul': return pr(own.reduce((a,x)=>a+planetRes(s,x.id),0),12);
   }
-  const c=SEC[id]&&SEC[id].chk; if(c){ const n=c.n||0; const mine=t=>s.units.filter(u=>u.o===p&&u.t===t);
+  const c=SEC[id]&&SEC[id].chk; if(c){ const n=c.n||0; const mine=t=>s.units.filter(u=>u.o===p&&u.t===t&&!(c.out&&u.hex===s.players[p].home));
     switch(c.k){ case 'units': return pr(mine(c.t).length,n); case 'planets': return pr(own.length,n); case 'trait': return pr(traits(c.trait),n);
       case 'tg': return pr(P.tg,n); case 'res': return pr(own.reduce((a,x)=>a+planetRes(s,x.id),0),n); case 'votes': return pr(voteCount(s,p),n);
       case 'hand': return pr(P.hand.length,n); case 'techs': return pr(P.techs.length,n); case 'techColor': return pr(techCount(P,c.c),n);
@@ -2924,6 +2924,8 @@ function objProgress(s,p,id){ const P=s.players[p]; const own=ownedPlanets(s,p);
       case 'anomalies': return pr(hs.filter(k=>s.hexes[k].anomaly).length,n);
       case 'troopPlanets': return pr(new Set(mine('troop').filter(u=>u.pl).map(u=>u.pl)).size,n);
       case 'bulwarkPlanets': return pr(new Set(mine('bulwark').map(u=>u.pl)).size,n);
+      case 'all': return pr((c.of||[]).filter(x=>speciesSecretMet(s,p,x)).length,(c.of||[]).length);
+      case 'enemyHomes': return pr(s.players.filter(o=>o.i!==p&&hs.includes(o.home)).length,n);
       case 'stat': return pr((P.stats||{})[c.s]||0,n); case 'walkerPlanets': return pr(new Set(mine('walker').filter(u=>u.pl).map(u=>u.pl)).size,n); } }
   return null; }
 function secretMet(s,p,id){ const P=s.players[p]; const own=ownedPlanets(s,p);
@@ -2941,8 +2943,10 @@ function secretMet(s,p,id){ const P=s.players[p]; const own=ownedPlanets(s,p);
     case 'dualfront': return new Set(own.map(x=>x.hex)).size>=6;
     case 'mogul': return own.reduce((a,x)=>a+planetRes(s,x.id),0)>=12;
   } return false; }
-function speciesSecretMet(s,p,c){ const P=s.players[p]; const own=ownedPlanets(s,p); const mine=t=>s.units.filter(u=>u.o===p&&u.t===t); const hs=hexesWithShips(s,p); const n=c.n||0;
+function speciesSecretMet(s,p,c){ const P=s.players[p]; const own=ownedPlanets(s,p); const mine=t=>s.units.filter(u=>u.o===p&&u.t===t&&!(c.out&&u.hex===P.home)); /* out: units in your own home system don't count */ const hs=hexesWithShips(s,p); const n=c.n||0;
   switch(c.k){
+    case 'all': return (c.of||[]).every(x=>speciesSecretMet(s,p,Object.assign({out:c.out},x)));
+    case 'enemyHomes': return s.players.filter(o=>o.i!==p&&hs.includes(o.home)).length>=n;
     case 'units': return mine(c.t).length>=n;
     case 'unitsIn1': { const m={}; mine(c.t).forEach(u=>m[u.hex]=(m[u.hex]||0)+1); return Object.values(m).some(v=>v>=n); }
     case 'planets': return own.length>=n;
@@ -2972,7 +2976,7 @@ function speciesSecretMet(s,p,c){ const P=s.players[p]; const own=ownedPlanets(s
   } return false; }
 // ---- Seek a Species Secret (component action) ----
 const SEEK_COST=4;
-function speciesDeck(s,p){ const P=s.players[p]; s.decks.ss=s.decks.ss||{}; if(!s.decks.ss[P.faction]){ const all=(D.SSECRETS||[]).filter(o=>o.species===P.faction).map(o=>o.id); s.decks.ss[P.faction]=shuffle(s,all.filter(id=>!P.secrets.includes(id)&&!P.scored.includes(id))); } return s.decks.ss[P.faction]; }
+function speciesDeck(s,p){ const P=s.players[p]; s.decks.ss=s.decks.ss||{}; if(!s.decks.ss[P.faction]){ const all=(D.SSECRETS||[]).filter(o=>o.species===P.faction&&!o.retired).map(o=>o.id); s.decks.ss[P.faction]=shuffle(s,all.filter(id=>!P.secrets.includes(id)&&!P.scored.includes(id))); } return s.decks.ss[P.faction]; }
 function seekBlocked(s,p){ const P=s.players[p]; if(P.secrets.some(id=>SEC[id]&&SEC[id].species)) return 'You already hold an unscored species secret';
   if(!speciesDeck(s,p).length) return 'No species secrets left'; if(avail(s,p,'inf')<SEEK_COST) return `Needs ${SEEK_COST} influence`; return null; }
 function seekSecret(s,p){ const err=seekBlocked(s,p); if(err) return err; pay(s,p,SEEK_COST,'inf'); const id=speciesDeck(s,p).pop(); s.players[p].secrets.push(id);
@@ -3939,7 +3943,10 @@ function evalTarget(s,p,k){
   if(ST.ark&&foe>0&&movers.some(u=>u.t==='flagship')&&myE<foe*2.2) return null;
   // ground capacity available among movers' origins
   let ground=0; const byO={}; for(const u of movers){ byO[u.hex]=(byO[u.hex]||0)+(E.stat(s,p,u.t).cap||0); }
-  for(const o in byO){ const g=s.units.filter(u=>u.o===p&&u.hex===o&&E.isGround(s,u)&&(!u.pl||s.planets[u.pl].owner===p)).length; ground+=Math.min(byO[o], Math.max(0,g-(o===P.home?1:0))); }
+  for(const o in byO){ // same rule as planMove: garrisons stay (1 troop per owned planet, 2 at home), so only the spares can sail
+    const gs=s.units.filter(u=>u.o===p&&u.hex===o&&E.isGround(s,u)&&(!u.pl||s.planets[u.pl].owner===p)); const kept={}; let spare=0;
+    for(const g of gs){ if(g.pl){ const lim=(g.hex===P.home?2:1); kept[g.pl]=(kept[g.pl]||0)+1; if(kept[g.pl]<=lim) continue; } spare++; }
+    ground+=Math.min(byO[o], spare); }
   ground += E.groundInSpace(s,p,k).length;
   let pv=0; let need=0;
   if(h.charted){ for(const pid of h.planets){ const pl=s.planets[pid]; if(pl.owner===p) continue; const d=groundDefAt(s,p,pid); need+=d?Math.ceil(d*1.6/groundEdge(s,p,pid))+1:1; pv+=planetValue(s,p,pid)*(d?0.8:1); } }
@@ -3956,7 +3963,7 @@ function evalTarget(s,p,k){
   if(!cq){ const P=s.players[p]; const lead=s.players.filter(o=>o.i!==p&&!(E.isAlly&&E.isAlly(s,p,o.i))).sort((a,b)=>b.vp-a.vp)[0];
     if(lead&&lead.vp>=s.cfg.vpGoal-3&&lead.vp>P.vp){ // the race is nearly over and someone else is winning it
       const theirs=h.planets.filter(pid=>s.planets[pid].owner===lead.i).length; const theirShips=s.units.some(u=>u.o===lead.i&&u.hex===k&&!u.pl);
-      if(theirs||theirShips) score += (canTake?3:1.5)+theirs*1.5+(h.kind==='throne'?4:0); } }
+      if((theirs&&canTake)||(theirShips&&foe>0)) score += (canTake?3:1.5)+(canTake?theirs*1.5:0)+(h.kind==='throne'?4:0); } } // only when the move can actually take something or fight
   // Look one move ahead: after this fight, can a neighbour (often the one we just hit) wipe out what we leave here?
   if(cq){ const left=Math.max(0, myE-foe*0.7); const back=counterThreat(s,p,k);
     if(back>0){ const keeps=canTake&&h.planets.some(pid=>s.planets[pid].homeOf!=null&&s.planets[pid].homeOf!==p&&s.planets[pid].owner!==p); // a capital worth the risk
@@ -4111,7 +4118,7 @@ function turn(s){
   // unknown — avoid infinite loop
   s.await={p,kind:'done'};
 }
-const api={choose,turn,bestTarget,planMove,planInvade,planProduce};
+const api={choose,turn,bestTarget,planMove,planInvade,planProduce,evalTarget};
 E.setAI(api);
 return api;
 })();
@@ -5023,7 +5030,7 @@ const CODEX = [
 {id:'key', title:'Icon key', body:'__KEY__'},
 {id:'units', title:'Units', body:'__UNITS__'},
 {id:'factions', title:'The Sixteen Species', body:'__FACTIONS__'},
-{id:'species', title:'How Species Shape Play', body:`<p>Every species changes the rules for itself in six ways:</p><ul><li><b>Two abilities</b>: always on.</li><li><b>A weakness</b>: always on, and it shapes how you should play.</li><li><b>A species tech kit</b>: four technologies only that species can research, plus two <b>signature unit upgrades</b> that replace a generic Mk II. Each species is also <b>locked out</b> of 2–3 shared techs that don't fit its nature (🔒 on your Empire screen).</li><li><b>Species secret objectives</b>: three per species, worth <b>2 VP</b> each. Use your action and spend 4 influence to <b>Seek a Species Secret</b>. You may hold one unscored species secret at a time, and it counts as your one secret for that Status Phase when you score it.</li><li><b>A flagship</b>: a unique capital ship with its own effect.</li><li><b>A Legacy power</b>: once per game, unlocked at 3 VP, used as your action. Timing it well often decides the game.</li></ul><p>Read your rivals' dossiers too. Knowing that the Cinder Legion can never retreat, or that the Ny'thal ignore your Bulwarks, is half the battle.</p>`},
+{id:'species', title:'How Species Shape Play', body:`<p>Every species changes the rules for itself in six ways:</p><ul><li><b>Two abilities</b>: always on.</li><li><b>A weakness</b>: always on, and it shapes how you should play.</li><li><b>A species tech kit</b>: four technologies only that species can research, plus two <b>signature unit upgrades</b> that replace a generic Mk II. Each species is also <b>locked out</b> of 2–3 shared techs that don't fit its nature (🔒 on your Empire screen).</li><li><b>Species secret objectives</b>: three per species, worth <b>2 VP</b> each, and no two species share one. Use your action and spend 4 influence to <b>Seek a Species Secret</b>. You may hold one unscored species secret at a time, and it counts as your one secret for that Status Phase when you score it.</li><li><b>A flagship</b>: a unique capital ship with its own effect.</li><li><b>A Legacy power</b>: once per game, unlocked at 3 VP, used as your action. Timing it well often decides the game.</li></ul><p>Read your rivals' dossiers too. Knowing that the Cinder Legion can never retreat, or that the Ny'thal ignore your Bulwarks, is half the battle.</p>`},
 {id:'techlist', title:'Technology List', body:'__TECHS__'},
 {id:'speciestech', title:'Species Tech & Secrets', body:'__SPTECH__'},
 {id:'objlist', title:'Objectives', body:'__OBJS__'},
@@ -5217,11 +5224,11 @@ const stars=n=>'<span class="gold">'+'★'.repeat(n)+'</span><span class="dim">'
 function speciesTechHTML(f){ const mine=D.TECHS.filter(t=>t.faction===f.id&&(!t.v2||rulesNow()==='v2')); const lock=NT.lockedTechs(f.id);
   const req=t=>Object.keys(t.req).length?'Needs '+Object.entries(t.req).map(([c,n])=>`<span style="color:${D.COLORS[c]}">${n} ${D.COLOR_NAMES[c]}</span>`).join(', '):'No prerequisites';
   const row=t=>`<div class="card" style="margin-bottom:6px;border-left:3px solid ${D.COLORS[t.c]}"><div class="row"><b class="grow">${esc(t.name)}${t.unit?' ◆':''}</b><span class="tiny" style="color:${D.COLORS[t.c]}">${D.COLOR_NAMES[t.c]}</span></div><div class="small dim">${esc(t.desc)}</div><div class="tiny dim">${req(t)}${t.replaces?' · replaces '+esc(NT.TECH[t.replaces].name):''}</div></div>`;
-  const secs=(D.SSECRETS||[]).filter(o=>o.species===f.id);
+  const secs=(D.SSECRETS||[]).filter(o=>o.species===f.id&&!o.retired);
   return `<div class="disp tiny gold">SPECIES TECHNOLOGIES (${mine.filter(t=>!t.unit).length})</div>${mine.filter(t=>!t.unit).map(row).join('')}
     <div class="disp tiny gold" style="margin-top:8px">SIGNATURE UNIT UPGRADES ◆</div>${mine.filter(t=>t.unit).map(row).join('')}
     <div class="disp tiny" style="margin-top:8px;color:#ff8a80">🔒 CAN NEVER RESEARCH</div><div class="small dim" style="margin-bottom:8px">${[...lock].map(id=>esc(NT.TECH[id].name)+(TECHS_REPL(f.id,id)?' (has its own version)':'')).join(' · ')}</div>
-    <div class="disp tiny" style="color:#c28bff">✦ SPECIES SECRET OBJECTIVES · 2 VP EACH</div><div class="tiny dim" style="margin-bottom:4px">Use your action and ${NT.SEEK_COST} influence to draw one. You may hold one unscored at a time.</div>
+    <div class="disp tiny" style="color:#c28bff">✦ SPECIES SECRET OBJECTIVES · 2 VP EACH</div><div class="tiny dim" style="margin-bottom:4px">Three of their own, shared with no other species. Use your action and ${NT.SEEK_COST} influence to draw one. You may hold one unscored at a time.</div>
     ${secs.map(o=>`<div class="objc" style="border-color:#c28bff"><b>${esc(o.name)}</b><div class="small dim">${esc(o.text)}</div></div>`).join('')}`; }
 function TECHS_REPL(fid,id){ return D.TECHS.some(t=>t.faction===fid&&t.replaces===id); }
 function ftechOf(f){ return D.TECHS.find(t=>t.id===f.ftech); }
@@ -5895,7 +5902,11 @@ function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[
   const ids=moveIds(p,k); const err=NT.validateMove(s,p,k,ids); G.lastErr=err||'';
   const strand=err?{}:NT.strandedBy(s,p,ids); const sk=Object.keys(strand);
   const warn=sk.length?`<div class="small" style="color:#ffb86b;margin:6px 0">⚠ ${sk.map(h=>`${strand[h]} Interceptor/Troop unit${strand[h]>1?'s':''} left in ${esc(NT.hexLabel(s,h))} will have no carrier space and be lost.`).join(' ')} Take them along (add carriers or cargo above) to keep them.</div>`:'';
-  html+=`${warn}<div class="err">${esc(G.lastErr)}</div>`;
+  // claiming planets needs ground forces: say so when none are coming and none are already in orbit
+  const tgtPl=(s.hexes[k].charted?s.hexes[k].planets:[]).filter(pid=>s.planets[pid].owner!==p);
+  const groundSel=ids.filter(id=>{ const u=s.units.find(x=>x.id===id); return u&&NT.isGround(s,u); }).length+NT.groundInSpace(s,p,k).length;
+  const noTroops=(!err&&tgtPl.length&&!groundSel)?`<div class="small" style="color:#ffb86b;margin:6px 0">⚠ No Troops or Walkers are coming. Your ships can take the space, but nobody can land on ${tgtPl.map(pid=>esc(s.planets[pid].name)).join(' / ')}. ${Object.keys(om).some(o=>Object.keys(om[o].cargo).some(c=>c==='troop'||c==='walker'))?'Add Troops with the + buttons above.':'None of the ships that can reach here have Troops nearby. (Troops in a system you already activated this round cannot move again.)'}</div>`:'';
+  html+=`${warn}${noTroops}<div class="err">${esc(G.lastErr)}</div>`;
   return {html,err,n:ids.length}; }
 function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const gr=NT.groundInSpace(s,p,k); const tot={}; gr.forEach(u=>tot[u.t]=(tot[u.t]||0)+1);
   const planets=NT.landablePlanets(s,p,k);
@@ -5939,7 +5950,7 @@ function bindSheet(){ const b=$('#sheetBody'); const s=G.s;
     if(a==='pass'){ const m=modal(`<p class="prompt">Pass for the rest of this round?</p><div class="row"><button class="btn ghost grow" data-close>No</button><button class="btn red grow" id="pgo">Pass</button></div>`); m.querySelector('#pgo').onclick=()=>{ m.remove(); send({type:'pass'}); }; }
     if(a==='cards'){ G.tab='cards'; renderTabs(); renderPage(); }
     if(a==='trade') tradeDialog();
-    if(a==='seek'){ const m=modal(`<div class="disp small" style="color:#c28bff">SPECIES SECRET · 2 VP</div><h3>Seek a Species Secret?</h3><p class="small">Spend <b>${NT.SEEK_COST} influence</b> (exhausting planets or trade goods) to draw one of your species' secret objectives. It stays hidden from other players.</p><p class="small dim">This uses your action for the turn.</p><div class="row"><button class="btn ghost grow" data-close>Not now</button><button class="btn grow" style="border-color:#c28bff" id="sgo">Seek</button></div>`); m.querySelector('#sgo').onclick=()=>{ m.remove(); send({type:'seek'}); }; }
+    if(a==='seek'){ const m=modal(`<div class="disp small" style="color:#c28bff">SPECIES SECRET · 2 VP</div><h3>Seek a Species Secret?</h3><p class="small">Spend <b>${NT.SEEK_COST} influence</b> (exhausting planets or trade goods) to draw one of your species' own secret objectives (no other species has them). It stays hidden from other players.</p><p class="small dim">This uses your action for the turn.</p><div class="row"><button class="btn ghost grow" data-close>Not now</button><button class="btn grow" style="border-color:#c28bff" id="sgo">Seek</button></div>`); m.querySelector('#sgo').onclick=()=>{ m.remove(); send({type:'seek'}); }; }
     if(a==='legacy'){ const f=NT.FAC[s.players[p].faction]; const m=modal(`<div class="disp gold small">LEGACY · ONCE PER GAME</div><h3>${esc(f.legacy)}</h3><p>${esc(f.legacyDesc)}</p><p class="small dim">This uses your action for the turn.</p><div class="row"><button class="btn ghost grow" data-close>Not yet</button><button class="btn gold grow" id="lgo">Unleash</button></div>`); m.querySelector('#lgo').onclick=()=>{ m.remove(); send({type:'legacy'}); }; }
     if(a==='moveNone'){ const hasLand=NT.shipsOf(G.s,p,G.s.await.hex||'').length; const m=modal(`<h3 style="margin:0 0 6px">Move nothing?</h3><p class="small dim">No ships will move into this system. ${hasLand?'You go straight on to landing troops and building.':'You go straight on to building here, if you can.'}</p><div class="row" style="gap:8px;margin-top:10px"><button class="btn gold grow" data-close>Go back</button><button class="btn red grow" id="mnOk">Move nothing</button></div>`); m.querySelector('#mnOk').onclick=()=>{ m.remove(); send({type:'move',ids:[]}); }; }
     if(a==='moveGo'){ G.mvHex=null; send({type:'move',ids:moveIds(p)}); }
