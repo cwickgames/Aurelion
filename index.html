@@ -422,7 +422,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.72 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.73 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -5696,7 +5696,7 @@ const TEL=(function(){
     if(a&&a.rt){ r=await fetch('https://securetoken.googleapis.com/v1/token?key='+KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.rt)});
       if(r.ok){ const j=await r.json(); a={id:j.id_token,rt:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000}; localStorage.setItem('nt_fb',JSON.stringify(a)); return a.id; } }
     r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});
-    if(!r.ok) throw new Error('auth '+r.status); const j=await r.json(); a={id:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn||3600)*1000}; try{ localStorage.setItem('nt_fb',JSON.stringify(a)); }catch(e){} return a.id; }
+    if(!r.ok){ let t=''; try{ t=(await r.json()).error.message; }catch(e){} throw new Error('Sign-in failed ('+r.status+') '+t); } const j=await r.json(); a={id:j.idToken,rt:j.refreshToken,exp:Date.now()+(+j.expiresIn||3600)*1000}; try{ localStorage.setItem('nt_fb',JSON.stringify(a)); }catch(e){} return a.id; }
   async function pack(obj){ const txt=JSON.stringify(obj);
     try{ if(typeof CompressionStream!=='undefined'){ const cs=new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip')); const buf=new Uint8Array(await new Response(cs).arrayBuffer()); let b=''; for(let i=0;i<buf.length;i+=0x8000) b+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000)); return 'gz:'+btoa(b); } }catch(e){}
     return 'js:'+txt; }
@@ -5704,7 +5704,7 @@ const TEL=(function(){
     return {v:{stringValue:(document.title+' '+((document.querySelector('#title .tiny')||{}).textContent||'')).slice(0,120)},when:{timestampValue:new Date().toISOString()},mode:{stringValue:(G.mode||'local')+(NT.CQ&&NT.CQ(s)?'/conquest':'')},
       rules:{stringValue:(s.cfg&&s.cfg.rules)||'v1'},goal:{integerValue:String((s.cfg&&s.cfg.vpGoal)||10)},round:{integerValue:String(s.round||0)},winner:{stringValue:w!=null?s.players[w].faction+(s.players[w].ai?' (AI)':' (human)'):''},
       players:{arrayValue:{values:s.players.map(P=>({mapValue:{fields:{f:{stringValue:P.faction},ai:{booleanValue:!!P.ai},vp:{integerValue:String(P.vp||0)}}}}))}}}; }
-  async function send(fields){ const t=await token(); const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(!r.ok) throw new Error('save '+r.status); }
+  async function send(fields){ const t=await token(); const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(!r.ok){ let t=''; try{ t=(await r.json()).error.message; }catch(e){} throw new Error('Save failed ('+r.status+') '+t); } }
   function queue(){ try{ return JSON.parse(localStorage.getItem('nt_telq')||'[]'); }catch(e){ return []; } }
   function setQ(q){ try{ localStorage.setItem('nt_telq',JSON.stringify(q.slice(-5))); }catch(e){} }
   async function flush(){ if(!on()||!navigator.onLine) return; const q=queue(); if(!q.length) return; const left=[]; for(const f of q){ try{ await send(f); }catch(e){ left.push(f); } } setQ(left); }
@@ -5713,7 +5713,8 @@ const TEL=(function(){
       const fields=record(); fields.file={stringValue:await pack({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s})};
       try{ await send(fields); }catch(e){ const q=queue(); q.push(fields); setQ(q); } }catch(e){} }
   setTimeout(()=>flush().catch(()=>{}),8000);
-  return {gameOver,flush};
+  async function test(){ try{ await send({v:{stringValue:'upload test'},when:{timestampValue:new Date().toISOString()},mode:{stringValue:'test'},file:{stringValue:'test'}}); return 'Upload works ✓'; }catch(e){ return 'Upload failed: '+(e&&e.message||e); } }
+  return {gameOver,flush,test};
 })();
 window.NT_TEL=TEL;
 function victory(p){ const s=G.s; const P=s.players[p]; const f=NT.FAC[P.faction]; setTimeout(()=>TEL.gameOver(),1500);
@@ -6160,7 +6161,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
       <div class="row wrap" style="margin-top:6px">${o.mand.map(m=>`<div class="mandcard ${o.usedMand.includes(m)?'used':''}">${ART.mandateArt(NT.MAN[m],36)}${NT.MAN[m].name}</div>`).join('')}</div></div>`).join('')
       + `<div class="disp small gold">LAWS IN FORCE</div>${s.laws.length?s.laws.map(l=>`<div class="objc"><b>${NT.EDI[l].name}</b><div class="small dim">${NT.EDI[l].forT}</div></div>`).join(''):'<p class="small dim">None yet. The Council convenes after Aurelion falls.</p>'}
       <div class="disp small gold">MANDATES</div><div class="row wrap">${D.MANDATES.filter(m=>s.mandates[m.id]).map(m=>{ const st=s.mandates[m.id]; return `<div class="mandcard ${st.used?'used':''}">${ART.mandateArt(m,40)}<b>${m.name}</b><span class="dim">${st.owner!==null?esc(NT.pname(s,st.owner)):st.bonus?'+'+st.bonus+' TG':'—'}</span></div>`; }).join('')}</div>
-      <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small" style="margin-bottom:6px"><input type="checkbox" id="setShare" ${G.settings.share!==false?'checked':''}> Share finished games anonymously to help improve the AI</label><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label><div class="row small" style="gap:6px;margin-top:6px"><span>AI turn speed</span>${[['calm','Calm'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${aiPace()===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
+      <div class="disp small gold" style="margin-top:10px">SETTINGS</div><label class="row small" style="margin-bottom:6px"><input type="checkbox" id="setShare" ${G.settings.share!==false?'checked':''}> Share finished games anonymously to help improve the AI <button class="btn sm ghost" id="testShare" style="padding:2px 8px;margin-left:4px">Test upload</button></label><label class="row small"><input type="checkbox" id="setAIB" ${G.settings.aiBattles?'checked':''}> Show battles between other rulers</label><div class="row small" style="gap:6px;margin-top:6px"><span>AI turn speed</span>${[['calm','Calm'],['normal','Normal'],['fast','Fast']].map(([v,l])=>`<button class="chip ${aiPace()===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Turn alerts (online): ${[['on','Sound & buzz'],['off','Off']].map(([v,l])=>`<button class="chip ${(G.settings.alerts||'on')===v?'on':''}" data-alerts="${v}">${l}</button>`).join('')}</div>
       <div class="row small wrap" style="margin-top:6px;gap:6px">Map look: ${[['vivid','Vivid'],['soft','Soft Galaxy'],['deep','Deep Space'],['slate','Midnight Slate'],['dusk','Dusk']].map(([v,l])=>`<button class="chip ${(G.settings.look||'vivid')===v?'on':''}" data-look="${v}">${l}</button>`).join('')}</div>
       <div class="row small" style="margin-top:6px;gap:6px">Planets on map: ${[['art','Painted art'],['3d','3D globes']].map(([v,l])=>`<button class="chip ${(G.settings.planets||'art')===v?'on':''}" data-plsty="${v}">${l}</button>`).join('')}</div>
@@ -6182,6 +6183,7 @@ function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'
   pg.querySelector('#pgClose').onclick=()=>{ G.tab='map'; pg.dataset.tab=''; renderTabs(); };
   pg.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{ G.tab='map'; renderTabs(); send({type:'card',id:b.dataset.play}); });
   pg.querySelectorAll('[data-pace]').forEach(b=>b.onclick=()=>{ G.settings.aiPace=b.dataset.pace; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} renderPage(); });
+  const tsh=pg.querySelector('#testShare'); if(tsh) tsh.onclick=async e=>{ e.preventDefault(); e.stopPropagation(); tsh.disabled=true; tsh.textContent='Testing…'; const m=await TEL.test(); tsh.disabled=false; tsh.textContent='Test upload'; modal(`<h3 style="margin:0 0 8px">Game sharing</h3><p>${esc(m)}</p><button class="btn gold" data-close style="width:100%">Close</button>`); };
   const ssh=pg.querySelector('#setShare'); if(ssh) ssh.onchange=()=>{ G.settings.share=ssh.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const sa=pg.querySelector('#setAIB'); if(sa) sa.onchange=()=>{ G.settings.aiBattles=sa.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} };
   const spc=pg.querySelector('#setPC'); if(spc) spc.onchange=()=>{ G.settings.pcLayout=spc.checked; try{localStorage.setItem('nt_settings',JSON.stringify(G.settings));}catch(e){} PC.apply(); };
