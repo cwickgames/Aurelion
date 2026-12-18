@@ -422,7 +422,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.81 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.82 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -5732,7 +5732,7 @@ function battleView0(e){ return new Promise(res=>{ const s=G.s; const pl=e.pl?s.
   m.querySelector('#bskip').onclick=()=>{ skip=true; }; m.querySelector('#bok').onclick=done;
   // pacing: every die tumbles, then lands one after another; hits and losses appear only after a side's dice have settled
   // a side's dice all tumble together, then land one after another (big fleets land faster so a battle never drags)
-  const SPD={dramatic:{tumble:650,land:300,max:2600,side:500,dead:550,round:1100},normal:{tumble:280,land:120,max:1200,side:220,dead:250,round:600},fast:{tumble:0,land:0,max:0,side:0,dead:0,round:200}}[G.settings.dice||'dramatic'];
+  const SPDS={dramatic:{tumble:650,land:300,max:2600,side:500,dead:550,round:1100},normal:{tumble:280,land:120,max:1200,side:220,dead:250,round:600},fast:{tumble:0,land:0,max:0,side:0,dead:0,round:200}}; const SPD=SPDS[G.settings.dice]||SPDS.dramatic;
   const pause=ms=>skip||!ms?Promise.resolve():wait(ms);
   const rollSide=async(spans,rolls)=>{ if(!rolls.length) return; let live=true;
     if(!skip&&SPD.tumble){ spans.forEach(sp=>{ sp.classList.remove('pending'); sp.classList.add('tumbling'); }); (async()=>{ while(live&&!skip){ spans.forEach((sp,k)=>{ if(sp.classList.contains('tumbling')) sp.innerHTML=ART.die(1+Math.floor(Math.random()*10),false,rolls[k].need); }); await wait(70); } })(); await pause(SPD.tumble); }
@@ -5756,7 +5756,7 @@ function battleView0(e){ return new Promise(res=>{ const s=G.s; const pl=e.pl?s.
 
 // Bulwark volleys get their own short dice reveal so they are hard to miss
 function volleyView(title,sub,rows,note){ return new Promise(res=>{ const s=G.s; let skip=false;
-  const SPD={dramatic:{tumble:600,land:280,max:2200,end:500},normal:{tumble:260,land:110,max:1000,end:250},fast:{tumble:0,land:0,max:0,end:0}}[G.settings.dice||'dramatic'];
+  const SPDS={dramatic:{tumble:600,land:280,max:2200,end:500},normal:{tumble:260,land:110,max:1000,end:250},fast:{tumble:0,land:0,max:0,end:0}}; const SPD=SPDS[G.settings.dice]||SPDS.dramatic;
   const pause=ms=>skip||!ms?Promise.resolve():wait(ms);
   const m=modal(`<div class="disp small" style="text-align:center;color:#9fd4ff">${title}</div><h3 style="text-align:center;margin:4px 0 10px">${esc(sub)}</h3><div id="vrows"></div>
     <div class="tiny dim" style="margin:6px 0">${note||'Bulwarks fire at enemy ships entering their system (and nearby systems with long-range upgrades), and at troops landing on their planet.'}</div><div class="row"><button class="btn ghost grow" id="vskip">Skip</button><button class="btn gold grow" id="vok" disabled>Continue</button></div>`);
@@ -5792,7 +5792,10 @@ const TEL=(function(){
     return {v:{stringValue:(document.title+' '+((document.querySelector('#title .tiny')||{}).textContent||'')).slice(0,120)},when:{timestampValue:new Date().toISOString()},mode:{stringValue:(G.mode||'local')+(NT.CQ&&NT.CQ(s)?'/conquest':'')},
       rules:{stringValue:(s.cfg&&s.cfg.rules)||'v1'},goal:{integerValue:String((s.cfg&&s.cfg.vpGoal)||10)},round:{integerValue:String(s.round||0)},winner:{stringValue:w!=null?s.players[w].faction+(s.players[w].ai?' (AI)':' (human)'):''},
       players:{arrayValue:{values:s.players.map(P=>({mapValue:{fields:{f:{stringValue:P.faction},ai:{booleanValue:!!P.ai},vp:{integerValue:String(P.vp||0)}}}}))}}}; }
-  async function send(fields){ const t=await token(); const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(!r.ok){ let t=''; try{ t=(await r.json()).error.message; }catch(e){} throw new Error('Save failed ('+r.status+') '+t); } }
+  async function send(fields){ const t=await token(); const id=fields.gid&&fields.gid.stringValue; if(id){ fields=Object.assign({},fields); delete fields.gid; } const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJ}/databases/(default)/documents/games`+(id?'?documentId='+encodeURIComponent(id):''),{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({fields})}); if(r.status===409) return; if(!r.ok){ let t=''; try{ t=(await r.json()).error.message; }catch(e){} throw new Error('Save failed ('+r.status+') '+t); } }
+  function gameKey(s){ try{ const pl=Object.values(s.planets).slice(0,6).map(p=>p.seed).join('.'); const k=pl+'|'+s.players.map(P=>P.faction+(P.ai?'a':'h')).join(',')+'|'+s.winner+'|'+s.round; let h=2166136261; for(let i=0;i<k.length;i++){ h^=k.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return 'g'+h.toString(36)+k.length.toString(36); }catch(e){ return null; } }
+  function sentHas(k){ try{ return JSON.parse(localStorage.getItem('nt_telsent')||'[]').includes(k); }catch(e){ return false; } }
+  function sentAdd(k){ try{ const a=JSON.parse(localStorage.getItem('nt_telsent')||'[]'); a.push(k); localStorage.setItem('nt_telsent',JSON.stringify(a.slice(-40))); }catch(e){} }
   function queue(){ try{ return JSON.parse(localStorage.getItem('nt_telq')||'[]'); }catch(e){ return []; } }
   function setQ(q){ try{ localStorage.setItem('nt_telq',JSON.stringify(q.slice(-5))); }catch(e){} }
   let busy=false;
@@ -5800,10 +5803,10 @@ const TEL=(function(){
       for(const f of q){ try{ await send(f); sent.add(f.when&&f.when.timestampValue); }catch(e){} }
       setQ(queue().filter(f=>!sent.has(f.when&&f.when.timestampValue))); } finally{ busy=false; } }
   function warm(){ if(on()) token().catch(()=>{}); } // sign in while the game is played, so the end-of-game upload is one quick request
-  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host') return; if(!s.players.some(P=>!P.ai)) return; if(s._shared) return;
+  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host') return; if(!s.players.some(P=>!P.ai)) return; if(s._shared) return; const gid=gameKey(s); if(gid&&sentHas(gid)) return;
       const id=(s.cfg&&s.cfg.seed||s.rng)+':'+s.round+':'+s.players.map(P=>P.vp).join('.'); if(G._telSent===id) return; G._telSent=id;
       const fields=record(); fields.file={stringValue:await pack({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s})};
-      s._shared=true; const q=queue(); q.push(fields); setQ(q); // saved on the device first, so closing the app mid-upload loses nothing
+      s._shared=true; if(gid){ fields.gid={stringValue:gid}; sentAdd(gid); } const q=queue(); q.push(fields); setQ(q); // saved on the device first, so closing the app mid-upload loses nothing
       await flush(); }catch(e){} }
   setTimeout(()=>flush().catch(()=>{}),8000);
   async function test(){ try{ await send({v:{stringValue:'upload test'},when:{timestampValue:new Date().toISOString()},mode:{stringValue:'test'},file:{stringValue:'test'}}); return 'Upload works ✓'; }catch(e){ return 'Upload failed: '+(e&&e.message||e); } }
