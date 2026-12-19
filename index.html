@@ -422,7 +422,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
     <button class="btn" id="btnJoin">Join Game</button>
     <button class="btn ghost" id="btnTutorial">▶ How to Play</button>
     <button class="btn ghost" id="btnCodex">Codex &amp; Rules</button>
-    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.82 <span id="v3d"></span></div>
+    <div class="tiny dim" style="text-align:center;margin-top:6px">An original strategy game · v2.7.83 <span id="v3d"></span></div>
   </div>
 </div>
 <div id="setup" class="scr"><div class="top"><button class="btn sm ghost" data-back>‹</button><h2>New Game</h2></div><div class="body" id="setupBody"></div>
@@ -3914,7 +3914,7 @@ function choose(s,pd){
 // inv: how eagerly we invade (ground) · mand: extra weight on favourite mandates · troops: how many troops to keep building
 const STYLE={
   solari:{agg:0.9, mand:{herald:1.2,crown:0.8}},
-  vrex:{agg:1.15, troops:1},
+  vrex:{agg:1.15, troops:1, capAware:true},
   kethari:{agg:1.15, mand:{foundry:0.6,foundryx:0.6}},
   nythal:{agg:1.0, mand:{vanguard:0.6,vanguardx:0.6}},
   orrin:{agg:0.85, mand:{cartel:1.5,accord:0.8,accordx:0.8}},
@@ -3928,7 +3928,7 @@ const STYLE={
   tzarkhet:{agg:1.2, inv:1.1, mand:{muster:1.2,musterx:1.2}},
   hesperine:{agg:0.85, mand:{insight:1.8,dominion:0.8,crown:0.8}},
   brontar:{agg:1.05, inv:1.2},
-  nhalvesh:{agg:1.1},
+  nhalvesh:{agg:1.1, capAware:true},
   ravvik:{agg:1.25, inv:1.4, troops:2, mand:{muster:0.8,musterx:0.8}},
   zhal:{agg:1.2, safe:1.15},
   myrr:{agg:1.0, ark:true},
@@ -4130,6 +4130,11 @@ function planMove(s,p,k){
   }
   let err=E.validateMove(s,p,k,ids);
   if(!err) return ids;
+  if(style(s,p).capAware&&/capacity/i.test(err)){ // too many Interceptors would be left behind: trade Troops for Interceptors one at a time, keeping as many Troops aboard as fit
+    const tr=ids.slice(); const inSet=new Set(tr); const origins2=[...new Set(chosen.map(u=>u.hex))];
+    const spareF=s.units.filter(u=>u.o===p&&origins2.includes(u.hex)&&!u.pl&&E.isFighter(s,u)&&!inSet.has(u.id));
+    for(let g=0;g<16;g++){ const gi=tr.map(id=>s.units.find(u=>u.id===id)).map((u,i)=>[u,i]).filter(([u])=>u&&E.isGround(s,u)).pop(); if(!gi) break;
+      tr.splice(gi[1],1); const f=spareF.shift(); if(f) tr.push(f.id); if(!E.validateMove(s,p,k,tr)) return tr; } }
   // fallback: ships only
   const shipsOnly=chosen.map(u=>u.id); if(!E.validateMove(s,p,k,shipsOnly)) return shipsOnly;
   return [];
@@ -4148,6 +4153,7 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0; 
   let reserve=(P.mand.includes('archive')&&!P.usedMand.includes('archive')?6:0);
   if(W.spendSave>0&&!(E.CQ&&E.CQ(s))){ const OB=E.D.OBJ1.concat(E.D.OBJ2); const av=E.avail(s,p,'res'); // keep enough unspent to score a 'spend resources' objective this status phase
     for(const x of s.objectives){ if(x.by.includes(p)) continue; const d=OB.find(z=>z.id===x.id); if(d&&d.spend&&d.spend.res&&av>=d.spend.res){ reserve=Math.max(reserve,d.spend.res); } } }
+  if(style(s,p).saveTG&&!(E.CQ&&E.CQ(s))&&s.objectives.some(x=>x.id==='treasury'&&!x.by.includes(p))) reserve=Math.max(reserve,Math.min(P.tg,5)); // no trading means few trade goods: keep them for Open the Treasury
   const budget=Math.max(0,E.avail(s,p,'res') - reserve);
   const fighterRoom=()=>{ // Interceptors only leave on a Carrier (unless they can fly solo): don't build more than this system's carriers can lift
     const st=E.stat(s,p,'interceptor'); if(!st||(st.move||0)>0) return 1e9;
@@ -4168,6 +4174,8 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0; 
   const capNow=myShips.reduce((a,u)=>a+(E.stat(s,p,u.t).cap||0),0);
   const groundAll=s.units.filter(u=>u.o===p&&E.isGround(s,u)).length;
   if(cnt('carrier')<W.carMin || (capNow<Math.min(12,groundAll*0.6) && cnt('carrier')<6)) tryAdd('carrier',1);
+  if(style(s,p).capAware){ const fN=s.units.filter(u=>u.o===p&&E.isFighter(s,u)&&!u.pl).length; const fly=(E.stat(s,p,'interceptor').move||0)>0; // Interceptors ride in the same holds as Troops: room for both, or the Troops never leave
+    const need=(fly?0:fN)+Math.min(8,groundAll); for(let g=0;g<2&&capNow+(items.carrier||0)*(E.stat(s,p,'carrier').cap||0)<need;g++){ if(!tryAdd('carrier',1)) break; } }
   // a fleet with almost no warships gets one first
   const warN=myShips.filter(u=>!E.isFighter(s,u)&&u.t!=='carrier'&&u.t!=='dropship').length;
   if(warN<2){ const wbest=['dread','cruiser','escort'].map(x=>[x,E.stat(s,p,x)]).sort((a,b)=>(b[1].dice||1)*(11-b[1].combat)*(b[1].sustain?1.7:1)*(b[1].per||1)/b[1].cost-(a[1].dice||1)*(11-a[1].combat)*(a[1].sustain?1.7:1)*(a[1].per||1)/a[1].cost)[0][0]; tryAdd(wbest,E.stat(s,p,wbest).per||1); }
@@ -4181,7 +4189,8 @@ function planProduce(s,p,k){ const P=s.players[p]; const items={}; let guard=0; 
   const shipTot=Math.max(1,myShips.filter(u=>!E.isFighter(s,u)).length);
   const share=t=>myShips.filter(u=>u.t===t).length/(E.stat(s,p,t).fighter?Math.max(2,shipTot*2):shipTot);
   const wts=ws.map(([t,v])=>[t,Math.pow(v/best,3)/(t==='interceptor'?1:(1+0.6*share(t)))]); const tot=wts.reduce((a,x)=>a+x[1],0);
-  const pick=()=>{ let r=E.rnd(s)*tot; for(const [t,w] of wts){ if((r-=w)<=0) return t; } return wts[0][0]; };
+  const atCap=t=>{ const st=E.stat(s,p,t); return !!(st&&st.limit&&cnt(t)+(items[t]||0)+(st.per||1)>st.limit); };
+  const pick=()=>{ const ww=ST.capAware?wts.filter(([t])=>!atCap(t)):wts; if(!ww.length) return wts[0][0]; const tt=ST.capAware?ww.reduce((a,x)=>a+x[1],0):tot; let r=E.rnd(s)*tt; for(const [t,w] of ww){ if((r-=w)<=0) return t; } return ww[0][0]; };
   const gType=gWorth('walker')>gWorth('troop')*1.15?'walker':'troop'; const gPer=E.stat(s,p,gType).per||1;
   const groundFull=()=>s.units.filter(u=>u.o===p&&E.isGround(s,u)).length+Object.entries(items).filter(([t])=>t==='troop'||t==='walker').reduce((a,[,n])=>a+n,0) >= capNow+8; // stranded troops win nothing
   const groundShare=W.gshare+0.08*(ST.troops||0)+(E.CQ&&E.CQ(s)?0.15+(cqx(s,p).troops&&(()=>{ const v=cqVictim(s,p); const cap=v!=null?cqCapital(s,v):null; const pl=v!=null?E.ownedPlanets(s,v):[]; return pl.some(x=>E.hexDist(s.hexes[x.hex],s.hexes[k])<=3); })()?0.12:0):0);
