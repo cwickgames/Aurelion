@@ -1708,7 +1708,8 @@ function neighbors(s,k){
 
 // ---------- LOG / EVENTS ----------
 function log(s,t,p){ s.logN=(s.logN||0)+1; s.log.push({r:s.round,t,p:(p===undefined?null:p),n:s.logN}); if(s.log.length>300) s.log.shift(); }
-function ev(s,e){ e.seq=++s.evSeq; s.events.push(e); if(s.events.length>30) s.events.shift(); }
+let EVHOOK=null; function setEvHook(f){ EVHOOK=f; }
+function ev(s,e){ e.seq=++s.evSeq; s.events.push(e); if(s.events.length>30) s.events.shift(); if(EVHOOK) try{ EVHOOK(s,e); }catch(x){} }
 const pname=(s,p)=> p===NEUTRAL?'The Wardens':(s.players[p]?s.players[p].name:'?');
 
 // ---------- SETUP ----------
@@ -3210,7 +3211,7 @@ return {D, TECH, FAC, MAN, OBJ, SEC, ACT, EDI, DISC, NEUTRAL, key, CQ, isOut, al
   stat, strandedBy, isAlly, alliesOf, allHuman, alliancesOn, isShip, isFighter, isGround, isStruct, reach, movableShips, validateMove, capacityIn, cargoIn, fleetCount, yardFighterBonus, poolLimit, holdCalc, cargoOver,
   prodCapacity, troopCap, canProduce, prodCost, validateProduce, avail, readyPlanets, ownedPlanets, nonHomePlanets, shipsOf, hexesWithShips, enemyShipOwners,
   researchable, techCost, objMet, secretMet, hexLabel, strengthOf, planetRes, invadablePlanets, groundInSpace, commValue, voteCount,
-  hasTech, moveOf, rangeFrom, isHomeless, arkRally, syncHome, worldshipAt, groundSpot, cultivateOpts, fxHas, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, legacyReady, LEGACY_VP, planetInf, voteBonus };
+  hasTech, moveOf, rangeFrom, isHomeless, arkRally, syncHome, worldshipAt, groundSpot, cultivateOpts, fxHas, payPreview, voteBonus, V2, planetPower, barracksPlanets, canPayCost, secCostText, mandatesFor, landablePlanets, objProgress, moveBlockers, secondaryBlocked, primaryWarning, activationWarning, secondaryNote, pendingKey, cardBlocked, lockedTechs, fxNum, seekBlocked, SEEK_COST, speciesSecretMet, rnd, d10, pname, unitsAt, isAI, setTrace, setEvHook, legacyReady, LEGACY_VP, planetInf, voteBonus };
 })();
 if (typeof module!=='undefined') module.exports = NT;
 
@@ -4693,7 +4694,7 @@ function moment(p,title,sub,hex,icon){ const s=G.s; const P=p!=null&&p>=0?s.play
   try{ navigator.vibrate&&localSeats().includes(p)&&navigator.vibrate(60); }catch(e){}
   const d=document.createElement('div'); d.className='moment'; d.style.setProperty('--mc',col);
   d.innerHTML=`<div class="mband"><div class="memb">${P?ART.emblem(P.faction,P.color,64):''}</div><div class="mtxt"><div class="mic">${icon||'★'}</div><div class="mt">${title}</div>${sub?`<div class="ms">${sub}</div>`:''}</div></div>`;
-  document.body.appendChild(d); d.onclick=()=>d.remove(); return new Promise(r=>setTimeout(()=>{ d.classList.add('out'); setTimeout(()=>{ d.remove(); r(); },350); },2300)); }
+  document.body.appendChild(d); d.onclick=()=>d.remove(); return new Promise(r=>{ let done=false; const fin=()=>{ if(done) return; done=true; d.remove(); r(); }; const iv=setInterval(()=>{ if(G.skip||!d.isConnected){ clearInterval(iv); fin(); } },100); setTimeout(()=>{ clearInterval(iv); d.classList.add('out'); setTimeout(fin,350); },2300); }); }
 function banner(t){ const b=document.createElement('div'); b.className='banner'; b.innerHTML=`<div>${t}</div>`; document.body.appendChild(b); setTimeout(()=>b.remove(),1700); }
 function modal(html, onClose){ const m=document.createElement('div'); m.className='modal'; m.innerHTML=`<div class="box">${html}</div>`; document.body.appendChild(m);
   const born=Date.now(); m.addEventListener('click',e=>{ const a=e.target.closest('[data-close]'); if(!a&&e.target===m&&Date.now()-born<450) return; if(a||e.target===m){ m.remove(); onClose&&onClose(); } }); return m; }
@@ -4893,7 +4894,7 @@ function newLocalGame(players,mode){
   G.s=s; G.mode=mode; G.seenSeq=0; G.viewer=null; G.evq=[]; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); try{ TEL.warm(); }catch(e){} NT.start(s); afterUpdate(); }
 
 // ---------- SAVE ----------
-function save(){ if(!G.s||G.mode==='guest'||G.mode==='cloud') return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(G.mode==='host'?{s:G.s,mode:'host',code:NET.host.code,netVer:G.netVer||0,lastAct:G.lastAct||{}}:{s:G.s,mode:G.mode})); }catch(e){} }
+function save(){ if(G.real) return; if(!G.s||G.mode==='guest'||G.mode==='cloud') return; try{ localStorage.setItem(SAVE_KEY,JSON.stringify(G.mode==='host'?{s:G.s,mode:'host',code:NET.host.code,netVer:G.netVer||0,lastAct:G.lastAct||{}}:{s:G.s,mode:G.mode})); }catch(e){} }
 function loadSave(){ let d; try{ d=JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){} if(!d) return; if(d.s&&d.s.players&&d.s.players.some(P=>!NT.FAC[P.faction])){ toast('That saved game uses species from the full version.'); return; }
   // saves from before v2.6.9 have no room code, but still remember which seats were online players
   if(d.s&&d.s.players.some(p=>p.net)&&!d.code&&d.s.phase!=='over'){ const names=d.s.players.filter(p=>p.net).map(p=>esc(p.name)).join(', ');
@@ -4940,7 +4941,7 @@ function loadLocal(d){ try{ G.s=d.s; G.mode='local';
 
 // ---------- WHO AM I ----------
 function localSeats(){ if(!G.s) return []; if(G.mode==='cloud') return G.spectator?[]:(G.cloud&&G.cloud.mySeats||[]); if(G.mode==='guest') return G.spectator?[]:[G.seat]; return G.s.players.filter(p=>!p.ai&&!p.net).map(p=>p.i); }
-function activeLocal(){ const s=G.s; if(!s||s.phase==='over') return null; const ls=localSeats();
+function activeLocal(){ const s=G.s; if(!s||s.phase==='over'||G.real) return null; const ls=localSeats();
   if(s.pending.length){ const p=s.pending[0].p; return ls.includes(p)?p:null; }
   if(s.await && ['action','move','invade','produce'].includes(s.await.kind) && ls.includes(s.await.p)) return s.await.p;
   return null; }
@@ -4986,7 +4987,7 @@ function planetPicker(o,done){ const s=G.s, p=o.p, P=s.players[p]; const val=id=
     const okb=m.querySelector('#ppOk'); okb.disabled=!ok; okb.textContent=o.vote?'Cast votes':'Pay';
     m.querySelectorAll('[data-ppl]').forEach(b=>b.onclick=()=>{ const id=b.dataset.ppl; if(sel.has(id)) sel.delete(id); else sel.add(id); draw(); }); };
   draw(); m.querySelector('#ppOk').onclick=()=>{ m.remove(); done([...sel]); }; }
-function sendNow(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toast('Not your turn'); return 'no'; }
+function sendNow(a){ if(G.real){ toast('Other players are still moving. Tap Skip to jump ahead.'); return 'replay'; } const p=activeLocal(); if(p===null&&a.type!=='trade'){ toast('Not your turn'); return 'no'; }
   const seat = a.type==='trade'? me() : p;
   if(a.type==='choose'&&G.s.pending[0]&&!a.key) a=Object.assign({},a,{key:NT.pendingKey(G.s.pending[0])});
   if(G.mode==='guest'){ guestAct(a); G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; render(); return null; }
@@ -4995,16 +4996,28 @@ function sendNow(a){ const p=activeLocal(); if(p===null&&a.type!=='trade'){ toas
   const err=NT.act(G.s,seat,a); if(err){ toast('⚠ '+esc(err)); return err; }
   { const L=G.s.log; const i=L.lastIndexOf(mark); const fresh=L.slice(i+1).filter(l=>l.p===seat&&!/takes the|activates/.test(l.t)); fresh.slice(-3).forEach(l=>toast(esc(l.t))); }
   G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; afterUpdate(); return null; }
+if(window.NT_TEST) window.NT_UI={sendNow};
 function afterUpdate(){ const s=G.s; if(!s) return; if(s.phase==='over'&&!G._telFired){ G._telFired=true; try{ TEL.gameOver(); }catch(e){} try{ LB.gameOver(); }catch(e){} } else if(s.phase!=='over') G._telFired=false;
   if(G.mode==='host'){ NET.host.broadcast(netState()); }
   save();
-  for(const e of s.events){ if(e.seq>G.seenSeq){ G.evq.push(e); G.seenSeq=e.seq; } }
+  const buf=G.evbuf; G.evbuf=[]; const bySeq=new Map(buf.map(x=>[x.e.seq,x]));
+  const top=Math.max(s.evSeq||0, ...buf.map(x=>x.e.seq));
+  for(const x of buf){ if(x.e.seq>G.seenSeq){ x.e._snap=x.snap; G.evq.push(x.e); } }
+  for(const e of s.events){ if(e.seq>G.seenSeq&&!bySeq.has(e.seq)) G.evq.push(e); }
+  G.evq.sort((a,b)=>a.seq-b.seq); G.seenSeq=Math.max(G.seenSeq,top);
   playEvents(); render(); }
 
 // ---------- EVENTS ----------
+// The engine plays every AI turn in one go, so by the time we animate them the game is already at the end.
+// Each event carries a copy of the board as it was right then, so the map shows one AI move at a time.
+G.evbuf=[];
+NT.setEvHook((s,e)=>{ const real=G.real||G.s; if(s!==real||G.mode==='guest'||G.mode==='cloud'||G.mode==='host') return; if(G.evbuf.length>300) return;
+  G.evbuf.push({e,snap:JSON.stringify(Object.assign({},s,{log:s.log.slice(-60),events:[]}))}); });
 function involvesLocal(e){ const ls=localSeats(); return ls.includes(e.a)||ls.includes(e.d)||ls.includes(e.p); }
-async function playEvents(){ if(G.playing) return; G.playing=true;
-  while(G.evq.length){ const e=G.evq.shift(); const s=G.s;
+async function playEvents(){ if(G.playing) return; G.playing=true; G.skip=false;
+  while(G.evq.length){ const e=G.evq.shift();
+    if(e._snap&&!G.skip){ if(!G.real) G.real=G.s; try{ G.s=JSON.parse(e._snap); }catch(x){} replayBar(true); render(); }
+    const s=G.s; if(G.skip&&e.type!=='win'&&e.type!=='elim') continue;
     try{
     if(e.type==='phase'){ banner({strategy:'ROUND '+e.round+' · STRATEGY',action:'ACTION PHASE',status:'STATUS PHASE',council:'GALACTIC COUNCIL'}[e.phase]); await wait(FFQ(8)?300:900*Math.max(1,PF()*0.8)); }
     else if(e.type==='activate'){ const ff=FFQ(8); G.flash={hex:e.hex,color:s.players[e.p].color,until:performance.now()+900*(ff?1:PF())}; if(!ff&&!localSeats().includes(e.p)) toast(`🎯 ${esc(NT.pname(s,e.p))} activates ${esc(NT.hexLabel(s,e.hex))}`); await wait(ff?120:380*PF()); }
@@ -5037,8 +5050,13 @@ async function playEvents(){ if(G.playing) return; G.playing=true;
     if(['capture','tech','card','mandate','seek','trade'].includes(e.type)&&!localSeats().includes(e.p)&&!FFQ(5)) await wait(320*PF());
     }catch(err){ console.error(err); }
   }
-  G.playing=false; render(); }
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  if(G.real){ G.s=G.real; G.real=null; } replayBar(false); G.playing=false; G.skip=false; render(); }
+const wait=ms=>new Promise(r=>setTimeout(r,G.skip?0:ms));
+function replayBar(on){ let el=$('#replayBar'); if(!on){ if(el) el.remove(); return; } if(el) return;
+  el=document.createElement('div'); el.id='replayBar'; el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + var(--sab,0px));z-index:45;background:#0b1130f0;border:1px solid #ffcf6a66;border-radius:14px;padding:6px 8px 6px 12px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0008';
+  el.innerHTML='<span>▶ Other players\' turns</span><button class="btn sm gold" style="padding:4px 10px">Skip ⏭</button>'; el.querySelector('button').onclick=()=>{ G.skip=true; document.querySelectorAll('.toast,.moment,.banner').forEach(t=>t.remove());
+    // finish any battle on screen too: skip its dice, then press Continue once it unlocks
+    let n=0; const t=setInterval(()=>{ ['#bskip','#vskip'].forEach(q=>{ const b=document.querySelector(q); if(b&&b.offsetParent) b.click(); }); ['#bok','#vok'].forEach(q=>{ const b=document.querySelector(q); if(b&&!b.disabled) b.click(); }); if(!G.playing||++n>40) clearInterval(t); },100); }; document.body.appendChild(el); }
 // AI pacing: Calm (default) gives each AI move time to read; Normal is the old speed; Fast skims.
 function aiPace(){ return (G.settings&&G.settings.aiPace)||'calm'; }
 function PF(){ return {calm:1.8,normal:1,fast:0.55}[aiPace()]||1.8; }       // delay multiplier
@@ -5852,7 +5870,8 @@ const LOBBIES=(function(){
 
 // title screen: live counts from the game list
 async function titleCounts(){ const el=$('#titleLive'); if(!el) return; if(!LOBBIES.ON()){ el.innerHTML=''; return; }
-  try{ const L=await LOBBIES.list(); const open=L.filter(x=>x.status==='open'), play=L.filter(x=>x.status==='playing'); const ppl=L.reduce((a,x)=>a+(x.humans||0)+(x.specs||0),0);
+  try{ const L=await LOBBIES.list(); const open=L.filter(x=>x.status==='open'), play=L.filter(x=>x.status==='playing'); let ppl=L.reduce((a,x)=>a+(x.humans||0)+(x.specs||0),0);
+    if(CLOUD_ON()){ try{ const C=await CL.open(), now=Date.now(); C.forEach(d=>{ const t=d.updated&&d.updated.seconds*1000||0; if(d.status==='lobby') open.push(d); else if(now-t<7*864e5) play.push(d); if(now-t<600000) ppl+=d.seats.filter(x=>!x.ai).length; }); }catch(e){} }
     el.innerHTML=`<span style="color:#ff6b6b">●</span> <b>${ppl}</b> online · <b>${open.length}</b> open game${open.length===1?'':'s'} · <b>${play.length}</b> in progress`; }
   catch(e){ el.innerHTML=''; } }
 
@@ -6210,7 +6229,7 @@ window.addEventListener('load',()=>{
   document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('title'));
   $('#btnStart').onclick=startFromSetup;
   { const ho=$('#btnHostOnline'); if(ho) ho.onclick=()=>{ if(!setup.seats.length) initSeats(); if(CLOUD_ON()) cloudHost(); else openOnlineLobby(); }; }
-  if(CLOUD_ON()){ const j=$('#btnJoin'); const yb=document.createElement('button'); yb.className='btn'; yb.id='btnYours'; yb.textContent='Your Games'; yb.onclick=openYourGames; j.parentNode.insertBefore(yb,j.nextSibling); }
+  if(CLOUD_ON()){ const j=$('#btnJoin'); const yb=document.createElement('button'); yb.className='btn'; yb.id='btnYours'; yb.textContent='Your Games'; yb.onclick=openYourGames; j.parentNode.insertBefore(yb,j.nextSibling); yourTurnBadge(); setInterval(()=>{ if(G.screen==='title'){ yourTurnBadge(); } },30000); }
   $('#sheet .grab').onclick=()=>$('#sheet').classList.toggle('min');
   $('#btnRecenter').onclick=()=>{ centerView(); if(use3D()) BOARD3D.reset(); };
   $('#ctl3d').addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c;
