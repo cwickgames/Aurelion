@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04050d">
+<meta name="robots" content="noindex">
+<title>Aurelion: tester sign-in</title>
+<style>
+  html,body{margin:0;height:100%;background:#04050d;color:#e8ecff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;
+    background:radial-gradient(ellipse at 50% 20%,#1a2350 0%,#04050d 70%)}
+  .card{max-width:420px;width:100%;background:#0d1330cc;border:1px solid #ffffff22;border-radius:18px;padding:28px 24px;text-align:center;box-shadow:0 20px 60px #0008}
+  h1{margin:0 0 4px;font-size:30px;letter-spacing:.12em;color:#ffcf6a;text-shadow:0 0 24px #ffcf6a55}
+  .sub{font-size:12px;letter-spacing:.3em;color:#9fb4ff;margin-bottom:22px}
+  p{font-size:14px;line-height:1.5;color:#c8d0f0;margin:10px 0}
+  button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 18px;width:100%;cursor:pointer;margin-top:10px}
+  .gold{background:linear-gradient(#ffd77a,#e0a93c);color:#1a1300}
+  .ghost{background:transparent;color:#c8d0f0;border:1px solid #ffffff33}
+  .err{color:#ff8a80}.ok{color:#4fd07a}
+  .bar{height:6px;background:#ffffff14;border-radius:4px;overflow:hidden;margin-top:14px;display:none}
+  .bar i{display:block;height:100%;width:0;background:#ffcf6a;transition:width .3s}
+  a{color:#9fb4ff}
+</style></head>
+<body><div class="wrap"><div class="card">
+  <h1>AURELION</h1><div class="sub">TESTER ACCESS</div>
+  <div id="msg"><p>The full game is for approved testers. Sign in with the Google account you gave the developer.</p></div>
+  <div class="bar" id="bar"><i id="barFill"></i></div>
+  <div id="btns"><button class="gold" id="go">Sign in with Google</button></div>
+  <p style="font-size:12px;margin-top:18px"><a href="./">Play the free demo instead</a></p>
+</div></div>
+<script type="module">
+const V='10.12.2';
+const A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+const AU=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+const CFG={apiKey:'AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',authDomain:'aurelion-81d9e.firebaseapp.com',projectId:'aurelion-81d9e'};
+const app=A.initializeApp(CFG,'tester'); const auth=AU.getAuth(app);
+const $=id=>document.getElementById(id);
+const say=(h)=>{ $('msg').innerHTML=h; };
+const prog=(f)=>{ $('bar').style.display='block'; $('barFill').style.width=Math.round(f*100)+'%'; };
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+async function launch(user){ if(window._launched) return; window._launched=true;
+  $('btns').innerHTML=''; say(`<p>Signed in as <b>${user.email}</b>.</p><p>Checking your access…</p>`); prog(.05);
+  const tok=await user.getIdToken();
+  const r=await fetch(`https://firestore.googleapis.com/v1/projects/${CFG.projectId}/databases/(default)/documents/config/tester`,{headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok){
+    say(`<p class="err"><b>${user.email}</b> isn't on the tester list yet.</p><p>Ask the developer to add this Google account, then come back and sign in again.</p>`);
+    $('btns').innerHTML='<button class="ghost" id="out">Use a different Google account</button>'; $('out').onclick=async()=>{ await AU.signOut(auth); location.reload(); };
+    $('bar').style.display='none'; window._launched=false; return; }
+  const key=(await r.json()).fields.key.stringValue; prog(.15);
+  say(`<p>Signed in as <b>${user.email}</b>.</p><p>Loading the full game…</p>`);
+  const v=Date.now().toString(36).slice(0,-3); // refresh at least every few minutes so testers get new builds
+  const [bin,art]=await Promise.all([
+    fetch('full.bin?v='+v).then(x=>{ if(!x.ok) throw new Error('game file missing ('+x.status+')'); return x.arrayBuffer(); }).then(b=>{ prog(.35); return b; }),
+    fetch('assets.js?v='+v).then(x=>{ if(!x.ok) throw new Error('art file missing ('+x.status+')'); return x.text(); }).then(t=>{ prog(.8); return t; })]);
+  const k=await crypto.subtle.importKey('raw',b64(key),'AES-GCM',false,['decrypt']);
+  const u8=new Uint8Array(bin); const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:u8.slice(0,12)},k,u8.slice(12));
+  const html=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); prog(1);
+  const full=html.replace('/*ASSETS*/',()=>art.replace(/<\/script/g,'<\\/script'));
+  document.open(); document.write(full); document.close();
+}
+async function signIn(){ try{ const res=await AU.signInWithPopup(auth,new AU.GoogleAuthProvider()); await launch(res.user); }
+  catch(e){ if(e&&(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment')){ await AU.signInWithRedirect(auth,new AU.GoogleAuthProvider()); return; }
+    if(e&&e.code==='auth/popup-closed-by-user') return; say(`<p class="err">Sign-in failed: ${(e&&e.message)||e}</p>`); } }
+$('go').onclick=signIn;
+try{ const rr=await AU.getRedirectResult(auth); if(rr&&rr.user){ await launch(rr.user); } }catch(e){}
+AU.onAuthStateChanged(auth,u=>{ if(u){ launch(u).catch(e=>say(`<p class="err">Couldn't load the game: ${e.message}</p>`)); } });
+</script>
+</body></html>

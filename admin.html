@@ -28,11 +28,19 @@ th{color:#8f98c0;font-weight:600}
 <div class="cards" id="cards"></div>
 <div id="bySpecies"></div>
 <table id="tbl"></table>
+<div id="testers" class="card" style="margin-top:14px;display:none">
+  <div style="font-size:16px;color:#e9c46a;font-weight:700">TESTERS · full game access</div>
+  <div class="dim small">People on this list can sign in at <b>cwickgames.github.io/Aurelion/play.html</b> with their Google account and play the full game. Everyone else gets the free demo.</div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="tEmail" placeholder="friend@gmail.com" style="flex:1;min-width:220px;background:#05070f;color:#e8ecff;border:1px solid #3a4580;border-radius:10px;padding:10px"><input id="tNote" placeholder="name (optional)" style="width:160px;background:#05070f;color:#e8ecff;border:1px solid #3a4580;border-radius:10px;padding:10px"><button class="gold" id="tAdd">Add tester</button></div>
+  <div id="tMsg" class="small dim" style="margin-top:6px"></div>
+  <table id="tList"></table>
+  <details style="margin-top:10px"><summary class="small dim">Game key (set once by Claude)</summary><div style="display:flex;gap:6px;margin-top:6px"><input id="kVal" type="password" placeholder="key" style="flex:1;background:#05070f;color:#e8ecff;border:1px solid #3a4580;border-radius:10px;padding:10px"><button id="kSave">Save key</button></div><div id="kMsg" class="small dim"></div></details>
+</div>
 </div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, getDocs, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, getDocs, query, orderBy, limit, doc, setDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ",authDomain:"aurelion-81d9e.firebaseapp.com",projectId:"aurelion-81d9e",storageBucket:"aurelion-81d9e.firebasestorage.app",messagingSenderId:"920877157228",appId:"1:920877157228:web:7503423b83da76ca28c149"});
 const auth=getAuth(app), db=getFirestore(app);
 const $=s=>document.querySelector(s); const msg=t=>$('#msg').textContent=t;
@@ -60,4 +68,16 @@ $('#dlAll').onclick=async()=>{ msg('Unpacking '+rows.length+' games…'); const 
   save(`Aurelion games ${new Date().toISOString().slice(0,10)} (${out.length}).json`,JSON.stringify(out),'application/json'); msg('Saved '+out.length+' games. Send that file to Claude for AI training.'); };
 $('#dlCsv').onclick=()=>{ const lines=['when,mode,rules,goal,round,winner,players']; for(const r of rows) lines.push([r.when?r.when.toDate().toISOString():'',r.mode,r.rules,r.goal,r.round,r.winner,(r.players||[]).map(p=>p.f+(p.ai?'(AI)':'(H)')+':'+p.vp).join(' ')].map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(',')); save('Aurelion games summary.csv',lines.join('\n'),'text/csv'); };
 onAuthStateChanged(auth,u=>{ $('#signin').style.display=u?'none':''; $('#signout').style.display=u?'':'none'; if(u){ msg('Signed in as '+u.email); load(); } else { rows=[]; $('#cards').innerHTML=$('#tbl').innerHTML=$('#bySpecies').innerHTML=''; $('#dlAll').disabled=$('#dlCsv').disabled=true; msg('Sign in with the admin Google account.'); } });
+
+// ---- testers: who may unlock the full game on play.html ----
+async function loadTesters(){ const box=$('#testers'); box.style.display='';
+  try{ const snap=await getDocs(collection(db,'testers')); const L=snap.docs.map(d=>({email:d.id,...d.data()})).sort((a,b)=>a.email.localeCompare(b.email));
+    $('#tList').innerHTML='<tr><th>Google account</th><th>Name</th><th>Added</th><th></th></tr>'+L.map(t=>`<tr><td>${esc(t.email)}</td><td>${esc(t.note||'')}</td><td>${t.added?esc(new Date(t.added).toLocaleDateString()):''}</td><td><button data-rm="${esc(t.email)}">Remove</button></td></tr>`).join('');
+    $('#tList').querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ if(!confirm('Remove '+b.dataset.rm+' from the tester list? They lose access to the full game.')) return; await deleteDoc(doc(db,'testers',b.dataset.rm)); loadTesters(); });
+    const k=await getDoc(doc(db,'config','tester')); $('#kMsg').textContent=k.exists()?'Key is set.':'No key yet: the full game will not unlock until it is set.';
+  }catch(e){ $('#tMsg').textContent='Could not load testers: '+e.message; } }
+$('#tAdd').onclick=async()=>{ const em=$('#tEmail').value.trim().toLowerCase(); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ $('#tMsg').textContent='Enter a full email address.'; return; }
+  try{ await setDoc(doc(db,'testers',em),{note:$('#tNote').value.trim(),added:Date.now()}); $('#tEmail').value=''; $('#tNote').value=''; $('#tMsg').textContent='Added '+em+'.'; loadTesters(); }catch(e){ $('#tMsg').textContent='Could not add: '+e.message; } };
+$('#kSave').onclick=async()=>{ const k=$('#kVal').value.trim(); if(!k) return; try{ await setDoc(doc(db,'config','tester'),{key:k}); $('#kVal').value=''; $('#kMsg').textContent='Key saved.'; }catch(e){ $('#kMsg').textContent='Could not save: '+e.message; } };
+onAuthStateChanged(auth,u=>{ if(u) loadTesters(); else $('#testers').style.display='none'; });
 </script></body></html>
