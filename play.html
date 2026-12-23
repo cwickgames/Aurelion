@@ -32,7 +32,7 @@
 const V='10.12.2';
 const A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
 const AU=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-const CFG={apiKey:'AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',authDomain:'aurelion-81d9e.firebaseapp.com',projectId:'aurelion-81d9e'};
+const CFG={apiKey:'AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',authDomain:'aurelion-81d9e.firebaseapp.com',projectId:'aurelion-81d9e',messagingSenderId:'920877157228',appId:'1:920877157228:web:7503423b83da76ca28c149'};
 const app=A.initializeApp(CFG,'tester'); const auth=AU.getAuth(app);
 const $=id=>document.getElementById(id);
 const say=(h)=>{ $('msg').innerHTML=h; };

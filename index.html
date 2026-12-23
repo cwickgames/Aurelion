@@ -4685,7 +4685,7 @@ const SAVE_KEY=window.NT_TEST?'nt_test_save':'nt_save'; const RULES=(window.NT_T
 try{ const st=JSON.parse(localStorage.getItem('nt_settings')||'{}'); Object.assign(G.settings,st);}catch(e){}
 
 // ---------- screens ----------
-function show(id){ document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id)); G.screen=id; if(id==='title'){ titleAnim(); try{ titleCounts(); }catch(e){} if(CLOUD_ON()){ try{ CL.stop(); clearInterval(G.cloudTick); const cb=$('#cloudBar'); if(cb) cb.remove(); G.cloud=null; if(G.mode==='cloud'||G.mode==='cloudLobby'){ G.mode=null; G.s=null; } yourTurnBadge(); }catch(e){} } const jh=$('#join h2'); if(jh) jh.textContent='Join Game'; } try{ LOBBIES.touch(); }catch(e){} try{ MUSIC.setMood(id==='game'&&G.s?gameMood():'title'); }catch(e){} }
+function show(id){ document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id)); G.screen=id; if(id==='title'){ titleAnim(); try{ titleCounts(); }catch(e){} try{ renderMe(); }catch(e){} if(CLOUD_ON()){ try{ CL.stop(); clearInterval(G.cloudTick); const cb=$('#cloudBar'); if(cb) cb.remove(); G.cloud=null; if(G.mode==='cloud'||G.mode==='cloudLobby'){ G.mode=null; G.s=null; } yourTurnBadge(); }catch(e){} } const jh=$('#join h2'); if(jh) jh.textContent='Join Game'; } try{ LOBBIES.touch(); }catch(e){} try{ MUSIC.setMood(id==='game'&&G.s?gameMood():'title'); }catch(e){} }
 function gameMood(){ const s=G.s; if(!s) return 'title'; if(s.phase==='over') return 'victory'; const goal=(s.cfg&&s.cfg.vpGoal)||10; return s.players.some(P=>P.vp>=goal-3)?'late':'map'; }
 function toast(t,big){ const w=$('#toasts'); const d=document.createElement('div'); d.className='toast'+(big?' big':''); d.innerHTML=t; w.appendChild(d); setTimeout(()=>d.remove(), big?3200:2200); while(w.children.length>3) w.firstChild.remove(); }
 // big cinematic moment: player-coloured band with emblem, title and line, camera flies to the place it happened
@@ -5910,6 +5910,25 @@ function renderGameList(){ const box=$('#jlist'); if(!box||!LOBBIES.ON()) return
   box.querySelectorAll('[data-glj]').forEach(b=>b.onclick=()=>{ const ci=$('#jcode'); if(!ci) return; ci.value=b.dataset.glj; const jn=$('#jname'); if(jn&&!jn.value.trim()){ jn.focus(); toast('Enter your name, then tap Join'); return; } $('#jgo').click(); });
 }
 
+// ================= USERNAME =================
+// One name for everything online: hosted games, seats, the leaderboard. Asked once; signed-in testers keep it on their Google account.
+function myName(){ try{ const n=localStorage.getItem('nt_cmdr')||localStorage.getItem('nt_name')||''; return n.trim(); }catch(e){ return ''; } }
+function cleanName(s){ return String(s||'').replace(/[^\p{L}\p{N} _\-']/gu,'').replace(/\s+/g,' ').trim().slice(0,20); }
+function setMyName(n,quiet){ n=cleanName(n); if(n.length<2) return false; try{ localStorage.setItem('nt_cmdr',n); localStorage.setItem('nt_name',n); }catch(e){}
+  if(typeof CL!=='undefined'&&CL.F&&CL.F()){ const {FS,db}=CL.F(); FS.setDoc(FS.doc(db,'players',CL.uid()),{name:n,updated:new Date().toISOString()},{merge:true}).catch(()=>{});
+    // already sitting in a lobby? update the seat (and the game's title if you're the host)
+    if(G.mode==='cloudLobby'&&G.cloud&&G.cloud.d){ const me=CL.uid(); CL.update(G.cloud.gid,d=>{ if(d.status!=='lobby') return null; const seats=d.seats.map(s=>s.uid===me&&!s.ai?Object.assign({},s,{name:n}):s); const ch={seats}; if(d.host===me) ch.title=(n+"'s game").slice(0,40); return ch; }).catch(()=>{}); } }
+  renderMe(); if(!quiet) toast('Username set: '+esc(n)); return true; }
+function askUsername(then,why,suggest){ const m=modal(`<h3 style="margin:0 0 6px">Choose your username</h3><p class="small dim">${why||'Other players see this in online games and on the leaderboard.'} 2–20 letters, numbers or spaces.</p>
+    <input id="unIn" maxlength="20" autocomplete="nickname" value="${esc(myName()||suggest||'')}" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0b0f22;color:#e8ecff;font:inherit;font-size:17px">
+    <div class="row" style="margin-top:10px"><button class="btn ghost grow" data-close>Cancel</button><button class="btn gold grow" id="unOk">Save</button></div>`);
+  const inp=m.querySelector('#unIn'); setTimeout(()=>{ inp.focus(); inp.select(); },60);
+  const go=()=>{ const n=cleanName(inp.value); if(n.length<2){ toast('Pick a name of 2–20 characters'); return; } setMyName(n,true); m.remove(); if(then) then(n); };
+  m.querySelector('#unOk').onclick=go; inp.onkeydown=e=>{ if(e.key==='Enter') go(); }; }
+function needName(then,why){ const n=myName(); if(n) then(n); else askUsername(then,why); }
+function renderMe(){ let el=$('#titleMe'); const live=$('#titleLive'); if(!live) return; if(!el){ el=document.createElement('div'); el.id='titleMe'; el.className='tiny'; el.style.cssText='text-align:center;margin-top:4px;cursor:pointer;opacity:.85'; live.parentNode.insertBefore(el,live.nextSibling); el.onclick=()=>askUsername(null); }
+  const n=myName(); el.innerHTML=n?`Playing as <b style="color:var(--gold)">${esc(n)}</b> ✎`:`<u>Set your username</u>`; }
+
 // ================= SAVED ONLINE GAMES (Firebase) =================
 // Every online game lives in Firestore (cgames/C#####). Lobby and game share one document, so nobody's device has to stay on:
 // players can come and go, play live or one turn a day, from the web, Android or Steam (cross-play).
@@ -5921,9 +5940,14 @@ const CL=(function(){
   let F=null, uid=null, ready=null, unsub=null;
   async function init(){ if(ready) return ready; ready=(async()=>{ const V='10.12.2';
       const A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), AU=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`), FS=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-      const AN='cloud'+(/[?&]seat2\b/.test(location.search)?'2':''); const app=A.getApps().find(x=>x.name===AN)||A.initializeApp({apiKey:TEL.KEY,authDomain:TEL.PROJ+'.firebaseapp.com',projectId:TEL.PROJ,messagingSenderId:'920877157228',appId:'1:920877157228:web:7503423b83da76ca28c149'},AN);
-      const auth=AU.getAuth(app); await new Promise(r=>{ const u=AU.onAuthStateChanged(auth,()=>{ u(); r(); }); });
-      if(!auth.currentUser) await AU.signInAnonymously(auth); uid=auth.currentUser.uid;
+      const CFG={apiKey:TEL.KEY,authDomain:TEL.PROJ+'.firebaseapp.com',projectId:TEL.PROJ,messagingSenderId:'920877157228',appId:'1:920877157228:web:7503423b83da76ca28c149'};
+      const once=a=>new Promise(r=>{ const u=AU.onAuthStateChanged(a,()=>{ u(); r(); }); });
+      let app=null, auth=null; const testSeat=/[?&]seat2\b/.test(location.search);
+      if(!testSeat){ // signed in on the tester page? play online as that Google account
+        const t=A.getApps().find(x=>x.name==='tester')||A.initializeApp(CFG,'tester'); const ta=AU.getAuth(t); await once(ta);
+        if(ta.currentUser&&!ta.currentUser.isAnonymous){ app=t; auth=ta; G.google={email:ta.currentUser.email,display:ta.currentUser.displayName||''}; } }
+      if(!app){ const AN='cloud'+(testSeat?'2':''); app=A.getApps().find(x=>x.name===AN)||A.initializeApp(CFG,AN); auth=AU.getAuth(app); await once(auth); if(!auth.currentUser) await AU.signInAnonymously(auth); }
+      uid=auth.currentUser.uid;
       F={FS,db:FS.getFirestore(app),app}; return uid; })(); ready.catch(()=>{ ready=null; }); return ready; }
   const ref=gid=>F.FS.doc(F.db,'cgames',gid);
   async function pack(s){ if(s.log&&s.log.length>200) s=Object.assign({},s,{log:s.log.slice(-200)}); const cs=new Blob([JSON.stringify(s)]).stream().pipeThrough(new CompressionStream('gzip')); const u=new Uint8Array(await new Response(cs).arrayBuffer()); let b=''; for(let i=0;i<u.length;i+=0x8000) b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(b); }
@@ -5985,10 +6009,11 @@ const PUSH=(function(){
 async function openCloudById(gid){ try{ const d=await CL.get(gid); if(!d){ toast('That game no longer exists'); return; } if(d.status==='lobby') cloudOpenLobby(gid); else cloudOpenGame(gid,!d.uids.includes(CL.uid())); }catch(e){ toast('⚠ '+esc(e.message)); } }
 
 // ---------- lobby ----------
-function cloudHost(){ if(!setup.seats.length) initSeats(); const f=freeFaction([]); const nm=(()=>{ try{ return localStorage.getItem('nt_name')||''; }catch(e){ return ''; } })()||NT.FAC[f].short;
+function cloudHost(){ needName(nm=>cloudHost2(nm),'Pick the name other players will see before you host.'); }
+function cloudHost2(nm){ if(!setup.seats.length) initSeats(); const f=freeFaction([]);
   const w=modal('<div class="small">Creating your game…</div>');
   CL.create({name:nm,faction:f,vp:setup.vp,timer:G.cloudTimer||0,pub:true}).then(gid=>{ w.remove(); cloudOpenLobby(gid); }).catch(e=>{ w.remove(); toast('⚠ Could not create the game: '+esc(e.message)); }); }
-async function cloudJoin(gid,name){ name=(name||'').trim()||'Commander'; try{ localStorage.setItem('nt_name',name); }catch(e){}
+async function cloudJoin(gid,name){ name=cleanName(name)||myName()||'Commander'; if(name!==myName()) setMyName(name,true);
   await CL.init(); const me=CL.uid(); let seatNo=-1, watchOnly=false;
   const d=await CL.update(gid,d=>{ if(d.uids.includes(me)) return null; if(d.status!=='lobby'){ watchOnly=true; return null; } if(d.seats.length>=d.max) throw new Error('This game is full');
     const used=new Set(d.seats.map(x=>x.faction)); const free=FACS().map(f=>f.id).filter(id=>!used.has(id)); const fac=free[(Math.random()*free.length)|0];
@@ -6088,7 +6113,7 @@ async function yourTurnBadge(){ const bt=$('#btnYours'); if(!bt) return; try{ co
 // ---------- OPEN LOBBY: seats appear as people join (up to 10; the 11th joins as a spectator) ----------
 const MAX_SEATS=10;
 function freeFaction(pl){ const used=new Set(pl.map(p=>p.faction)); const free=FACS().map(f=>f.id).filter(id=>!used.has(id)); return free[(Math.random()*free.length)|0]||D.FACTIONS[0].id; }
-function openOnlineLobby(){ const f=freeFaction([]); G.openLobby=true; G.pendingPlayers=[{name:(setup.seats[0]&&setup.seats[0].name)||NT.FAC[f].short, faction:f, ai:false, net:false}]; openHostLobby(); }
+function openOnlineLobby(){ if(!myName()){ askUsername(()=>openOnlineLobby(),'Pick the name other players will see before you host.'); return; } const f=freeFaction([]); G.openLobby=true; G.pendingPlayers=[{name:myName()||(setup.seats[0]&&setup.seats[0].name)||NT.FAC[f].short, faction:f, ai:false, net:false}]; openHostLobby(); }
 function lobbyAddAI(){ const pl=G.pendingPlayers; if(pl.length>=MAX_SEATS){ toast('All 10 seats are filled'); return; } const f=freeFaction(pl); pl.push({name:NT.FAC[f].short,faction:f,ai:true,net:false}); renderLobby(); }
 function lobbyRemove(i){ const pl=G.pendingPlayers; if(!pl[i]||(!pl[i].ai&&!pl[i].net)) return; NET.host.removeSeat(i); pl.splice(i,1); renderLobby(); }
 function openHostLobby(){ if(!NET.supported()){ toast('This browser does not support online play'); return; }
@@ -6172,7 +6197,7 @@ function onHostMsg(seat,m,conn){
   if(m.t==='act'&&G.s&&seat>=0){ const err=NT.act(G.s,seat,m.a); if(err) NET.host.send(seat,{t:'err',msg:err}); afterUpdate(); }
   if(m.t==='hello?'&&G.s) NET.host.send(seat,hostSnap()); }
 // guest
-function openJoin(){ show('join'); const b=$('#joinBody'); let saved=''; try{ saved=localStorage.getItem('nt_name')||''; }catch(e){}
+function openJoin(){ show('join'); const b=$('#joinBody'); let saved=myName();
   b.innerHTML=`<div id="jlist"></div><div class="card col" style="gap:10px"><label class="small">${LOBBIES.ON()?'Or enter a room code':'Room code'}</label>
      <input class="txt" id="jcode" inputmode="numeric" pattern="[0-9]*" maxlength="7" placeholder="12345" style="font-size:40px;letter-spacing:.3em;text-align:center;font-weight:900">
      <label class="small">Your name</label><input class="txt" id="jname" maxlength="14" placeholder="Commander" value="${esc(saved)}">
@@ -6189,7 +6214,7 @@ function openJoin(){ show('join'); const b=$('#joinBody'); let saved=''; try{ sa
     if(ci.value.length!==5){ toast('Room codes are 5 digits.'); return; }
     if(CLOUD_ON()){ const nm=($('#jname').value||'').trim(); try{ const cd=await CL.get('C'+ci.value); if(cd){ if(!nm){ $('#jname').focus(); toast('Enter your name first'); return; } await cloudJoin('C'+ci.value,nm); return; } }catch(e){ toast('⚠ '+esc(e.message)); return; } }
     if(!NET.supported()){ toast('Online play is not supported in this browser'); return; }
-    const name=($('#jname').value||'Guest').trim(); try{ localStorage.setItem('nt_name',name); }catch(e){}
+    const name=cleanName($('#jname').value)||'Guest'; if(name!==myName()&&name!=='Guest') setMyName(name,true);
     const btn=$('#jgo'); btn.disabled=true; btn.textContent='Connecting…'; $('#jstat').textContent='';
     NET.guest.onMsg=m=>{ G.heard=Date.now();
       if(window.NT_DEMO&&((m.t==='lobby'&&(m.seats||[]).some(x=>!NT.FAC[x.faction]))||(m.t==='state'&&m.s&&m.s.players.some(P=>!NT.FAC[P.faction])))){ G.mode=null; try{ NET.guest.code=null; NET.guest.onChange=null; NET.guest.onMsg=null; NET.guest.peer&&NET.guest.peer.destroy(); }catch(e){} show('join'); openJoin(); modal('<h3>Full version game</h3><div class="small">This game uses species that are only in the full version of Aurelion. Pick another game, or host your own.</div>'); return; }
@@ -6272,7 +6297,12 @@ window.addEventListener('load',()=>{
   document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('title'));
   $('#btnStart').onclick=startFromSetup;
   { const ho=$('#btnHostOnline'); if(ho) ho.onclick=()=>{ if(!setup.seats.length) initSeats(); if(CLOUD_ON()) cloudHost(); else openOnlineLobby(); }; }
-  if(CLOUD_ON()){ const j=$('#btnJoin'); const yb=document.createElement('button'); yb.className='btn'; yb.id='btnYours'; yb.textContent='Your Games'; yb.onclick=openYourGames; j.parentNode.insertBefore(yb,j.nextSibling); yourTurnBadge(); setTimeout(()=>PUSH.refresh(),3000); { const m=location.search.match(/[?&]g=(C\d{5})/); if(m) setTimeout(()=>openCloudById(m[1]),800); } setInterval(()=>{ if(G.screen==='title'){ yourTurnBadge(); } },30000); }
+  if(CLOUD_ON()){ const j=$('#btnJoin'); const yb=document.createElement('button'); yb.className='btn'; yb.id='btnYours'; yb.textContent='Your Games'; yb.onclick=openYourGames; j.parentNode.insertBefore(yb,j.nextSibling); renderMe();
+    CL.init().then(async()=>{ if(!G.google) return; const {FS,db}=CL.F(); let saved=''; try{ const x=await FS.getDoc(FS.doc(db,'players',CL.uid())); saved=x.exists()&&x.data().name||''; }catch(e){}
+      if(saved){ if(saved!==myName()){ try{ localStorage.setItem('nt_cmdr',saved); localStorage.setItem('nt_name',saved); }catch(e){} renderMe(); } }
+      else if(myName()) setMyName(myName(),true);
+      else if(G.screen==='title') askUsername(null,'Welcome, tester! This is the name other players see.',(G.google.display||'').split(' ')[0]); yourTurnBadge(); }).catch(()=>{});
+    yourTurnBadge(); setTimeout(()=>PUSH.refresh(),3000); { const m=location.search.match(/[?&]g=(C\d{5})/); if(m) setTimeout(()=>openCloudById(m[1]),800); } setInterval(()=>{ if(G.screen==='title'){ yourTurnBadge(); } },30000); }
   $('#sheet .grab').onclick=()=>$('#sheet').classList.toggle('min');
   $('#btnRecenter').onclick=()=>{ centerView(); if(use3D()) BOARD3D.reset(); };
   $('#ctl3d').addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c;
