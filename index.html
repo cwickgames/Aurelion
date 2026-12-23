@@ -6014,20 +6014,24 @@ async function cloudAct2(seat,a){ const gid=G.cloud.gid; let err=null, applied=n
   catch(e){ toast('⚠ '+esc(e.message)); return e.message; }
   if(err){ toast('⚠ '+esc(err)); return err; }
   return null; }
+// run AI turns, but if every human is away, stop at the next away seat so the game waits for someone to return
+function cloudAdvance(s,p0){ const humans=s.players.filter(P=>P.ai&&P.away||!P.ai); const allAway=humans.length>0&&humans.every(P=>P.away); const STOP={};
+  let left=p0==null; NT.setTrace(st=>{ if(st!==s) return; const t=CL.turnOf(st); if(t!==p0) left=true; if(allAway&&left&&t!=null&&st.players[t].away) throw STOP; });
+  try{ NT.advance(s); }catch(e){ if(e!==STOP) throw e; try{ NT.syncHome(s); }catch(x){} } finally{ NT.setTrace(null); } }
 // someone ran out of time: an AI takes their seat until they come back
 async function cloudTimeouts(){ if(G.mode!=='cloud'||!G.cloud||!G.cloud.d) return; const d=G.cloud.d; if(d.status!=='playing'||!d.deadline||Date.now()<d.deadline||d.turnSeat<0) return;
   try{ await CL.update(G.cloud.gid,async dd=>{ if(dd.ver!==d.ver||!dd.deadline||Date.now()<dd.deadline) return null; const s=await CL.unpack(dd.state); const p=dd.turnSeat; if(s.players[p].ai) return null;
-      s.players[p].ai=true; s.players[p].away=true; s.log.push({r:s.round,t:`${s.players[p].name} ran out of time. An AI plays their seat until they return.`,p}); NT.advance(s);
+      s.players[p].ai=true; s.players[p].away=true; s.log.push({r:s.round,t:`${s.players[p].name} ran out of time. An AI plays their seat until they return.`,p}); cloudAdvance(s,p);
       return Object.assign({state:await CL.pack(s),ver:dd.ver+1},CL.meta(dd,s)); }); }catch(e){} }
 async function cloudReclaim(){ const seats=(G.cloud.mySeats||[]); try{ await CL.update(G.cloud.gid,async d=>{ const s=await CL.unpack(d.state); let ch=false;
       seats.forEach(p=>{ if(s.players[p].away){ s.players[p].ai=false; delete s.players[p].away; ch=true; s.log.push({r:s.round,t:`${s.players[p].name} is back in command.`,p}); } });
-      if(!ch) return null; return Object.assign({state:await CL.pack(s),ver:d.ver+1},CL.meta(d,s)); }); }catch(e){ toast('⚠ '+esc(e.message)); } }
+      if(!ch) return null; cloudAdvance(s,null); return Object.assign({state:await CL.pack(s),ver:d.ver+1},CL.meta(d,s)); }); }catch(e){ toast('⚠ '+esc(e.message)); } }
 function cloudBanner(){ let el=$('#cloudBar'); if(G.mode!=='cloud'||!G.s){ if(el) el.remove(); return; } const d=G.cloud.d; const s=G.s;
   if(!el){ el=document.createElement('div'); el.id='cloudBar'; el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(6px + var(--sat,0px));z-index:40;background:#0b1130ee;border:1px solid #ffffff26;border-radius:12px;padding:5px 10px;font-size:12px;display:flex;gap:8px;align-items:center;max-width:92vw'; document.body.appendChild(el); }
   const away=(G.cloud.mySeats||[]).some(p=>s.players[p]&&s.players[p].away);
   const t=d.turnSeat; const mineTurn=(G.cloud.mySeats||[]).includes(t)&&!s.players[t].ai;
   const left=d.deadline?Math.max(0,d.deadline-Date.now()):0; const fmt=ms=>ms>=3600000?Math.round(ms/3600000)+' h':ms>=60000?Math.round(ms/60000)+' min':Math.round(ms/1000)+' s';
-  el.innerHTML=`<span style="color:#9fb4ff">☁ ${esc(d.code)}</span>${s.phase==='over'?'<b>Game over</b>':mineTurn?`<b style="color:#ffcf6a">Your turn</b>${left?` · ${fmt(left)} left`:''}`:d.turnName?`Waiting for <b>${esc(d.turnName)}</b>${left?` · ${fmt(left)}`:''}`:'AI is playing…'}${G.spectator?' · 👁 watching':''}${away?'<button class="btn sm gold" id="clBack" style="padding:3px 8px">Take back control</button>':''}`;
+  el.innerHTML=`<span style="color:#9fb4ff">☁ ${esc(d.code)}</span>${s.phase==='over'?'<b>Game over</b>':mineTurn?`<b style="color:#ffcf6a">Your turn</b>${left?` · ${fmt(left)} left`:''}`:d.turnName?`Waiting for <b>${esc(d.turnName)}</b>${left?` · ${fmt(left)}`:''}`:(t>=0&&s.players[t]&&s.players[t].away)?'Paused until a player returns':'AI is playing…'}${G.spectator?' · 👁 watching':''}${away?'<button class="btn sm gold" id="clBack" style="padding:3px 8px">Take back control</button>':''}`;
   const bb=$('#clBack'); if(bb) bb.onclick=cloudReclaim; }
 
 // ---------- your games ----------
