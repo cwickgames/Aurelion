@@ -5502,7 +5502,7 @@ function renderStrip(){ const s=G.s; let el=$('#pstrip'); if(!s||G.screen!=='gam
 // ---- your-turn alert (online): buzz, chime, flash the tab title, recap what happened ----
 function chime(){ try{ const A=G.actx||(G.actx=new (window.AudioContext||window.webkitAudioContext)()); const t=A.currentTime; [[660,0],[880,0.14],[1320,0.28]].forEach(([f,d])=>{ const o=A.createOscillator(), g=A.createGain(); o.type='sine'; o.frequency.value=f; g.gain.setValueAtTime(0.0001,t+d); g.gain.exponentialRampToValueAtTime(0.18,t+d+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.35); o.connect(g).connect(A.destination); o.start(t+d); o.stop(t+d+0.4); }); }catch(e){} }
 function flashTitle(){ if(G.titleT) return; const base=document.title; let on=false; G.titleT=setInterval(()=>{ if(!document.hidden){ clearInterval(G.titleT); G.titleT=null; document.title=base; return; } on=!on; document.title=on?'★ Your turn!':base; },900); }
-function turnWatch(){ const s=G.s; const online=G.mode==='host'||G.mode==='guest'; const key=s.phase==='over'?null:activeLocal();
+function turnWatch(){ const s=G.s; const online=G.mode==='host'||G.mode==='guest'||G.mode==='cloud'; const key=s.phase==='over'?null:activeLocal();
   if(key!==G.wasKey){
     if(G.wasKey!=null) (G.seenLog=G.seenLog||{})[G.wasKey]=logMark();
     if(key!=null){ const myAction=!s.pending.length&&s.await&&s.await.kind==='action';
@@ -5921,10 +5921,10 @@ const CL=(function(){
   let F=null, uid=null, ready=null, unsub=null;
   async function init(){ if(ready) return ready; ready=(async()=>{ const V='10.12.2';
       const A=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), AU=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`), FS=await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-      const AN='cloud'+(/[?&]seat2\b/.test(location.search)?'2':''); const app=A.getApps().find(x=>x.name===AN)||A.initializeApp({apiKey:TEL.KEY,authDomain:TEL.PROJ+'.firebaseapp.com',projectId:TEL.PROJ},AN);
+      const AN='cloud'+(/[?&]seat2\b/.test(location.search)?'2':''); const app=A.getApps().find(x=>x.name===AN)||A.initializeApp({apiKey:TEL.KEY,authDomain:TEL.PROJ+'.firebaseapp.com',projectId:TEL.PROJ,messagingSenderId:'920877157228',appId:'1:920877157228:web:7503423b83da76ca28c149'},AN);
       const auth=AU.getAuth(app); await new Promise(r=>{ const u=AU.onAuthStateChanged(auth,()=>{ u(); r(); }); });
       if(!auth.currentUser) await AU.signInAnonymously(auth); uid=auth.currentUser.uid;
-      F={FS,db:FS.getFirestore(app)}; return uid; })(); ready.catch(()=>{ ready=null; }); return ready; }
+      F={FS,db:FS.getFirestore(app),app}; return uid; })(); ready.catch(()=>{ ready=null; }); return ready; }
   const ref=gid=>F.FS.doc(F.db,'cgames',gid);
   async function pack(s){ if(s.log&&s.log.length>200) s=Object.assign({},s,{log:s.log.slice(-200)}); const cs=new Blob([JSON.stringify(s)]).stream().pipeThrough(new CompressionStream('gzip')); const u=new Uint8Array(await new Response(cs).arrayBuffer()); let b=''; for(let i=0;i<u.length;i+=0x8000) b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(b); }
   async function unpack(t){ const b=atob(t); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); }
@@ -5945,8 +5945,44 @@ const CL=(function(){
   async function mine(){ await init(); const q=F.FS.query(F.FS.collection(F.db,'cgames'),F.FS.where('uids','array-contains',uid)); const sn=await F.FS.getDocs(q); return sn.docs.map(x=>Object.assign({gid:x.id},x.data())); }
   async function open(){ await init(); const q=F.FS.query(F.FS.collection(F.db,'cgames'),F.FS.where('status','in',['lobby','playing'])); const sn=await F.FS.getDocs(q); return sn.docs.map(x=>Object.assign({gid:x.id},x.data())).filter(d=>d.pub); }
   async function remove(gid){ await init(); await F.FS.deleteDoc(ref(gid)); }
-  return {init,create,update,watch,stop,get,mine,open,remove,pack,unpack,meta,turnOf,uid:()=>uid};
+  return {init,create,update,watch,stop,get,mine,open,remove,pack,unpack,meta,turnOf,uid:()=>uid,F:()=>F};
 })();
+
+// ---------- turn alerts (push notifications) ----------
+// The phone or computer gets a notification when it's your turn in a saved online game, even with the game closed.
+// Each device registers once; a small server function sends the alert when a game's turn passes to you.
+const PUSH=(function(){
+  const VAPID='BHQDXBdZyiuzJiX2at97JcwFfuqAmQXVl3p5OVgLE5akRP38ZdAT4q58j5u8qHOc4owil7xG2GOLITSooYF2FN4';
+  const native=()=>!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+  const ios=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  const supported=()=>!native()&&'Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window&&location.protocol==='https:';
+  const isOn=()=>{ try{ return localStorage.getItem('nt_push')==='on'&&Notification.permission==='granted'; }catch(e){ return false; } };
+  let M=null, listening=false;
+  async function messaging(){ if(M) return M; await CL.init(); const MS=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
+    const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js'); await navigator.serviceWorker.ready; M={MS,m:MS.getMessaging(CL.F().app),reg}; return M; }
+  async function save(token,add){ const {FS,db}=CL.F(); await FS.setDoc(FS.doc(db,'push',CL.uid()),{tokens:add?FS.arrayUnion(token):FS.arrayRemove(token),updated:FS.serverTimestamp(),ua:navigator.userAgent.slice(0,120)},{merge:true}); }
+  async function register(){ const x=await messaging(); const token=await x.MS.getToken(x.m,{vapidKey:VAPID,serviceWorkerRegistration:x.reg}); if(!token) throw new Error('No push token'); await save(token,true); try{ localStorage.setItem('nt_push_tok',token); }catch(e){} listen(); return token; }
+  function listen(){ if(listening||!M) return; listening=true;
+    // alert arrives while the game is open: show it in the game instead of the system tray
+    M.MS.onMessage(M.m,p=>{ const d=p.data||{}; if(G.mode==='cloud'&&G.cloud&&G.cloud.gid===d.gid) return;
+      const t=document.createElement('div'); t.className='toast'; t.style.cursor='pointer'; t.style.pointerEvents='auto'; t.innerHTML=`🔔 ${esc((p.notification&&p.notification.title)||'Your turn')}<div class="tiny dim">${esc((p.notification&&p.notification.body)||'')} · tap to open</div>`;
+      t.onclick=()=>{ t.remove(); if(d.gid) openCloudById(d.gid); }; const box=document.querySelector('#toasts')||document.body; box.appendChild(t); setTimeout(()=>t.remove(),9000); }); }
+  async function enable(){ if(ios()&&!standalone()){ modal(`<h3>Turn alerts on iPhone</h3><p class="small">iPhone only allows game alerts from apps on your Home Screen. Tap the <b>Share</b> button in Safari, choose <b>Add to Home Screen</b>, then open the game from that icon and turn alerts on there.</p><button class="btn gold" data-close style="width:100%">Got it</button>`); return false; }
+    const perm=await Notification.requestPermission(); if(perm!=='granted'){ toast(perm==='denied'?'Alerts are blocked for this site. Allow notifications in your browser settings, then try again.':'Alerts not turned on.'); return false; }
+    try{ await register(); localStorage.setItem('nt_push','on'); toast('🔔 Turn alerts on for this device'); return true; }catch(e){ toast('⚠ Could not turn on alerts: '+esc(e.message)); return false; } }
+  async function disable(){ try{ const x=await messaging(); const tok=localStorage.getItem('nt_push_tok'); if(tok) await save(tok,false); await x.MS.deleteToken(x.m); }catch(e){} try{ localStorage.removeItem('nt_push'); localStorage.removeItem('nt_push_tok'); }catch(e){} toast('Turn alerts off'); }
+  // tokens change now and then: refresh quietly each launch
+  function refresh(){ if(!CLOUD_ON()||!supported()||!isOn()) return; register().catch(()=>{}); }
+  function card(){ if(!CLOUD_ON()) return '';
+    if(native()) return `<div class="card small dim">🔔 Turn alerts come to the Android app at launch. For now, keep this game open or check <b>Your Games</b>.</div>`;
+    if(!supported()) return `<div class="card small dim">🔔 This browser can't show turn alerts. Chrome, Edge, Firefox or Safari can.</div>`;
+    return isOn()?`<div class="card row" style="gap:8px"><div class="grow small">🔔 <b>Turn alerts are on</b> for this device.</div><button class="btn sm ghost" data-push="off">Turn off</button></div>`
+      :`<div class="card row" style="gap:8px;border-color:#ffcf6a66"><div class="grow small">🔔 <b>Get an alert when it's your turn</b>, even with the game closed.</div><button class="btn sm gold" data-push="on">Turn on</button></div>`; }
+  function wire(root,after){ root.querySelectorAll('[data-push]').forEach(b=>b.onclick=async()=>{ b.disabled=true; if(b.dataset.push==='on') await enable(); else await disable(); if(after) after(); }); }
+  return {enable,disable,refresh,card,wire,isOn,supported};
+})();
+async function openCloudById(gid){ try{ const d=await CL.get(gid); if(!d){ toast('That game no longer exists'); return; } if(d.status==='lobby') cloudOpenLobby(gid); else cloudOpenGame(gid,!d.uids.includes(CL.uid())); }catch(e){ toast('⚠ '+esc(e.message)); } }
 
 // ---------- lobby ----------
 function cloudHost(){ if(!setup.seats.length) initSeats(); const f=freeFaction([]); const nm=(()=>{ try{ return localStorage.getItem('nt_name')||''; }catch(e){ return ''; } })()||NT.FAC[f].short;
@@ -5975,6 +6011,7 @@ function renderCloudLobby(){ const d=G.cloud.d, gid=G.cloud.gid, b=$('#lobbyBody
     ${d.seats.map((x,i)=>{ const f=NT.FAC[x.faction]; const mine=x.uid===me&&!x.ai; return `<div class="row" style="gap:8px;padding:6px 0;border-top:1px solid #ffffff12">${f?ART.emblem(f.id,f.color,34):''}<b class="grow">${esc(x.name)}${mine?' (you)':''} <span class="small dim">${f?f.short:x.faction}</span></b>
         <span class="pill">${x.ai?'AI':x.uid===d.host?'Host':'Player'}</span>${(mine||(host&&x.ai))?`<button class="btn sm" data-clsp="${i}">Species</button>`:''}${host&&!mine?`<button class="btn sm ghost" data-clrm="${i}" title="Remove">✕</button>`:''}</div>`; }).join('')}
     ${host?`<button class="btn sm" id="clAI" style="width:100%;margin-top:8px" ${d.seats.length>=d.max?'disabled':''}>+ Add an AI player</button>`:''}</div>
+    ${PUSH.isOn()?'':PUSH.card()}
     ${host?`<button class="btn gold" id="clStart" ${d.seats.length<2?'disabled':''}>${d.seats.length<2?'Waiting for players…':'Start game · '+d.seats.length+' players'}</button>`:`<div class="small dim" style="text-align:center;margin:8px">Waiting for the host to start…</div>`}
     <button class="btn ghost" id="clLeave" style="margin-top:6px">${host?'Close this game':'Leave this game'}</button>`;
   const upd=fn=>CL.update(gid,fn).catch(e=>toast('⚠ '+esc(e.message)));
@@ -5987,6 +6024,7 @@ function renderCloudLobby(){ const d=G.cloud.d, gid=G.cloud.gid, b=$('#lobbyBody
       seats[i].faction=f.id; if(seats[i].ai) seats[i].name=f.short; return {seats}; }), taken, d.seats[i].faction, 'CHOOSE A SPECIES'); });
   b.querySelectorAll('[data-clrm]').forEach(x=>x.onclick=()=>{ const i=+x.dataset.clrm; upd(dd=>{ const s=dd.seats[i]; const seats=dd.seats.filter((q,j)=>j!==i); return {seats,uids:s.ai?dd.uids:dd.uids.filter(u=>u!==s.uid||seats.some(q=>q.uid===u))}; }); });
   const ai=$('#clAI'); if(ai) ai.onclick=()=>upd(dd=>{ const used=new Set(dd.seats.map(x=>x.faction)); const free=FACS().map(f=>f.id).filter(id=>!used.has(id)); const fac=free[(Math.random()*free.length)|0]; return {seats:dd.seats.concat([{uid:'ai',name:NT.FAC[fac].short,faction:fac,ai:true}])}; });
+  PUSH.wire(b,renderCloudLobby);
   const st=$('#clStart'); if(st) st.onclick=()=>cloudStart(gid);
   $('#clLeave').onclick=()=>{ if(host){ const m=modal('<h3>Close this game?</h3><p class="small dim">Everyone in the lobby is sent back to the menu.</p><div class="row"><button class="btn ghost grow" data-close>Keep</button><button class="btn red grow" id="clX">Close</button></div>'); m.querySelector('#clX').onclick=()=>{ m.remove(); CL.stop(); CL.remove(gid).catch(()=>{}); show('title'); }; }
     else { upd(dd=>({seats:dd.seats.filter(s=>s.uid!==me||s.ai),uids:dd.uids.filter(u=>u!==me)})).then(()=>{ CL.stop(); show('title'); }); } };
@@ -6040,6 +6078,7 @@ async function openYourGames(){ show('join'); const b=$('#joinBody'); b.innerHTM
     b.innerHTML=L.length?L.map(d=>{ const myTurn=d.status==='playing'&&d.turnUid===me; const st=d.status==='lobby'?'In the lobby':d.status==='over'?'Finished':`Round ${d.round} · ${myTurn?'<b style="color:#ffcf6a">your turn</b>':d.turnName?'waiting for '+esc(d.turnName):'AI turn'}`;
       return `<div class="card row" style="gap:8px${myTurn?';border-color:#ffcf6a':''}"><div class="grow"><b>${esc(d.title)}</b><div class="tiny dim">${st} · ${d.seats.length} players · ${d.vp} VP${d.timer?' · '+(TIMERS.find(x=>x[0]===d.timer)||[0,''])[1]:''} · code ${esc(d.code)}</div></div><button class="btn sm ${myTurn?'gold':''}" data-yg="${esc(d.gid)}">${d.status==='lobby'?'Lobby':myTurn?'Play':'Open'}</button></div>`; }).join('')
       :'<div class="small dim">You have no saved online games yet. Host one, or join one from Join Game.</div>';
+    b.innerHTML=PUSH.card()+b.innerHTML; PUSH.wire(b,openYourGames);
     b.querySelectorAll('[data-yg]').forEach(x=>x.onclick=async()=>{ const gid=x.dataset.yg; const d=await CL.get(gid); if(!d){ toast('That game no longer exists'); return; } if(d.status==='lobby') cloudOpenLobby(gid); else cloudOpenGame(gid,false); });
   }catch(e){ b.innerHTML=`<div class="small" style="color:#ff8a80">Could not load your games: ${esc(e.message)}</div>`; } }
 async function yourTurnBadge(){ const bt=$('#btnYours'); if(!bt) return; try{ const L=await CL.mine(); const me=CL.uid(); const n=L.filter(d=>d.status==='playing'&&d.turnUid===me).length; const all=L.filter(d=>d.status!=='over').length;
@@ -6233,7 +6272,7 @@ window.addEventListener('load',()=>{
   document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('title'));
   $('#btnStart').onclick=startFromSetup;
   { const ho=$('#btnHostOnline'); if(ho) ho.onclick=()=>{ if(!setup.seats.length) initSeats(); if(CLOUD_ON()) cloudHost(); else openOnlineLobby(); }; }
-  if(CLOUD_ON()){ const j=$('#btnJoin'); const yb=document.createElement('button'); yb.className='btn'; yb.id='btnYours'; yb.textContent='Your Games'; yb.onclick=openYourGames; j.parentNode.insertBefore(yb,j.nextSibling); yourTurnBadge(); setInterval(()=>{ if(G.screen==='title'){ yourTurnBadge(); } },30000); }
+  if(CLOUD_ON()){ const j=$('#btnJoin'); const yb=document.createElement('button'); yb.className='btn'; yb.id='btnYours'; yb.textContent='Your Games'; yb.onclick=openYourGames; j.parentNode.insertBefore(yb,j.nextSibling); yourTurnBadge(); setTimeout(()=>PUSH.refresh(),3000); { const m=location.search.match(/[?&]g=(C\d{5})/); if(m) setTimeout(()=>openCloudById(m[1]),800); } setInterval(()=>{ if(G.screen==='title'){ yourTurnBadge(); } },30000); }
   $('#sheet .grab').onclick=()=>$('#sheet').classList.toggle('min');
   $('#btnRecenter').onclick=()=>{ centerView(); if(use3D()) BOARD3D.reset(); };
   $('#ctl3d').addEventListener('click',e=>{ const b=e.target.closest('[data-c]'); if(!b) return; const c=b.dataset.c;
