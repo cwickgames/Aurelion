@@ -1,4 +1,4 @@
-/* Aurelion: After the Sundering - Collapsar (black hole), Pulsar, Rift Gate and Asteroid artwork, v4
+/* Aurelion: Empty Thrones - Collapsar (black hole), Pulsar, Rift Gate and Asteroid artwork, v4
    Drop-in file. Needs THREE (r128, the version already inside the game) loaded first.
      const g = AurelionAnomaly.make('collapsar' | 'pulsar' | 'sigma' | 'tau' | 'debris', glowStrength)   -> THREE.Group sized for one hex
      AurelionAnomaly.update(root, seconds, camera)                            -> call once per frame

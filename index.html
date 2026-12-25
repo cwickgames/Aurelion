@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#04050d">
-<title>Aurelion: After the Sundering</title>
+<title>Aurelion: Empty Thrones</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/exo-2@5/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/exo-2@5/700.css">
@@ -414,7 +414,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
 <div id="title" class="scr">
   <canvas id="titleCanvas"></canvas>
   <button id="musBtn" class="musbtn" title="Music on/off">♪</button>
-  <div class="logo"><h1>AURELION</h1><div class="sub">AFTER THE SUNDERING</div></div>
+  <div class="logo"><h1>AURELION</h1><div class="sub">EMPTY THRONES</div></div>
   <div class="menu">
     <button class="btn gold" id="btnNew">New Game</button>
     <button class="btn" id="btnContinue">Continue</button>
@@ -443,7 +443,7 @@ kbd{display:inline-block;padding:2px 7px;border-radius:6px;background:#1a2040;bo
 </div>
 <div class="toastwrap" id="toasts"></div>
 <script>
-/* Aurelion: After the Sundering - Collapsar (black hole), Pulsar, Rift Gate and Asteroid artwork, v4
+/* Aurelion: Empty Thrones - Collapsar (black hole), Pulsar, Rift Gate and Asteroid artwork, v4
    Drop-in file. Needs THREE (r128, the version already inside the game) loaded first.
      const g = AurelionAnomaly.make('collapsar' | 'pulsar' | 'sigma' | 'tau' | 'debris', glowStrength)   -> THREE.Group sized for one hex
      AurelionAnomaly.update(root, seconds, camera)                            -> call once per frame
@@ -4700,8 +4700,8 @@ return {host, guest, supported};
 
 // ================= AURELION — Codex (rules, strategy, multiplayer) =================
 const CODEX = [
-{id:'overview', title:'Welcome to Aurelion: After the Sundering', body:`
-<p><b>Aurelion: After the Sundering</b> is a grand-strategy space conquest game for 2–6 rulers. You expand across a hex galaxy, build fleets, research technology, trade, vote in the Galactic Council, and fight for the ancient Throne World, <b>Aurelion</b>.</p>
+{id:'overview', title:'Welcome to Aurelion: Empty Thrones', body:`
+<p><b>Aurelion: Empty Thrones</b> is a grand-strategy space conquest game for 2–6 rulers. You expand across a hex galaxy, build fleets, research technology, trade, vote in the Galactic Council, and fight for the ancient Throne World, <b>Aurelion</b>.</p>
 <p><b>Victory:</b> the first ruler to reach the victory-point goal (default 10 VP) wins immediately.</p>
 <h4>Ways to score</h4>
 <ul><li><b>Public objectives</b>: revealed one per round. Stage I = 1 VP, Stage II = 2 VP.</li>
@@ -6578,7 +6578,7 @@ window.addEventListener('load',()=>{
   // ---- Oath & Iron launch: countdown on the live title screen, then the game switches over by itself ----
   if(!window.NT_TEST&&window.NT_OI_LAUNCH){ const mn=$('#title .menu');
     const trailerBtn='<button class="btn sm oitrailer" id="oiTrailer">▶ Watch the Trailer</button>';
-    const wire=b=>{ const tb=b.querySelector('#oiTrailer'); if(tb) tb.onclick=e=>{ e.stopPropagation(); playVideo('Oath &amp; Iron · Trailer','oath_iron_trailer.mp4','The Oath &amp; Iron update for Aurelion: After the Sundering.'); }; };
+    const wire=b=>{ const tb=b.querySelector('#oiTrailer'); if(tb) tb.onclick=e=>{ e.stopPropagation(); playVideo('Oath &amp; Iron · Trailer','oath_iron_trailer.mp4','The Oath &amp; Iron update for Aurelion: Empty Thrones.'); }; };
     if(window.NT_OI_LIVE){ document.title='Aurelion: Oath & Iron';
       if(mn){ const b=document.createElement('div'); b.className='oibadge'; b.innerHTML=window.NT_DEMO?'FREE DEMO<span>10 species · Skirmish games · play online or against the AI.<br>The full game is coming to Steam.</span>'+trailerBtn:'OATH &amp; IRON<span>is live! 4 new species · Lancers &amp; Dropships · Barracks · new Mandates · Alliances</span>'+trailerBtn; mn.insertBefore(b,mn.firstChild); wire(b); } }
     else if(mn){ const b=document.createElement('div'); b.className='oibadge'; mn.insertBefore(b,mn.firstChild);

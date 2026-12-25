@@ -1,4 +1,4 @@
-# Aurelion: After the Sundering
+# Aurelion: Empty Thrones
 
 A mobile 4X space strategy game by CwickGames.
 
