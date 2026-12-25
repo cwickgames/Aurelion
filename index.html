@@ -6015,7 +6015,7 @@ function renderTabs(){ try{ if(G.s&&G.screen==='game') renderStrip(); }catch(e){
   $('#tabs').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ G.tab=b.dataset.tab; renderTabs(); $('#page').classList.toggle('on',G.tab!=='map'); renderPage(); }); $('#page').classList.toggle('on',G.tab!=='map'); }
 function techTip(o){ const L=o.techs.map(id=>NT.TECH[id]).filter(Boolean); if(!L.length) return `<b>${esc(o.name)}</b><br><span class="dim">No technology researched yet.</span>`;
   const order=['B','G','Y','R']; L.sort((a,b)=>(order.indexOf(a.c)<0?9:order.indexOf(a.c))-(order.indexOf(b.c)<0?9:order.indexOf(b.c))||a.name.localeCompare(b.name));
-  return `<b>${esc(o.name)}: ${L.length} tech${L.length>1?'s':''}</b>`+L.map(t=>`<div style="display:flex;align-items:center;gap:6px;margin-top:3px"><i style="flex:none;width:9px;height:9px;border-radius:50%;background:${D.COLORS[t.c]||'#888'}"></i>${esc(t.name)}${t.unit?' <span class="dim">◆ unit</span>':''}</div>`).join(''); }
+  return `<b>${esc(o.name)}: ${L.length} tech${L.length>1?'s':''}</b>`+L.map(t=>`<div style="display:flex;gap:6px;margin-top:5px;max-width:290px"><i style="flex:none;width:9px;height:9px;border-radius:50%;margin-top:4px;background:${D.COLORS[t.c]||'#888'}"></i><div><b style="font-weight:600">${esc(t.name)}</b>${t.unit?' <span class="dim">◆ unit</span>':''}${t.desc?`<div class="dim" style="font-size:11.5px;line-height:1.35">${esc(t.desc)}</div>`:''}</div></div>`).join(''); }
 function renderPage(){ const s=G.s; if(G.tab==='map') return; const pg=$('#page'); const p=me(); const P=s.players[p]; let title='', body='';
   if(G.tab==='empire'){ title='Empire';
     const pls=NT.ownedPlanets(s,p);
