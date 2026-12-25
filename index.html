@@ -143,18 +143,18 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
 .tc-scroller::-webkit-scrollbar{display:none}
 .tcpick{--cw:min(300px,78vw,calc((100vh - 150px)*0.714))}
 .tc-slot{flex:0 0 auto;width:var(--cw);margin:0 8px;scroll-snap-align:center;perspective:1200px}
-.tc-card{position:relative;width:100%;aspect-ratio:5/7;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,.7,.3,1);cursor:pointer}
-.tc-card.flipped{transform:rotateY(180deg)}
-.tc-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;padding:9px;display:flex;flex-direction:column;gap:6px;overflow:hidden;
+.tc-card{position:relative;width:100%;aspect-ratio:5/7;cursor:pointer}
+/* Flip without 3D back faces (Firefox drew the back face invisible): the card turns edge-on, the faces swap at the half-way point, and it turns back */.tc-card.flipped{animation:tcflipA .6s}.tc-card.unflip{animation:tcflipB .6s}@keyframes tcflipA{0%{transform:rotateY(0);animation-timing-function:cubic-bezier(.5,0,1,1)}50%{transform:rotateY(90deg);animation-timing-function:cubic-bezier(0,0,.5,1)}100%{transform:rotateY(0)}}@keyframes tcflipB{0%{transform:rotateY(0);animation-timing-function:cubic-bezier(.5,0,1,1)}50%{transform:rotateY(-90deg);animation-timing-function:cubic-bezier(0,0,.5,1)}100%{transform:rotateY(0)}}
+.tc-face{position:absolute;inset:0;border-radius:16px;padding:9px;display:flex;flex-direction:column;gap:6px;overflow:hidden;
   background:linear-gradient(160deg,color-mix(in srgb,var(--fc) 30%,#10142a),#0a0d1c 55%,color-mix(in srgb,var(--fc) 18%,#06070f));
   border:3px solid var(--fc);box-shadow:0 0 0 2px #000,0 18px 40px #000c,inset 0 0 0 1px #ffffff22}
-.tc-back{transform:rotateY(180deg)}
+
 /* Firefox ignores backface-visibility for animated/blended layers inside a face, so also swap the faces at the half-way point */
 .tc-face{transition:visibility 0s linear .3s}
 .tc-back{visibility:hidden}
 .tc-card.flipped .tc-front{visibility:hidden}
 .tc-card.flipped .tc-back{visibility:visible}
-@media (prefers-reduced-motion:reduce){.tc-face{transition:none}}
+@media (prefers-reduced-motion:reduce){.tc-face{transition:none}.tc-card.flipped,.tc-card.unflip{animation:none}}
 .tc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0008;border:1px solid #ffffff22;border-radius:9px;padding:4px 6px 4px 9px}
 .tc-name{font-family:Orbitron,sans-serif;font-size:clamp(12px,4vw,15px);font-weight:700;color:var(--fc);letter-spacing:.03em;line-height:1.1}
 .tc-art{position:relative;flex:1 1 52%;min-height:0;border-radius:8px;overflow:hidden;border:2px solid #000;box-shadow:inset 0 0 0 1px #ffffff33}
@@ -4065,6 +4065,23 @@ function init(container){
   ray=new THREE.Raycaster(); initInput(); on=true; setupFx(); resize(); window.addEventListener('resize',resize);
 }
 // ---------- grid ----------
+// each hex is a raised, bevelled plate with a glassy top: dark tinted glass, a glowing rim, brighter corners and a slow sheen
+let plateGeo=null, plateMat=null, glassGeo=null;
+function hexShape(r){ const s=new THREE.Shape(); for(let i=0;i<6;i++){ const a=Math.PI/180*(60*i-30); const x=r*Math.cos(a), y=r*Math.sin(a); i?s.lineTo(x,y):s.moveTo(x,y); } s.closePath(); return s; }
+function glassMat(){ const m=new THREE.ShaderMaterial({uniforms:{uT:{value:0},uTint:{value:new THREE.Color('#5b7cff')},uGlow:{value:0.6},uDark:{value:0},uSeed:{value:Math.random()*10}},transparent:true,depthWrite:false,
+  vertexShader:`varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:NOISE_GLSL+`
+  uniform float uT,uGlow,uDark,uSeed; uniform vec3 uTint; varying vec2 vP;
+  void main(){ vec2 q=abs(vP); float d=max(q.y*.866025+q.x*.5, q.x)/.80;          // 0 centre .. 1 at the edge (pointy-top hex, radius .92)
+    float rim=smoothstep(.90,.985,d)*(1.-smoothstep(.99,1.0,d));
+    float ang=atan(vP.y,vP.x); float corner=pow(max(cos(6.*ang),0.),28.)*smoothstep(.72,.98,d);
+    float sheen=pow(max(0.,1.-abs(dot(vP,vec2(.7071))*2.2-mod(uT*.05+uSeed,3.)+1.5)),6.)*.5;
+    float dust=fbm(vP*6.+uSeed)*.5+fbm(vP*22.-uSeed)*.25;
+    vec3 glass=mix(vec3(.02,.035,.09),uTint*.35,.35+.25*(1.-d));
+    vec3 col=glass*(.8+dust*.5) + uTint*rim*.95*uGlow + vec3(1.,.97,.9)*corner*.45*uGlow + vec3(.6,.75,1.)*sheen*.18;
+    float a=mix(.09,.3,smoothstep(.25,1.,d))+rim*.45*uGlow+corner*.25+sheen*.05;
+    col=mix(col,vec3(0.),uDark); a=mix(a,.72,uDark);
+    gl_FragColor=vec4(col,a); }`}); animMats.push(m); return m; }
 const hexPts=(r)=>{ const a=[]; for(let i=0;i<=6;i++){ const t=Math.PI/180*(60*i-30); a.push(new THREE.Vector3(r*Math.cos(t),0,r*Math.sin(t))); } return a; };
 function build(s){ gameRef=s; while(gridG.children.length) gridG.remove(gridG.children[0]);
   const fillGeo=new THREE.CircleGeometry(0.96,6); fillGeo.rotateX(-Math.PI/2); fillGeo.rotateY(Math.PI/6);
@@ -4072,7 +4089,12 @@ function build(s){ gameRef=s; while(gridG.children.length) gridG.remove(gridG.ch
   for(const k in s.hexes){ const h=s.hexes[k]; const p=hp(h);
     const fill=new THREE.Mesh(fillGeo,new THREE.MeshBasicMaterial({color:'#3a5aff',transparent:true,opacity:0.0,depthWrite:false,side:THREE.DoubleSide}));
     fill.position.set(p.x,-0.02,p.z); fill.userData.key=k; gridG.add(fill);
-    const line=new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:'#4a6ad8',transparent:true,opacity:0.35})); line.position.set(p.x,0,p.z); line.layers.enable(GLOW); gridG.add(line); fill.userData.line=line; }
+    const line=new THREE.Line(lineGeo,new THREE.LineBasicMaterial({color:'#4a6ad8',transparent:true,opacity:0.35})); line.position.set(p.x,0,p.z); line.layers.enable(GLOW); gridG.add(line); fill.userData.line=line;
+    if(!plateGeo){ plateGeo=new THREE.ExtrudeGeometry(hexShape(0.9),{depth:0.05,bevelEnabled:true,bevelThickness:0.018,bevelSize:0.022,bevelSegments:2}); plateGeo.rotateX(-Math.PI/2);
+      plateMat=new THREE.MeshStandardMaterial({color:'#1a2136',metalness:0.85,roughness:0.35,transparent:true,opacity:0.5});
+      glassGeo=new THREE.CircleGeometry(0.92,6); glassGeo.rotateX(-Math.PI/2); glassGeo.rotateY(Math.PI/6); }
+    const plate=new THREE.Mesh(plateGeo,plateMat); plate.position.set(p.x,-0.12,p.z); gridG.add(plate);
+    const glass=new THREE.Mesh(glassGeo,glassMat()); glass.position.set(p.x,-0.045,p.z); gridG.add(glass); fill.userData.glass=glass.material; }
 }
 const tileOf=k=>gridG.children.find(c=>c.userData.key===k);
 // ---------- 3D models ----------
@@ -4145,13 +4167,65 @@ function planetMesh3d(pl,s,r){ const g=new THREE.Group();
     g.add(orb); }
   if(pl.trait==='harmonic'&&!pl.throne){ const ring=new THREE.Mesh(geo('ringH',()=>new THREE.RingGeometry(1.3,1.75,48)),new THREE.MeshBasicMaterial({color:'#c9b0ff',transparent:true,opacity:0.35,side:THREE.DoubleSide,depthWrite:false})); ring.scale.setScalar(r); ring.rotation.x=-Math.PI/2.6; g.add(ring); }
   return g; }
+const animMats=[];   // shader materials that need the clock each frame
+const NOISE_GLSL=`
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*vn(p); p*=2.03; a*=.5; } return s; }`;
+// accretion disk: hot white inner edge to deep red outer edge, spiralling turbulence, the approaching side brighter
+function diskMat(){ if(mcache.disk) return mcache.disk; const m=new THREE.ShaderMaterial({uniforms:{uT:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+  vertexShader:`varying vec2 vP; void main(){ vP=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader:NOISE_GLSL+`
+  uniform float uT; varying vec2 vP;
+  void main(){ float r=length(vP); float a=atan(vP.y,vP.x); float k=clamp((r-.24)/.74,0.,1.);
+    float spin=uT*(1.6/(r+.15));                                   // inner gas orbits faster
+    float n=fbm(vec2(a*3.0+spin, r*9.0)); float st=fbm(vec2(a*14.0+spin*1.3, r*40.0));
+    vec3 hot=vec3(1.0,.96,.88), mid=vec3(1.0,.62,.22), cold=vec3(.55,.12,.05);
+    vec3 c=mix(hot,mid,smoothstep(0.,.35,k)); c=mix(c,cold,smoothstep(.35,1.,k));
+    float dop=.55+.45*(.5+.5*sin(a));                               // relativistic beaming: one side brighter
+    float inner=smoothstep(0.,.05,k);                                // sharp inner edge (innermost stable orbit)
+    float fall=pow(1.-k,1.15);
+    float I=inner*fall*(.55+.9*n)*(.75+.5*st)*dop;
+    gl_FragColor=vec4(c*I*2.2, min(1.,I*1.3)); }`}); animMats.push(m); return mcache.disk=m; }
+// what the eye sees right round the hole: the thin photon ring, and the far side of the disk bent up over the top (and under the bottom)
+function lensTex(){ return canvasTex('lens',(g,w,h)=>{ g.clearRect(0,0,w,h); const cx=w/2, cy=h/2;
+    const arc=(ry,lw,col,a0,a1)=>{ g.save(); g.translate(cx,cy); g.scale(1,ry); g.strokeStyle=col; g.lineWidth=lw; g.beginPath(); g.arc(0,0,w*0.205,a0,a1); g.restore(); g.stroke(); };
+    g.globalCompositeOperation='lighter';
+    const hg=g.createRadialGradient(cx,cy,w*0.17,cx,cy,w*0.5); hg.addColorStop(0,'rgba(255,170,80,0)'); hg.addColorStop(0.18,'rgba(255,170,80,0.22)'); hg.addColorStop(0.45,'rgba(255,120,40,0.06)'); hg.addColorStop(1,'rgba(255,80,20,0)'); g.fillStyle=hg; g.fillRect(0,0,w,h);
+    for(let i=0;i<10;i++){ g.strokeStyle=`rgba(255,${190+i*5},${120+i*12},${0.10+i*0.02})`; g.lineWidth=10-i*0.8; g.beginPath(); g.ellipse(cx,cy-w*0.02,w*(0.27-i*0.004),w*(0.22-i*0.004),0,Math.PI*1.05,Math.PI*1.95); g.stroke(); }   // lensed far disk, over the top
+    for(let i=0;i<6;i++){ g.strokeStyle=`rgba(255,180,110,${0.05+i*0.015})`; g.lineWidth=6-i*0.7; g.beginPath(); g.ellipse(cx,cy+w*0.02,w*(0.25-i*0.004),w*(0.2-i*0.004),0,Math.PI*0.08,Math.PI*0.92); g.stroke(); }    // and the fainter image under the bottom
+    g.strokeStyle='rgba(255,245,225,0.95)'; g.lineWidth=2.2; g.beginPath(); g.arc(cx,cy,w*0.178,0,6.283); g.stroke();                         // photon ring
+    g.strokeStyle='rgba(255,220,170,0.35)'; g.lineWidth=6; g.beginPath(); g.arc(cx,cy,w*0.18,0,6.283); g.stroke(); },256,256); }
+// pulsar beam: bright at the star, fading out along its length, soft at the edges
+function beamMat(){ if(mcache.beam2) return mcache.beam2; const m=new THREE.ShaderMaterial({uniforms:{uT:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+  vertexShader:`varying float vH; varying vec3 vN; varying vec3 vV; void main(){ vH=uv.y; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader:`uniform float uT; varying float vH; varying vec3 vN; varying vec3 vV;
+  void main(){ float along=pow(1.-vH,1.7); float edge=pow(abs(dot(vN,vV)),0.7); float flick=.85+.15*sin(uT*30.+vH*40.);
+    float I=along*edge*flick; gl_FragColor=vec4(vec3(.62,.84,1.)*I*1.1, min(1.,I*.8)); }`}); animMats.push(m); return mcache.beam2=m; }
+function fieldLines(){ const g=new THREE.Group(); const mat=new THREE.LineBasicMaterial({color:'#7fb8ff',transparent:true,opacity:0.1,blending:THREE.AdditiveBlending,depthWrite:false});
+  for(const L of [0.38,0.55]) for(let k=0;k<4;k++){ const pts=[]; for(let i=0;i<=40;i++){ const th=0.18+i/40*(Math.PI-0.36); const r=L*Math.sin(th)**2; pts.push(new THREE.Vector3(r*Math.sin(th),r*Math.cos(th),0)); }
+    const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat); ln.rotation.y=k*Math.PI/2+(L>0.4?0.4:0); g.add(ln); }
+  return g; }
 function anomaly(kind){ const g=new THREE.Group(); g.userData.fxRoot=true;
-  if(kind==='collapsar'){ const hole=new THREE.Mesh(geo('bh',()=>new THREE.SphereGeometry(0.28,32,20)),new THREE.MeshBasicMaterial({color:'#000000'})); g.add(hole);
-    const disk=new THREE.Mesh(geo('disk',()=>new THREE.RingGeometry(0.34,0.95,64)),new THREE.MeshBasicMaterial({map:canvasTex('acc',(c,w,h)=>{ const gr=c.createRadialGradient(w/2,h/2,w*0.17,w/2,h/2,w/2); gr.addColorStop(0,'#fff6d0'); gr.addColorStop(0.3,'#ffb040'); gr.addColorStop(0.7,'#ff5a1a88'); gr.addColorStop(1,'#ff3a0000'); c.fillStyle=gr; c.fillRect(0,0,w,h); for(let i=0;i<40;i++){ c.strokeStyle='rgba(255,230,180,0.25)'; c.lineWidth=2; c.beginPath(); c.arc(w/2,h/2,w*0.2+Math.random()*w*0.28,Math.random()*6,Math.random()*6+1); c.stroke(); } },256,256),transparent:true,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
-    disk.rotation.x=-Math.PI/2.3; disk.userData.spinZ=0.9; g.add(disk); const ph=glow('#ffb040',1.4,0.35); g.add(ph); }
-  if(kind==='pulsar'){ const star=new THREE.Mesh(geo('pstar',()=>new THREE.SphereGeometry(0.12,20,14)),new THREE.MeshBasicMaterial({color:'#e8f6ff'})); g.add(star); g.add(glow('#9fd8ff',1.6,0.9));
-    const beams=new THREE.Group(); const bm=new THREE.MeshBasicMaterial({color:'#9fdcff',transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
-    [1,-1].forEach(d=>{ const c=new THREE.Mesh(geo('beam',()=>new THREE.ConeGeometry(0.12,1.6,16,1,true)),bm); c.position.y=d*0.85; if(d<0) c.rotation.x=Math.PI; beams.add(c); }); beams.rotation.z=0.5; beams.userData.spinY=1.6; g.add(beams); }
+  if(kind==='collapsar'){
+    const hole=new THREE.Mesh(geo('bh2',()=>new THREE.SphereGeometry(0.2,40,24)),mcache.bh||(mcache.bh=new THREE.MeshBasicMaterial({color:'#000000'}))); hole.renderOrder=2; g.add(hole);
+    // the disk is kept turned toward the viewer, almost edge-on, so it always reads as a bright band crossing the hole
+    const face=new THREE.Group(); face.userData.faceCam=true; g.add(face);
+    const disk=new THREE.Mesh(geo('disk2',()=>new THREE.RingGeometry(0.24,0.98,160,8)),diskMat()); disk.rotation.x=-Math.PI/2+0.2; face.add(disk);
+    const lens=new THREE.Sprite(new THREE.SpriteMaterial({map:lensTex(),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false})); lens.scale.set(1.12,1.12,1); lens.renderOrder=3; g.add(lens);
+    const shadow=new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex('bhshadow',(c,w,h)=>{ const gr=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2); gr.addColorStop(0,'rgba(0,0,0,1)'); gr.addColorStop(0.34,'rgba(0,0,0,1)'); gr.addColorStop(0.42,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=gr; c.fillRect(0,0,w,h); },128,128),transparent:true,depthWrite:false,depthTest:false}));
+    shadow.scale.set(1.12,1.12,1); shadow.renderOrder=4; g.add(shadow);                     // keeps the shadow black even where the bent light passes in front
+    g.add(glow('#ff9a40',1.7,0.12)); }
+  if(kind==='pulsar'){
+    const star=new THREE.Mesh(geo('pstar2',()=>new THREE.SphereGeometry(0.045,24,16)),mcache.pstar||(mcache.pstar=new THREE.MeshBasicMaterial({color:'#dcecff'}))); star.userData.noGlow=true; g.add(star);
+    g.add(glow('#ffffff',0.16,0.8)); g.add(glow('#bfe0ff',0.34,0.35)); g.add(glow('#4f8dff',0.75,0.1));
+    const spinner=new THREE.Group(); spinner.userData.spinY=2.4; g.add(spinner);
+    const axis=new THREE.Group(); axis.rotation.z=0.42; spinner.add(axis);          // magnetic axis tilted off the spin axis: the lighthouse sweep
+    const bg=geo('beam3',()=>new THREE.CylinderGeometry(0.07,0.008,0.7,32,10,true));
+    [1,-1].forEach(d=>{ const c=new THREE.Mesh(bg,beamMat()); c.position.y=d*0.37; if(d<0) c.rotation.x=Math.PI; axis.add(c); });
+    axis.add(fieldLines());
+    const disc=new THREE.Mesh(geo('pdisc',()=>new THREE.RingGeometry(0.09,0.34,64)),mcache.pdisc||(mcache.pdisc=new THREE.MeshBasicMaterial({map:canvasTex('pdisc',(c,w,h)=>{ const gr=c.createRadialGradient(w/2,h/2,w*0.12,w/2,h/2,w/2); gr.addColorStop(0,'rgba(170,210,255,0.22)'); gr.addColorStop(1,'rgba(90,140,255,0)'); c.fillStyle=gr; c.fillRect(0,0,w,h); },128,128),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})));
+    disc.rotation.x=-Math.PI/2; g.add(disc); }
   if(kind==='debris'){ const n=46; const im=new THREE.InstancedMesh(geo('rock',()=>new THREE.DodecahedronGeometry(0.07,0)),new THREE.MeshStandardMaterial({color:'#4a3e36',roughness:1,metalness:0.05,flatShading:true}),n); const m=new THREE.Matrix4(), q=new THREE.Quaternion(), sc=new THREE.Vector3(), ps=new THREE.Vector3();
     for(let i=0;i<n;i++){ const a=Math.random()*6.283, r=0.15+Math.random()*0.75; ps.set(Math.cos(a)*r,(Math.random()-0.5)*0.35,Math.sin(a)*r); q.setFromEuler(new THREE.Euler(Math.random()*3,Math.random()*3,0)); const k=0.5+Math.random()*1.6; sc.set(k,k*(0.6+Math.random()*0.6),k); m.compose(ps,q,sc); im.setMatrixAt(i,m); }
     im.userData.spinY=0.08; g.add(im); }
@@ -4174,6 +4248,14 @@ function sync(s){ if(!on) return; if(s!==gameRef) build(s);
     if(h.void){ edge='#7a40ff'; fillC='#000000'; fillO=0.8; lineO=0.4; }
     if(h.unstable){ edge='#ff5a46'; lineO=1; }
     tile.userData.base={edge,fillC,fillO,lineO};
+    { const gm=tile.userData.glass; if(gm){ let tint='#5b7cff', gl=0.55, dk=0;
+        if(h.anomaly) tint={pulsar:'#9fd0ff',collapsar:'#ff9a4a',debris:'#c09a70',veil:'#c46aff'}[h.anomaly]||tint;
+        if(h.kind==='home'){ tint=s.players[h.home].color; gl=1; }
+        if(h.kind==='throne'){ tint='#f2c14e'; gl=1; }
+        if(!h.charted){ tint='#3a4466'; gl=0.3; dk=0.35; }
+        if(h.void){ tint='#7a40ff'; gl=0.5; dk=0.75; }
+        if(h.unstable){ tint='#ff5a46'; gl=0.9; }
+        gm.uniforms.uTint.value.set(tint); gm.uniforms.uGlow.value=gl; gm.uniforms.uDark.value=dk; } }
     if(!h.charted){ labels['u'+k]={x:p.x,y:0.35,z:p.z,html:`<div class="l3 unk">?</div>`}; }
     if(h.anomaly){ const a=anomaly(h.anomaly); a.position.set(p.x,0.45,p.z); dyn.add(a);
       if(h.charted&&!h.planets.length) labels['a'+k]={x:p.x,y:-0.05,z:p.z+0.55,html:`<div class="l3 an">${(h.void?'The Void':h.unstable?'⚠ Unstable':{debris:'Debris Belt',veil:'Dust Veil',collapsar:'Collapsar',pulsar:'Pulsar'}[h.anomaly])}</div>`}; }
@@ -4290,6 +4372,8 @@ function frame(now){ if(!on||!gameRef) return; const t=now/1000, dt=Math.min(0.0
         for(const k in rng){ const tl=tileOf(k); if(!tl) continue; const all=rng[k]==='all'; const r=new THREE.Mesh(rg,all?mA:mS); r.position.set(tl.position.x,0.03,tl.position.z); r.layers.enable(GLOW); rangeG.add(r); const f=new THREE.Mesh(fg,all?fA:fS); f.position.set(tl.position.x,0.02,tl.position.z); rangeG.add(f); }
         rangeG.userData.mats=[mA,mS]; world.add(rangeG); } }
     if(rangeG){ const [mA,mS]=rangeG.userData.mats; mA.opacity=0.6+0.3*pulse; mS.opacity=0.45+0.2*pulse; } }
+  for(const m of animMats) m.uniforms.uT.value=t;
+  dyn.traverse(o=>{ if(o.userData.faceCam){ o.parent.updateMatrixWorld(); const pq=new THREE.Quaternion(); o.parent.getWorldQuaternion(pq); o.quaternion.copy(pq.invert().multiply(cam.quaternion)); } });
   dyn.traverse(o=>{ const u=o.userData; if(u.spinY) o.rotation.y+=dt*u.spinY; if(u.spinZ) o.rotation.z+=dt*u.spinZ;
     if(u.bob!==undefined&&o.parent===dyn){ if(u.by===undefined) u.by=o.position.y; o.position.y=u.by+Math.sin(t*1.1+u.bob)*0.035; }
     if(u.orbit){ u.orbit.ang+=dt*0.08; o.position.x=u.orbit.cx+Math.cos(u.orbit.ang)*u.orbit.rad; o.position.z=u.orbit.cz+Math.sin(u.orbit.ang)*u.orbit.rad; o.rotation.y=-u.orbit.ang-Math.PI/2; }
@@ -4854,7 +4938,7 @@ function speciesBrowser(onPick, taken, startId, title, pickVerb){
     if(t.closest('[data-prev]')){ go(idx-1); return; } if(t.closest('[data-next]')){ go(idx+1); return; }
     const dd=t.closest('[data-dossier]'); if(dd){ e.stopPropagation(); dossier(NT.FAC[dd.dataset.dossier]); return; }
     if(t.closest('[data-pick]')){ const f=list[idx]; ov.remove(); onPick(f); return; }
-    const card=t.closest('.tc-card'); if(card){ const i=list.findIndex(f=>f.id===card.dataset.fid); if(i!==idx){ go(i); return; } card.classList.toggle('flipped'); } });
+    const card=t.closest('.tc-card'); if(card){ const i=list.findIndex(f=>f.id===card.dataset.fid); if(i!==idx){ go(i); return; } const fl=card.classList.toggle('flipped'); card.classList.toggle('unflip',!fl); } });
   const key=e=>{ if(!document.body.contains(ov)){ document.removeEventListener('keydown',key); return; } if(e.key==='ArrowLeft') go(idx-1); if(e.key==='ArrowRight') go(idx+1); if(e.key==='Escape') ov.remove(); };
   document.addEventListener('keydown',key);
   // size the card from the space that is really visible (iPad Safari's 100vh includes area hidden behind its toolbars)

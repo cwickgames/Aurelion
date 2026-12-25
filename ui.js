@@ -132,7 +132,7 @@ function speciesBrowser(onPick, taken, startId, title){
     if(t.closest('[data-prev]')){ go(idx-1); return; } if(t.closest('[data-next]')){ go(idx+1); return; }
     const dd=t.closest('[data-dossier]'); if(dd){ e.stopPropagation(); dossier(NT.FAC[dd.dataset.dossier]); return; }
     if(t.closest('[data-pick]')){ const f=list[idx]; ov.remove(); onPick(f); return; }
-    const card=t.closest('.tc-card'); if(card){ const i=list.findIndex(f=>f.id===card.dataset.fid); if(i!==idx){ go(i); return; } card.classList.toggle('flipped'); } });
+    const card=t.closest('.tc-card'); if(card){ const i=list.findIndex(f=>f.id===card.dataset.fid); if(i!==idx){ go(i); return; } const fl=card.classList.toggle('flipped'); card.classList.toggle('unflip',!fl); } });
   const key=e=>{ if(!document.body.contains(ov)){ document.removeEventListener('keydown',key); return; } if(e.key==='ArrowLeft') go(idx-1); if(e.key==='ArrowRight') go(idx+1); if(e.key==='Escape') ov.remove(); };
   document.addEventListener('keydown',key);
   requestAnimationFrame(()=>{ slots[idx].scrollIntoView({inline:'center',block:'nearest'}); upd(); }); }
