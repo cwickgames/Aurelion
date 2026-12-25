@@ -6352,12 +6352,15 @@ async function cloudReclaim(){ const seats=(G.cloud.mySeats||[]); try{ await CL.
       seats.forEach(p=>{ if(s.players[p].away){ s.players[p].ai=false; delete s.players[p].away; ch=true; s.log.push({r:s.round,t:`${s.players[p].name} is back in command.`,p}); } });
       if(!ch) return null; cloudAdvance(s,null); return Object.assign({state:await CL.pack(s),ver:d.ver+1},CL.meta(d,s)); }); }catch(e){ toast('⚠ '+esc(e.message)); } }
 function cloudBanner(){ let el=$('#cloudBar'); if(G.mode!=='cloud'||!G.s){ if(el) el.remove(); return; } const d=G.cloud.d; const s=G.s;
-  if(!el){ el=document.createElement('div'); el.id='cloudBar'; el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(6px + var(--sat,0px));z-index:40;background:#0b1130ee;border:1px solid #ffffff26;border-radius:12px;padding:5px 10px;font-size:12px;display:flex;gap:8px;align-items:center;max-width:92vw'; document.body.appendChild(el); }
+  if(!el){ el=document.createElement('div'); el.id='cloudBar'; el.style.cssText='position:fixed;left:calc(8px + var(--sal,0px));top:calc(6px + var(--sat,0px));z-index:40;background:#0b1130ee;border:1px solid #ffffff26;border-radius:12px;padding:5px 10px;font-size:12px;display:flex;gap:8px;align-items:center;max-width:92vw'; document.body.appendChild(el); }
   const away=(G.cloud.mySeats||[]).some(p=>s.players[p]&&s.players[p].away);
   const t=d.turnSeat; const mineTurn=(G.cloud.mySeats||[]).includes(t)&&!s.players[t].ai;
   const left=d.deadline?Math.max(0,d.deadline-Date.now()):0; const fmt=ms=>ms>=3600000?Math.round(ms/3600000)+' h':ms>=60000?Math.round(ms/60000)+' min':Math.round(ms/1000)+' s';
   el.innerHTML=`<span style="color:#9fb4ff">☁ ${esc(d.code)}</span>${s.phase==='over'?'<b>Game over</b>':mineTurn?`<b style="color:#ffcf6a">Your turn</b>${left?` · ${fmt(left)} left`:''}`:d.turnName?`Waiting for <b>${esc(d.turnName)}</b>${left?` · ${fmt(left)}`:''}`:(t>=0&&s.players[t]&&s.players[t].away)?'Paused until a player returns':'AI is playing…'}${G.spectator?' · 👁 watching':''}${away?'<button class="btn sm gold" id="clBack" style="padding:3px 8px">Take back control</button>':''}`;
-  const bb=$('#clBack'); if(bb) bb.onclick=cloudReclaim; }
+  const bb=$('#clBack'); if(bb) bb.onclick=cloudReclaim;
+  // sit just under the top bar and the player strip so it never covers the resource tiles
+  const place=()=>{ let b=0; for(const x of [$('#hud'),$('#pstrip')]){ if(!x||getComputedStyle(x).display==='none') continue; const r=x.getBoundingClientRect(); if(r.height&&r.top<120) b=Math.max(b,r.bottom); } if(b) el.style.top=(b+4)+'px'; };
+  place(); requestAnimationFrame(place); if(!G._cbPlace){ G._cbPlace=1; addEventListener('resize',()=>{ const e=$('#cloudBar'); if(e) cloudBanner(); }); } }
 
 // ---------- your games ----------
 async function openYourGames(){ show('join'); const b=$('#joinBody'); b.innerHTML='<div class="small dim">Loading your games…</div>'; $('#join h2').textContent='Your Games';
