@@ -4899,15 +4899,16 @@ const MUSIC=(()=>{
   let wanted=null; let a=null,b=null, cur=null, mood=null, unlocked=false, vol=0.5, muted=false, broken=false, order={}, pos={}, fadeT=null;
   function load(){ try{ const st=JSON.parse(localStorage.getItem('nt_music')||'{}'); if(typeof st.vol==='number') vol=st.vol; muted=!!st.muted; }catch(e){} }
   function save(){ try{ localStorage.setItem('nt_music',JSON.stringify({vol,muted})); }catch(e){} }
-  function el(){ const x=new Audio(); x.preload='auto'; x.volume=0; x.addEventListener('ended',()=>{ if(x===cur) next(); }); x.addEventListener('error',()=>{ if(x!==cur||!x.src) return; if(x.dataset.try!=='1'){ x.dataset.try='1'; baseI=(baseI+1)%BASES.length; x.src=BASES[baseI]+x.dataset.t+'.mp3'; const p=x.play(); if(p&&p.catch) p.catch(()=>{}); return; } fails++; if(fails>3) broken=true; else next(); });
+  function el(){ const x=new Audio(); x.preload='auto'; x.volume=0; x.addEventListener('ended',()=>{ if(x===cur) next(); }); x.addEventListener('error',()=>{ if(x!==cur||!x.src) return; if(x.dataset.try!=='1'){ x.dataset.try='1'; baseI=(baseI+1)%BASES.length; x.src=BASES[baseI]+x.dataset.t+'.mp3'; const p=x.play(); if(p&&p.catch) p.catch(()=>{}); return; } const bad=x.dataset.t; for(const k in SETS){ SETS[k]=SETS[k].filter(t=>t!==bad); if(!SETS[k].length) delete SETS[k]; } order={}; fails++; if(fails>6||!Object.keys(SETS).length) broken=true; else next(); });
   x.addEventListener('playing',()=>{ fails=0; }); return x; }
+  // a track that isn't on the server is dropped from the playlists instead of switching all music off
   let fails=0;
   function target(){ return muted?0:vol*0.8; }
-  function pick(m){ const set=SETS[m]||SETS.map; if(set.length===1) return set[0];
+  function pick(m){ const set=SETS[m]||SETS.map||SETS[Object.keys(SETS)[0]]; if(!set) return null; if(set.length===1) return set[0];
     if(!order[m]||pos[m]>=order[m].length){ const o=set.slice(); for(let i=o.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]]; }
       if(cur&&o[0]===cur.dataset.t&&o.length>1) o.push(o.shift()); order[m]=o; pos[m]=0; }
     return order[m][pos[m]++]; }
-  function play(track){ if(broken||!unlocked) return; if(muted){ wanted=track; return; } if(!a){ a=el(); b=el(); }
+  function play(track){ if(broken||!unlocked||!track) return; if(muted){ wanted=track; return; } if(!a){ a=el(); b=el(); }
     const nx=(cur===a)?b:a, old=cur; if(old&&old.dataset.t===track&&!old.paused) return;
     nx.dataset.t=track; nx.dataset.try='0'; nx.src=BASES[baseI]+track+'.mp3'; nx.loop=(mood==='title'||mood==='battle'); nx.volume=0; nx.currentTime=0;
     const p=nx.play(); if(p&&p.catch) p.catch(()=>{});
