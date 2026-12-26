@@ -5746,6 +5746,7 @@ function render(){ const s=G.s; if(!s||G.screen!=='game') return; rulesNow(); if
     <div class="me">${NT.CQ(s)?`<span class="pill gold" title="Species still alive">☠ ${NT.aliveIds(s).length} left</span>${P.out?`<span class="pill">fallen${P.vassalOf!=null?` · serves ${esc(NT.pname(s,P.vassalOf))}`:''}</span>`:''}`:`<span class="pill gold">★ ${P.vp}/${s.cfg.vpGoal}</span>`}<span class="pill" title="resources available">⬢ ${NT.avail(s,vp,'res')-P.tg}</span><span class="pill" title="influence available">✦ ${NT.avail(s,vp,'inf')-P.tg}</span><span class="pill">💰 ${P.tg}</span><span class="pill" title="commodities">📦 ${P.comm}</span><span class="pill" title="tactic / fleet / strategy">⚑ ${P.cmd.tactic}/${P.cmd.fleet}/${P.cmd.strat}</span></div>` : '';
   { const hb=document.querySelector('#btnHome'); if(hb) hb.onclick=goHome; }
   if(G.mode==='guest'){ const h=$('#hud'); if(h&&!h.querySelector('#netBadge')){ h.insertAdjacentHTML('beforeend','<button id="netBadge" class="btn sm ghost" style="margin-left:6px;padding:4px 8px;font-size:12px">● <span>Live</span></button>'); h.querySelector('#netBadge').onclick=()=>{ if(!NET.guest.open){ guestReconnect(); toast('Reconnecting…'); return; } G.syncAsked=0; guestSync(); guestFlush(); toast('Refreshing the game from the host…'); }; } netBadge(); }
+  if(G.mode==='host'&&s.phase!=='over'&&s.players.some(p=>p.net||p.open)){ const h=$('#hud'); if(h&&!h.querySelector('#hostSeats')){ h.insertAdjacentHTML('beforeend','<button id="hostSeats" class="btn sm ghost" style="margin-left:6px;padding:4px 8px;font-size:12px" title="Hand a seat to someone else, or let an AI take it">👥 Seats</button>'); h.querySelector('#hostSeats').onclick=hostSeats; } }
   { const me_=document.querySelector('#hud .me'); if(me_){ me_.style.cursor='pointer'; me_.onclick=()=>showKey(); } }
   renderStrip(); turnWatch();
   renderSheet(); if(G.tab!=='map') renderPage(); if(G.tab!=='map') renderTabs(); if(use3D()) BOARD3D.sync(s); }
@@ -6280,7 +6281,12 @@ function cloudHost2(nm){ if(!setup.seats.length) initSeats(); const f=freeFactio
   CL.create({name:nm,faction:f,vp:setup.vp,timer:G.cloudTimer||0,pub:true}).then(gid=>{ w.remove(); cloudOpenLobby(gid); }).catch(e=>{ w.remove(); toast('⚠ Could not create the game: '+esc(e.message)); }); }
 async function cloudJoin(gid,name){ name=cleanName(name)||myName()||'Commander'; if(name!==myName()) setMyName(name,true);
   await CL.init(); const me=CL.uid(); let seatNo=-1, watchOnly=false;
-  const d=await CL.update(gid,d=>{ if(d.uids.includes(me)) return null; if(d.status!=='lobby'){ watchOnly=true; return null; } if(d.seats.length>=d.max) throw new Error('This game is full');
+  const d=await CL.update(gid,async d=>{ if(d.uids.includes(me)) return null;
+    if(d.status==='playing'){ const k=d.seats.findIndex(x=>x.open); if(k<0){ watchOnly=true; return null; }
+      const s=await CL.unpack(d.state); const P=s.players[k]; const old=P.name; P.ai=false; delete P.away; P.name=name; s.log.push({r:s.round,t:`${name} takes over ${old}'s empire.`,p:k});
+      const seats=d.seats.map((x,i)=>i===k?Object.assign({},x,{uid:me,name,ai:false,open:false}):x); const nd=Object.assign({},d,{seats,uids:d.uids.concat([me])});
+      return Object.assign({seats,uids:nd.uids,state:await CL.pack(s),ver:d.ver+1,updated:CL_TS()},CL.meta(nd,s)); }
+    if(d.status!=='lobby'){ watchOnly=true; return null; } if(d.seats.length>=d.max) throw new Error('This game is full');
     const used=new Set(d.seats.map(x=>x.faction)); const free=FACS().map(f=>f.id).filter(id=>!used.has(id)); const fac=free[(Math.random()*free.length)|0];
     seatNo=d.seats.length; return {seats:d.seats.concat([{uid:me,name,faction:fac,ai:false}]),uids:d.uids.concat([me]),updated:CL_TS()}; });
   if(d.status==='lobby') cloudOpenLobby(gid); else cloudOpenGame(gid,watchOnly&&!d.uids.includes(me)); }
@@ -6361,17 +6367,49 @@ function cloudBanner(){ let el=$('#cloudBar'); if(G.mode!=='cloud'||!G.s){ if(el
   const left=d.deadline?Math.max(0,d.deadline-Date.now()):0; const fmt=ms=>ms>=3600000?Math.round(ms/3600000)+' h':ms>=60000?Math.round(ms/60000)+' min':Math.round(ms/1000)+' s';
   el.innerHTML=`<span style="color:#9fb4ff">☁ ${esc(d.code)}</span>${s.phase==='over'?'<b>Game over</b>':mineTurn?`<b style="color:#ffcf6a">Your turn</b>${left?` · ${fmt(left)} left`:''}`:d.turnName?`Waiting for <b>${esc(d.turnName)}</b>${left?` · ${fmt(left)}`:''}`:(t>=0&&s.players[t]&&s.players[t].away)?'Paused until a player returns':'AI is playing…'}${G.spectator?' · 👁 watching':''}${away?'<button class="btn sm gold" id="clBack" style="padding:3px 8px">Take back control</button>':''}`;
   const bb=$('#clBack'); if(bb) bb.onclick=cloudReclaim;
+  if(d.host===CL.uid()&&s.phase!=='over'&&!G.spectator){ const sb=document.createElement('button'); sb.className='btn sm'; sb.style.padding='3px 8px'; sb.textContent='Seats'; sb.title='Hand a seat to someone else, or let an AI take it'; sb.onclick=cloudSeats; el.appendChild(sb); }
   // sit just under the top bar and the player strip so it never covers the resource tiles
   const place=()=>{ let b=0; for(const x of [$('#hud'),$('#pstrip')]){ if(!x||getComputedStyle(x).display==='none') continue; const r=x.getBoundingClientRect(); if(r.height&&r.top<120) b=Math.max(b,r.bottom); } if(b) el.style.top=(b+4)+'px'; };
   place(); requestAnimationFrame(place); if(!G._cbPlace){ G._cbPlace=1; addEventListener('resize',()=>{ const e=$('#cloudBar'); if(e) cloudBanner(); }); } }
+
+// live hosted games: the host can open a departed player's seat for a newcomer, or hand it to an AI for good
+function hostSeats(){ const s=G.s; const rows=s.players.filter(p=>p.net||p.open);
+  const m=modal(`<h3>Seats</h3><p class="small dim">Room code <b>${esc(NET.host.code||'')}</b>. <b>Give seat</b> opens a player's empire for someone new: an AI plays it until the next person to join with the room code takes it over. <b>Make AI</b> removes the player and an AI plays their empire for the rest of the game.</p>
+    ${rows.length?rows.map(p=>`<div class="card row" style="gap:8px;margin:6px 0">${ART.emblem(p.faction,p.color,26)}<div class="grow"><b>${esc(p.open?(p.oldName||p.name):p.name)}</b><div class="tiny dim">${p.open?'Open: waiting for someone to join (AI covering)':NET.host.connected(p.i)?'Connected':'<span style="color:#ff8a80">Disconnected</span>'}</div></div>
+      ${p.open?'':`<button class="btn sm" data-give="${p.i}">Give seat</button>`}<button class="btn sm ghost" data-boot="${p.i}" style="color:#ff8a80">Make AI</button></div>`).join(''):'<p class="small dim">No remote players.</p>'}
+    <button class="btn ghost" data-close style="width:100%;margin-top:6px">Done</button>`);
+  const go=(i,open)=>{ const P=s.players[i]; const nm=P.oldName||P.name;
+    if(open){ P.oldName=nm; P.open=true; P.ai=true; s.log.push({r:s.round,t:`${nm}'s seat is open. An AI plays it until someone new joins.`,p:i}); }
+    else { P.ai=true; P.net=null; delete P.open; delete P.oldName; s.log.push({r:s.round,t:`${nm} has left. An AI commands their empire now.`,p:i}); }
+    try{ NET.host.send(i,{t:'seatGone'}); }catch(e){}
+    m.remove(); NT.advance(s); afterUpdate(); render(); toast(open?`Seat opened. Share room code ${NET.host.code}: the next person to join takes it.`:'An AI has taken that seat.'); };
+  m.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>go(+b.dataset.give,true));
+  m.querySelectorAll('[data-boot]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boot; const c=modal(`<h3>Make ${esc(s.players[i].name)} an AI?</h3><p class="small dim">They're removed from this game and an AI plays their empire from now on.</p><div class="row"><button class="btn ghost grow" data-close>Cancel</button><button class="btn red grow" id="bootGo">Make AI</button></div>`); c.querySelector('#bootGo').onclick=()=>{ c.remove(); go(i,false); }; }); }
+// host tools: hand a player's empire to someone new, or boot them and let an AI play it
+function cloudSeats(){ const d=G.cloud.d, s=G.s, me=CL.uid();
+  const rows=d.seats.map((x,i)=>({x,i,P:s.players[i]})).filter(o=>o.P&&(!o.x.ai||o.x.open||o.P.away));
+  const m=modal(`<h3>Seats</h3><p class="small dim">Game code <b>${esc(d.code)}</b>. <b>Give seat</b> opens a player's empire for someone new: an AI plays it until the next person to join with the code takes it over. <b>Make AI</b> removes the player and an AI plays their empire for the rest of the game.</p>
+    ${rows.length?rows.map(o=>`<div class="card row" style="gap:8px;margin:6px 0">${ART.emblem(o.P.faction,o.P.color,26)}<div class="grow"><b>${esc(o.P.name)}</b><div class="tiny dim">${o.x.open?'Open: waiting for someone to join':o.P.away?'Away (an AI is covering)':o.x.uid===me?'You':'Playing'}</div></div>
+      ${o.x.uid===me?'':`${o.x.open?'':`<button class="btn sm" data-give="${o.i}">Give seat</button>`}<button class="btn sm ghost" data-boot="${o.i}" style="color:#ff8a80">Make AI</button>`}</div>`).join(''):'<p class="small dim">No human players to manage.</p>'}
+    <button class="btn ghost" data-close style="width:100%;margin-top:6px">Done</button>`);
+  const go=async(i,open)=>{ try{ await CL.update(G.cloud.gid,async dd=>{ if(dd.status!=='playing') throw new Error('This game is not running'); const x=dd.seats[i]; const s2=await CL.unpack(dd.state); const P=s2.players[i];
+      const seats=dd.seats.map((y,j)=>j===i?Object.assign({},y,{uid:null,ai:true,open:!!open}):y);
+      const uids=dd.uids.filter(u=>u!==x.uid||seats.some(y=>y.uid===u)||u===dd.host);
+      P.ai=true; delete P.away; s2.log.push({r:s2.round,t:open?`${P.name}'s seat is open. An AI plays it until someone new joins.`:`${P.name} has left. An AI commands their empire now.`,p:i});
+      cloudAdvance(s2,null); const nd=Object.assign({},dd,{seats,uids}); return Object.assign({seats,uids,state:await CL.pack(s2),ver:dd.ver+1},CL.meta(nd,s2)); });
+      m.remove(); toast(open?`Seat opened. Share code ${d.code}: the next person to join takes it.`:'An AI has taken that seat.'); }catch(e){ toast('⚠ '+esc(e.message)); } };
+  m.querySelectorAll('[data-give]').forEach(b=>b.onclick=()=>go(+b.dataset.give,true));
+  m.querySelectorAll('[data-boot]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.boot; const c=modal(`<h3>Make ${esc(s.players[i].name)} an AI?</h3><p class="small dim">They're removed from this game and an AI plays their empire from now on.</p><div class="row"><button class="btn ghost grow" data-close>Cancel</button><button class="btn red grow" id="bootGo">Make AI</button></div>`); c.querySelector('#bootGo').onclick=()=>{ c.remove(); go(i,false); }; }); }
 
 // ---------- your games ----------
 async function openYourGames(){ show('join'); const b=$('#joinBody'); b.innerHTML='<div class="small dim">Loading your games…</div>'; $('#join h2').textContent='Your Games';
   try{ const L=(await CL.mine()).sort((a,b)=>(b.updated&&b.updated.seconds||0)-(a.updated&&a.updated.seconds||0)); const me=CL.uid();
     b.innerHTML=L.length?L.map(d=>{ const myTurn=d.status==='playing'&&d.turnUid===me; const st=d.status==='lobby'?'In the lobby':d.status==='over'?'Finished':`Round ${d.round} · ${myTurn?'<b style="color:#ffcf6a">your turn</b>':d.turnName?'waiting for '+esc(d.turnName):'AI turn'}`;
-      return `<div class="card row" style="gap:8px${myTurn?';border-color:#ffcf6a':''}"><div class="grow"><b>${esc(d.title)}</b><div class="tiny dim">${st} · ${d.seats.length} players · ${d.vp} VP${d.timer?' · '+(TIMERS.find(x=>x[0]===d.timer)||[0,''])[1]:''} · code ${esc(d.code)}</div></div><button class="btn sm ${myTurn?'gold':''}" data-yg="${esc(d.gid)}">${d.status==='lobby'?'Lobby':myTurn?'Play':'Open'}</button></div>`; }).join('')
+      return `<div class="card row" style="gap:8px${myTurn?';border-color:#ffcf6a':''}"><div class="grow"><b>${esc(d.title)}</b><div class="tiny dim">${st} · ${d.seats.length} players · ${d.vp} VP${d.timer?' · '+(TIMERS.find(x=>x[0]===d.timer)||[0,''])[1]:''} · code ${esc(d.code)}</div></div><button class="btn sm ${myTurn?'gold':''}" data-yg="${esc(d.gid)}">${d.status==='lobby'?'Lobby':myTurn?'Play':'Open'}</button>${d.host===me?`<button class="btn sm ghost" data-ygx="${esc(d.gid)}" title="Close this game for everyone" aria-label="Close this game" style="color:#ff8a80">✕</button>`:''}</div>`; }).join('')
       :'<div class="small dim">You have no saved online games yet. Host one, or join one from Join Game.</div>';
     b.innerHTML=PUSH.card()+b.innerHTML; PUSH.wire(b,openYourGames);
+    b.querySelectorAll('[data-ygx]').forEach(x=>x.onclick=()=>{ const gid=x.dataset.ygx, d=L.find(g=>g.gid===gid); const m=modal(`<h3>Close this game?</h3><p class="small dim"><b>${esc(d?d.title:'This game')}</b> (code ${esc(d?d.code:'')}) ends for everyone and is removed from every player's Your Games. This can't be undone.</p><div class="row"><button class="btn ghost grow" data-close>Keep it</button><button class="btn red grow" id="ygxGo">Close game</button></div>`);
+      m.querySelector('#ygxGo').onclick=async()=>{ const bt=m.querySelector('#ygxGo'); bt.disabled=true; bt.textContent='Closing…'; try{ if(G.mode==='cloud'&&G.cloud&&G.cloud.gid===gid) CL.stop(); await CL.remove(gid); m.remove(); toast('Game closed.'); openYourGames(); yourTurnBadge(); }catch(e){ bt.disabled=false; bt.textContent='Close game'; toast('Could not close it: '+e.message); } }; });
     b.querySelectorAll('[data-yg]').forEach(x=>x.onclick=async()=>{ const gid=x.dataset.yg; const d=await CL.get(gid); if(!d){ toast('That game no longer exists'); return; } if(d.status==='lobby') cloudOpenLobby(gid); else cloudOpenGame(gid,false); });
   }catch(e){ b.innerHTML=`<div class="small" style="color:#ff8a80">Could not load your games: ${esc(e.message)}</div>`; } }
 async function yourTurnBadge(){ const bt=$('#btnYours'); if(!bt) return; try{ const L=await CL.mine(); const me=CL.uid(); const n=L.filter(d=>d.status==='playing'&&d.turnUid===me).length; const all=L.filter(d=>d.status!=='over').length;
@@ -6392,11 +6430,12 @@ function assignSeat(name){ const pl=G.s?G.s.players:G.pendingPlayers; if(!pl) re
   const lan=pl.map((p,i)=>p.net?i:-1).filter(i=>i>=0); const nm=name.toLowerCase();
   // a returning player (same name) always reclaims their seat, even if the old connection has not timed out yet
   const back=lan.find(i=>{ const pr=NET.host.peers[i]; return (pr&&pr.name&&pr.name.toLowerCase()===nm)||(G.s&&pl[i].name.toLowerCase()===nm); });
-  if(back!==undefined) return back;
+  if(back!==undefined){ const P=pl[back]; if(G.s&&P.open){ P.ai=false; P.name=P.oldName||P.name; delete P.open; delete P.oldName; setTimeout(()=>{ try{ afterUpdate(); }catch(e){} },50); } return back; }
   if(!G.s&&G.openLobby){ const open=lan.find(i=>!NET.host.peers[i]); if(open!==undefined) return open;
     if(pl.length<MAX_SEATS){ pl.push({name:name, faction:freeFaction(pl), ai:false, net:true}); return pl.length-1; }
     // lobby full: a newcomer takes over an AI seat if there is one, otherwise they watch
     let ai=-1; for(let i=pl.length-1;i>=0;i--) if(pl[i].ai){ ai=i; break; } if(ai>=0){ pl[ai].ai=false; pl[ai].net=true; pl[ai].name=name; return ai; } return -1; }
+  if(G.s){ const op=pl.findIndex(p=>p.open); if(op>=0){ const P=pl[op], old=P.oldName||P.name; P.ai=false; P.net=true; P.name=name; delete P.open; delete P.oldName; G.s.log.push({r:G.s.round,t:`${name} takes over ${old}'s empire.`,p:op}); setTimeout(()=>{ try{ afterUpdate(); }catch(e){} },50); return op; } }
   const free=lan.filter(i=>!NET.host.connected(i)); if(G.s){ const never=free.find(i=>!NET.host.peers[i]); return never!==undefined?never:-1; } return free.length?free[0]:-1; }
 function lobbyInfo(){ const pl=G.pendingPlayers||[]; return pl.map((p,i)=>{ const pr=NET.host.peers[i]; return {faction:p.faction, ai:!!p.ai, net:!!p.net, name:p.net?(pr&&pr.name||'Open seat'):p.name, joined:p.net?NET.host.connected(i):true, picked:!!p.picked}; }); }
 function sendLobby(){ if(G.mode!=='host'||G.s||!NET.host.ready) return; const seats=lobbyInfo();
@@ -6579,7 +6618,7 @@ window.addEventListener('load',()=>{
   if(!window.NT_TEST&&window.NT_OI_LAUNCH){ const mn=$('#title .menu');
     const trailerBtn='<button class="btn sm oitrailer" id="oiTrailer">▶ Watch the Trailer</button>';
     const wire=b=>{ const tb=b.querySelector('#oiTrailer'); if(tb) tb.onclick=e=>{ e.stopPropagation(); playVideo('Oath &amp; Iron · Trailer','oath_iron_trailer.mp4','The Oath &amp; Iron update for Aurelion: Empty Thrones.'); }; };
-    if(window.NT_OI_LIVE){ document.title='Aurelion: Oath & Iron';
+    if(window.NT_OI_LIVE){ document.title='Aurelion: Empty Thrones';
       if(mn){ const b=document.createElement('div'); b.className='oibadge'; b.innerHTML=window.NT_DEMO?'FREE DEMO<span>10 species · Skirmish games · play online or against the AI.<br>The full game is coming to Steam.</span>'+trailerBtn:'OATH &amp; IRON<span>is live! 4 new species · Lancers &amp; Dropships · Barracks · new Mandates · Alliances</span>'+trailerBtn; mn.insertBefore(b,mn.firstChild); wire(b); } }
     else if(mn){ const b=document.createElement('div'); b.className='oibadge'; mn.insertBefore(b,mn.firstChild);
       b.innerHTML='OATH &amp; IRON<span class="oiclock" id="oiClock"></span><span id="oiWhen">Goes live Friday, Dec 18 · 6:00 PM PST</span>'+trailerBtn; wire(b);
