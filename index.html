@@ -35,6 +35,9 @@ button{font:inherit;color:inherit;border:none;cursor:pointer}
 /* title */
 #title canvas{position:absolute;inset:0;width:100%;height:100%}
 #title .menu{position:relative;margin-top:auto;padding:24px 22px calc(28px + var(--sab));display:flex;flex-direction:column;gap:10px;background:linear-gradient(0deg,#04050dee 60%,transparent)}
+#title .logo{flex-shrink:0}
+#title .menu{min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#title .menu>*{flex-shrink:0}
 #title .logo{position:relative;text-align:center;padding:calc(40px + var(--sat)) 0 30px;background:radial-gradient(ellipse 70% 60% at 50% 55%,#04050dcc,transparent 75%)}
 #title .logo h1{margin:0;font-size:44px;line-height:1;background:linear-gradient(180deg,#fff6d6,#f2c14e 55%,#a86a12);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px #000) drop-shadow(0 0 18px #f2c14e66)}
 #title .logo .sub{letter-spacing:.4em;font-size:11px;color:#ffe7a3;margin-top:8px;text-shadow:0 1px 6px #000,0 0 2px #000}
@@ -6623,7 +6626,7 @@ window.addEventListener('load',()=>{
     const trailerBtn='<button class="btn sm oitrailer" id="oiTrailer">▶ Watch the Trailer</button>';
     const wire=b=>{ const tb=b.querySelector('#oiTrailer'); if(tb) tb.onclick=e=>{ e.stopPropagation(); playVideo('Aurelion: Empty Thrones · Trailer','aurelion_trailer.mp4','The full game: 20 species, online play and the After the Sundering campaign.'); }; };
     if(window.NT_OI_LIVE){ document.title='Aurelion: Empty Thrones';
-      if(mn){ const b=document.createElement('div'); b.className='oibadge'; b.innerHTML=window.NT_DEMO?'FREE DEMO<span>10 species · Skirmish games · play online or against the AI.<br>The full game is coming to Steam.</span>'+trailerBtn:'OATH &amp; IRON<span>is live! 4 new species · Lancers &amp; Dropships · Barracks · new Mandates · Alliances</span>'+trailerBtn; mn.insertBefore(b,mn.firstChild); wire(b); } }
+      if(mn){ const b=document.createElement('div'); b.className='oibadge'; b.innerHTML=window.NT_DEMO?'FREE DEMO<span>10 species · Skirmish games · play online or against the AI.<br>The full game is coming to Steam.</span>'+trailerBtn:'TESTER BUILD<span>Thanks for testing! All 20 species · online games with turn alerts.<br>Coming to Steam next spring.</span>'+trailerBtn; mn.insertBefore(b,mn.firstChild); wire(b); } }
     else if(mn){ const b=document.createElement('div'); b.className='oibadge'; mn.insertBefore(b,mn.firstChild);
       b.innerHTML='OATH &amp; IRON<span class="oiclock" id="oiClock"></span><span id="oiWhen">Goes live Friday, Dec 18 · 6:00 PM PST</span>'+trailerBtn; wire(b);
       const ck=b.querySelector('#oiClock'), wh=b.querySelector('#oiWhen');
