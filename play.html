@@ -66,4 +66,10 @@ $('go').onclick=signIn;
 try{ const rr=await AU.getRedirectResult(auth); if(rr&&rr.user){ await launch(rr.user); } }catch(e){}
 AU.onAuthStateChanged(auth,u=>{ if(u){ launch(u).catch(e=>say(`<p class="err">Couldn't load the game: ${e.message}</p>`)); } });
 </script>
+<script>/* anonymous visit counter: one random device id, one record per device per day, no IP or personal data */
+(function(){try{var k='aur_vid',v=localStorage.getItem(k);if(!v){v=((window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,24);localStorage.setItem(k,v);}
+var d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(localStorage.getItem('aur_vday')===day)return;
+var pg=location.pathname.indexOf('play')>=0?'full':(window.Capacitor?'app':'demo');
+fetch('https://firestore.googleapis.com/v1/projects/aurelion-81d9e/databases/(default)/documents/visits?documentId='+day+'_'+v+'&key=AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{day:{stringValue:day},vid:{stringValue:v},page:{stringValue:pg}}})}).then(function(r){if(r.ok||r.status===409)localStorage.setItem('aur_vday',day);}).catch(function(){});}catch(e){}})();
+</script>
 </body></html>

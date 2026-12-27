@@ -119,7 +119,9 @@ table.ut td:first-child,table.ut th:first-child{text-align:left}
   #title .logo{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse 60% 55% at 50% 50%,#04050dbb,transparent 75%)}
   #title .logoicon{width:72px;height:72px;border-radius:18px}
   #title .logo h1{font-size:40px}
-  #title .menu{margin:0;width:min(360px,42vw);justify-content:center;padding:16px 22px calc(16px + var(--sab));background:linear-gradient(270deg,#04050df2 65%,transparent);overflow-y:auto}
+  #title .menu{margin:0;width:min(360px,42vw);justify-content:flex-start;padding:16px 22px calc(16px + var(--sab));background:linear-gradient(270deg,#04050df2 65%,transparent);overflow-y:auto}
+  #title .menu>:first-child{margin-top:auto}
+  #title .menu>:last-child{margin-bottom:auto}
   #tabs{height:calc(44px + var(--sab))}
   #tabs button{flex-direction:row;gap:6px;font-size:12px}
   #tabs svg{width:18px;height:18px}
@@ -4976,9 +4978,10 @@ function titleAnim(){ const c=$('#titleCanvas'); const g=c.getContext('2d'); con
           try{ bg.filter='blur('+Math.round(W*0.03)+'px) brightness(0.55)'; }catch(e){} bg.drawImage(bgi,(W-bgi.width*r)/2,(H-bgi.height*r)/2,bgi.width*r,bgi.height*r); G.titleBlur=b; }
         g.drawImage(G.titleBlur,0,0);
         const z=1.32+0.05*Math.sin(t*0.08); const w=W*z, h=w*bgi.height/bgi.width; const x=(W-w)/2+Math.sin(t*0.06)*W*0.06, y=H*0.47-h/2;
-        g.drawImage(bgi,x,y,w,h);
-        const ft=g.createLinearGradient(0,y,0,y+h*0.22); ft.addColorStop(0,'rgba(4,5,13,0.95)'); ft.addColorStop(1,'rgba(4,5,13,0)'); g.fillStyle=ft; g.fillRect(0,y-1,W,h*0.22+1);
-        const fb=g.createLinearGradient(0,y+h*0.78,0,y+h); fb.addColorStop(0,'rgba(4,5,13,0)'); fb.addColorStop(1,'rgba(4,5,13,0.95)'); g.fillStyle=fb; g.fillRect(0,y+h*0.78,W,h*0.22+1);
+        if(!G.titleBand||G.titleBand._w!==W){ const bw=Math.round(W*1.4), bh=Math.round(bw*bgi.height/bgi.width); const b=document.createElement('canvas'); b.width=bw; b.height=bh; const bg=b.getContext('2d');
+          bg.drawImage(bgi,0,0,bw,bh); bg.globalCompositeOperation='destination-in'; const m=bg.createLinearGradient(0,0,0,bh);
+          m.addColorStop(0,'rgba(0,0,0,0)'); m.addColorStop(0.28,'rgba(0,0,0,1)'); m.addColorStop(0.72,'rgba(0,0,0,1)'); m.addColorStop(1,'rgba(0,0,0,0)'); bg.fillStyle=m; bg.fillRect(0,0,bw,bh); b._w=W; G.titleBand=b; }
+        g.drawImage(G.titleBand,x,y,w,h);
       } else { const z=1.08+0.05*Math.sin(t*0.05); const r=Math.max(W/bgi.width,H/bgi.height)*z; const w=bgi.width*r,h=bgi.height*r; g.drawImage(bgi,(W-w)/2+Math.sin(t*0.07)*W*0.02,(H-h)/2,w,h); }
       titleRAF=requestAnimationFrame(loop); return; }
     g.drawImage(sf,0,0);
@@ -6713,5 +6716,11 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 })();
 
 addEventListener('resize',()=>{ if(G.screen==='game'){ try{ renderTabs(); }catch(e){} } });
+</script>
+<script>/* anonymous visit counter: one random device id, one record per device per day, no IP or personal data */
+(function(){try{var k='aur_vid',v=localStorage.getItem(k);if(!v){v=((window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/-/g,'').slice(0,24);localStorage.setItem(k,v);}
+var d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(localStorage.getItem('aur_vday')===day)return;
+var pg=location.pathname.indexOf('play')>=0?'full':(window.Capacitor?'app':'demo');
+fetch('https://firestore.googleapis.com/v1/projects/aurelion-81d9e/databases/(default)/documents/visits?documentId='+day+'_'+v+'&key=AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:{day:{stringValue:day},vid:{stringValue:v},page:{stringValue:pg}}})}).then(function(r){if(r.ok||r.status===409)localStorage.setItem('aur_vday',day);}).catch(function(){});}catch(e){}})();
 </script>
 </body></html>

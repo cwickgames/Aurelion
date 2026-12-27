@@ -28,6 +28,13 @@ th{color:#8f98c0;font-weight:600}
 <div class="cards" id="cards"></div>
 <div id="bySpecies"></div>
 <table id="tbl"></table>
+<div id="visitors" class="card" style="margin-top:14px;display:none">
+  <div style="font-size:16px;color:#e9c46a;font-weight:700">VISITORS · unique devices</div>
+  <div class="dim small">Each browser or phone counts once per day. No IP addresses or personal details are stored, just a random ID saved on the device.</div>
+  <div class="cards" id="vCards"></div>
+  <div id="vMsg" class="small dim"></div>
+  <table id="vTbl"></table>
+</div>
 <div id="testers" class="card" style="margin-top:14px;display:none">
   <div style="font-size:16px;color:#e9c46a;font-weight:700">TESTERS · full game access</div>
   <div class="dim small">People on this list can sign in at <b>cwickgames.github.io/Aurelion/play.html</b> with their Google account and play the full game. Everyone else gets the free demo.</div>
@@ -40,7 +47,7 @@ th{color:#8f98c0;font-weight:600}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, getDocs, query, orderBy, limit, doc, setDoc, deleteDoc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, getDocs, query, orderBy, limit, doc, setDoc, deleteDoc, getDoc, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const app=initializeApp({apiKey:"AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ",authDomain:"aurelion-81d9e.firebaseapp.com",projectId:"aurelion-81d9e",storageBucket:"aurelion-81d9e.firebasestorage.app",messagingSenderId:"920877157228",appId:"1:920877157228:web:7503423b83da76ca28c149"});
 const auth=getAuth(app), db=getFirestore(app);
 const $=s=>document.querySelector(s); const msg=t=>$('#msg').textContent=t;
@@ -80,4 +87,20 @@ $('#tAdd').onclick=async()=>{ const em=$('#tEmail').value.trim().toLowerCase(); 
   try{ await setDoc(doc(db,'testers',em),{note:$('#tNote').value.trim(),added:Date.now()}); $('#tEmail').value=''; $('#tNote').value=''; $('#tMsg').textContent='Added '+em+'.'; loadTesters(); }catch(e){ $('#tMsg').textContent='Could not add: '+e.message; } };
 $('#kSave').onclick=async()=>{ const k=$('#kVal').value.trim(); if(!k) return; try{ await setDoc(doc(db,'config','tester'),{key:k}); $('#kVal').value=''; $('#kMsg').textContent='Key saved.'; }catch(e){ $('#kMsg').textContent='Could not save: '+e.message; } };
 onAuthStateChanged(auth,u=>{ if(u) loadTesters(); else $('#testers').style.display='none'; });
+
+// ---- visitors: unique devices per day ----
+const dayStr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const daysAgo=n=>{ const d=new Date(); d.setDate(d.getDate()-n); return dayStr(d); };
+async function loadVisitors(){ $('#visitors').style.display=''; $('#vMsg').textContent='Loading visitors…';
+  let V=[]; try{ const snap=await getDocs(query(collection(db,'visits'),where('day','>=',daysAgo(89)))); V=snap.docs.map(d=>d.data()); }
+  catch(e){ $('#vMsg').textContent='Could not read visitors: '+e.message+(e.code==='permission-denied'?' (the visits rule needs adding in Firebase, see Claude\'s note)':''); return; }
+  const uniq=from=>new Set(V.filter(x=>x.day>=from).map(x=>x.vid)).size;
+  const today=daysAgo(0);
+  $('#vCards').innerHTML=[['Today',uniq(today)],['Last 7 days',uniq(daysAgo(6))],['Last 30 days',uniq(daysAgo(29))],['Last 90 days',uniq(daysAgo(89))],['Testers today',new Set(V.filter(x=>x.day===today&&x.page==='full').map(x=>x.vid)).size]]
+    .map(([l,v])=>`<div class="card"><span class="dim small">${l}</span><b>${v}</b></div>`).join('');
+  const by={}; for(const x of V){ const o=by[x.day]=by[x.day]||{all:new Set(),demo:new Set(),full:new Set(),app:new Set()}; o.all.add(x.vid); (o[x.page]||o.demo).add(x.vid); }
+  const days=Object.keys(by).sort().reverse().slice(0,30);
+  $('#vTbl').innerHTML='<tr><th>Day</th><th>Unique devices</th><th>Free demo</th><th>Testers</th><th>App</th></tr>'+days.map(k=>`<tr><td>${esc(k)}</td><td><b>${by[k].all.size}</b></td><td>${by[k].demo.size}</td><td>${by[k].full.size}</td><td>${by[k].app.size}</td></tr>`).join('');
+  $('#vMsg').textContent=V.length?'':'No visits recorded yet. Counting starts once the visits rule is added in Firebase.'; }
+onAuthStateChanged(auth,u=>{ if(u) loadVisitors(); else $('#visitors').style.display='none'; });
 </script></body></html>
