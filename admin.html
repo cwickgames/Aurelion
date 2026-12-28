@@ -53,7 +53,7 @@ input{font:inherit}
   #tList td.tb button{margin:0}
   #tEmail,#tNote{flex:1 1 100%!important;width:auto!important;min-width:0!important}
   #tAdd{flex:1 1 100%;margin:0}
-  #vTbl th,#vTbl td{padding:6px 4px;font-size:12.5px}
+  #vTbl th,#vTbl td,#sTbl th,#sTbl td{padding:6px 3px;font-size:12px}
 }
 </style></head><body><div class="wrap">
 <h1>AURELION · ADMIN</h1>
@@ -67,6 +67,13 @@ input{font:inherit}
   <div class="cards" id="vCards"></div>
   <div id="vMsg" class="small dim"></div>
   <table id="vTbl"></table>
+</div>
+<div id="starts" class="sec" style="display:none">
+  <h2>PLAYING · games started</h2>
+  <div class="dim small">Every new game counts when it starts, finished or not. "Finished" counts uploaded games with a human player.</div>
+  <div class="cards" id="sCards"></div>
+  <div id="sMsg" class="small dim"></div>
+  <table id="sTbl"></table>
 </div>
 <div class="sec">
 <h2>GAME RECORDS</h2>
@@ -103,7 +110,7 @@ function save(name,text,type){ const b=new Blob([text],{type}); const u=URL.crea
 async function load(){ msg('Loading games…');
   try{ const snap=await getDocs(query(collection(db,'games'),orderBy('when','desc'),limit(5000))); rows=snap.docs.map(d=>({id:d.id,...d.data()})); }
   catch(e){ msg('Could not read games: '+e.message+(e.code==='permission-denied'?' (signed in with the admin account? are the Firestore rules published?)':'')); return; }
-  render(); $('#dlAll').disabled=$('#dlCsv').disabled=!rows.length; msg(rows.length+' games loaded.'); }
+  render(); try{ drawStarts(); }catch(e){} $('#dlAll').disabled=$('#dlCsv').disabled=!rows.length; msg(rows.length+' games loaded.'); }
 let G_ALL=false;
 function render(){ const hum=rows.filter(r=>(r.players||[]).some(p=>!p.ai)); const hw=rows.filter(r=>(r.winner||'').includes('(human)')).length;
   const avgR=rows.length?(rows.reduce((a,r)=>a+(r.round||0),0)/rows.length).toFixed(1):'–';
@@ -147,4 +154,24 @@ async function loadVisitors(){ $('#visitors').style.display=''; $('#vMsg').textC
   $('#vTbl').innerHTML='<tr><th>Day</th><th>Unique devices</th><th>Free demo</th><th>Testers</th><th>App</th></tr>'+days.map(k=>`<tr><td>${esc(k)}</td><td><b>${by[k].all.size}</b></td><td>${by[k].demo.size}</td><td>${by[k].full.size}</td><td>${by[k].app.size}</td></tr>`).join('');
   $('#vMsg').textContent=V.length?'':'No visits recorded yet. Counting starts once the visits rule is added in Firebase.'; }
 onAuthStateChanged(auth,u=>{ if(u) loadVisitors(); else $('#visitors').style.display='none'; });
+
+// ---- games started (any mode) vs games finished ----
+let STARTS=null;
+async function loadStarts(){ $('#starts').style.display=''; $('#sMsg').textContent='Loading…';
+  try{ const snap=await getDocs(query(collection(db,'starts'),where('day','>=',daysAgo(29)))); STARTS=snap.docs.map(d=>d.data()); }
+  catch(e){ $('#sMsg').textContent='Could not read games started: '+e.message; return; }
+  drawStarts(); }
+function drawStarts(){ if(!STARTS) return; const S=STARTS;
+  const fin={}; for(const r of rows){ if(!r.when||r.mode==='test') continue; const k=dayStr(r.when.toDate()); fin[k]=(fin[k]||0)+1; }
+  const since=from=>S.filter(x=>x.day>=from).length, finSince=from=>Object.entries(fin).filter(([k])=>k>=from).reduce((a,[,v])=>a+v,0);
+  const first=S.length?S.map(x=>x.day).sort()[0]:daysAgo(0); const from30=daysAgo(29)>first?daysAgo(29):first; // finish rate only counts days since the counter began
+  const s30=since(daysAgo(29)), f30=finSince(daysAgo(29)), fRate=since(from30)?Math.min(100,Math.round(100*finSince(from30)/since(from30)))+'%':'–';
+  $('#sCards').innerHTML=[['Started today',since(daysAgo(0))],['Started, 7 days',since(daysAgo(6))],['Started, 30 days',s30],['Finished, 30 days',f30],['Finish rate',fRate],['Players, 30 days',new Set(S.map(x=>x.vid)).size]]
+    .map(([l,v])=>`<div class="card"><span class="dim small">${l}</span><b>${v}</b></div>`).join('');
+  const kind=x=>x.mode==='cloud'?'saved':x.mode==='host'?'live':(+x.humans>1?'pass':'ai');
+  const by={}; for(const x of S){ const o=by[x.day]=by[x.day]||{all:0,ai:0,pass:0,live:0,saved:0}; o.all++; o[kind(x)]++; }
+  const days=[...new Set([...Object.keys(by),...Object.keys(fin).filter(k=>k>=daysAgo(29))])].sort().reverse();
+  $('#sTbl').innerHTML='<tr><th>Day</th><th>Started</th><th>vs AI</th><th>Pass &amp; play</th><th>Live online</th><th>Saved online</th><th>Finished</th></tr>'+days.map(k=>{ const o=by[k]||{all:0,ai:0,pass:0,live:0,saved:0}; return `<tr><td>${esc(k)}</td><td><b>${o.all}</b></td><td>${o.ai}</td><td>${o.pass}</td><td>${o.live}</td><td>${o.saved}</td><td>${fin[k]||0}</td></tr>`; }).join('');
+  $('#sMsg').textContent=S.length?'':'No games started since this counter was added.'; }
+onAuthStateChanged(auth,u=>{ if(u) loadStarts(); else $('#starts').style.display='none'; });
 </script></body></html>

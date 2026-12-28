@@ -5157,8 +5157,14 @@ function drawAIFactions(players){ if(!randomAI()) return players; const pool=FAC
     if(i===0&&target) id=pickOne(COUNTERS[target.faction]||[]); if(!id) id=pickOne(free());
     if(id){ p.faction=id; if(auto) p.name=NT.FAC[id].short; if(i===0&&target&&(COUNTERS[target.faction]||[]).includes(id)) p.counterTo=target.faction; } });
   return players; }
+// ---- anonymous "game started" counter for the admin page (random device id only, no personal data) ----
+function logStart(mode,players){ try{ players=players||[]; const vid=(localStorage.getItem('aur_vid')||'nodevice').slice(0,24); const d=new Date(), day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const id=day+'_'+vid+'_'+Date.now().toString(36); const page=location.pathname.indexOf('play')>=0?'full':(window.Capacitor?'app':'demo');
+  const hum=players.filter(p=>!p.ai).length, ai=players.length-hum;
+  fetch('https://firestore.googleapis.com/v1/projects/aurelion-81d9e/databases/(default)/documents/starts?documentId='+id+'&key=AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({fields:{day:{stringValue:day},vid:{stringValue:vid},mode:{stringValue:mode},page:{stringValue:page},humans:{integerValue:String(hum)},ais:{integerValue:String(ai)}}})}).catch(()=>{}); }catch(e){} }
 function newLocalGame(players,mode){
-  drawAIFactions(players); counterNote(players);
+  drawAIFactions(players); counterNote(players); logStart(mode==='host'?'host':'local',players);
   const s=NT.newGame({players, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES});
   G.s=s; G.mode=mode; G.seenSeq=0; G.viewer=null; G.evq=[]; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); try{ TEL.warm(); }catch(e){} NT.start(s); afterUpdate(); }
 
@@ -5487,7 +5493,7 @@ const TEL=(function(){
       for(const f of q){ try{ await send(f); sent.add(f.when&&f.when.timestampValue); }catch(e){} }
       setQ(queue().filter(f=>!sent.has(f.when&&f.when.timestampValue))); } finally{ busy=false; } }
   function warm(){ if(on()) token().catch(()=>{}); } // sign in while the game is played, so the end-of-game upload is one quick request
-  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host') return; if(!s.players.some(P=>!P.ai)) return; if(s._shared) return; const gid=gameKey(s); if(gid&&sentHas(gid)) return;
+  async function gameOver(){ try{ const s=G.s; if(!s||!on()) return; if(G.mode!=='local'&&G.mode!=='host'&&G.mode!=='cloud') return; if(G.mode==='cloud'&&G.spectator) return; if(!s.players.some(P=>!P.ai)) return; if(s._shared) return; const gid=gameKey(s); if(gid&&sentHas(gid)) return;
       const id=(s.cfg&&s.cfg.seed||s.rng)+':'+s.round+':'+s.players.map(P=>P.vp).join('.'); if(G._telSent===id) return; G._telSent=id;
       const fields=record(); fields.file={stringValue:await pack({v:document.title,saved:new Date().toISOString(),viewer:me(),mode:G.mode,s})};
       s._shared=true; if(gid){ fields.gid={stringValue:gid}; sentAdd(gid); } const q=queue(); q.push(fields); setQ(q); // saved on the device first, so closing the app mid-upload loses nothing
@@ -6333,10 +6339,11 @@ function renderCloudLobby(){ const d=G.cloud.d, gid=G.cloud.gid, b=$('#lobbyBody
     else { upd(dd=>({seats:dd.seats.filter(s=>s.uid!==me||s.ai),uids:dd.uids.filter(u=>u!==me)})).then(()=>{ CL.stop(); show('title'); }); } };
 }
 async function cloudStart(gid){ const btn=$('#clStart'); if(btn){ btn.disabled=true; btn.textContent='Starting…'; }
+  let _started=null;
   try{ await CL.update(gid,async d=>{ if(d.status!=='lobby') return null;
-      const players=d.seats.map(x=>({name:x.name,faction:x.faction,ai:!!x.ai,net:null}));
+      const players=d.seats.map(x=>({name:x.name,faction:x.faction,ai:!!x.ai,net:null})); _started=players;
       const s=NT.newGame({players, vpGoal:d.vp, mode:d.mode||'points', seed:(Math.random()*1e9)|0, rules:d.rules||RULES}); NT.start(s);
-      return Object.assign({state:await CL.pack(s),ver:1},CL.meta(d,s)); }); }
+      return Object.assign({state:await CL.pack(s),ver:1},CL.meta(d,s)); }); if(_started) logStart('cloud',_started); }
   catch(e){ toast('⚠ Could not start: '+esc(e.message)); if(btn){ btn.disabled=false; btn.textContent='Start game'; } } }
 
 // ---------- in the game ----------
@@ -6493,7 +6500,7 @@ function renderLobby(){ sendLobby(); try{ LOBBIES.touch(); LOBBIES.start(); }cat
 }
 function startHosted(){ const pl=G.pendingPlayers; pl.forEach((p,i)=>{ const peer=NET.host.peers[i]; if(p.net&&peer&&peer.name) p.name=peer.name; }); drawAIFactions(pl); counterNote(pl);
   const s=NT.newGame({players:pl, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES}); G.s=s; G.mode='host'; G.seenSeq=0; centerView(); show('game');
-  pl.forEach((p,i)=>{ if(p.net) NET.host.send(i,{t:'start',seat:i}); }); NT.start(s); afterUpdate(); startHeartbeat(); }
+  pl.forEach((p,i)=>{ if(p.net) NET.host.send(i,{t:'start',seat:i}); }); NT.start(s); afterUpdate(); startHeartbeat(); logStart('host',pl); }
 // ---------- NETWORK SYNC ----------
 // Host: every state carries a version number. A heartbeat tells guests the latest version, so a guest that
 // missed an update asks for a fresh copy by itself. Guest actions carry a session id + counter, so a resent
