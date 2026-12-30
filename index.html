@@ -2752,7 +2752,9 @@ CHOICE_HANDLERS.foundryx1=(s,p,v)=>{ placeStruct(s,p,v); freePack(s,p,'foundry')
 const FREE_PACKS=[{t:'troop',n:2,label:'2 Troops'},{t:'interceptor',n:2,label:'2 Interceptors'},{t:'escort',n:1,label:'1 Escort'},{t:'cruiser',n:1,label:'1 Cruiser'},{t:'carrier',n:1,label:'1 Carrier'}];
 // where a free pack can go: Foundry → systems with your Shipyard; Muster → systems with your Barracks or Shipyard. Troops always need a Barracks planet.
 function freeSites(s,p,src){ const types=src==='muster'?['barracks','shipyard']:['shipyard'];
-  return [...new Set(s.units.filter(u=>u.o===p&&types.includes(u.t)&&u.pl&&s.planets[u.pl].owner===p).map(u=>u.hex))].filter(k=>!enemyShipOwners(s,k,p).length); }
+  const ks=s.units.filter(u=>u.o===p&&types.includes(u.t)&&u.pl&&s.planets[u.pl].owner===p).map(u=>u.hex);
+  if(isHomeless(s,p)) s.units.filter(u=>u.o===p&&u.t==='flagship').forEach(u=>ks.push(u.hex)); // homeless species: the Worldship counts as a dock for free units
+  return [...new Set(ks)].filter(k=>!enemyShipOwners(s,k,p).length); }
 function packFits(s,p,k,pk){ const left=stat(s,p,pk.t).limit-s.units.filter(u=>u.o===p&&u.t===pk.t).length; if(left<1) return false;
   if(pk.t==='troop') return !!barracksPlanet(s,p,k);
   const add=Array.from({length:pk.n},()=>ghost(p,pk.t)); if(cargoOver(s,p,k,null,add)>0) return false;
@@ -2853,7 +2855,10 @@ function assignHits(s,side,hits,mode){ // returns destroyed list
     if(fighters.length){ removeUnit(s,fighters[0]); dead.push(fighters[0]); hits--; continue; }
     if(mode==='space' && ground.length && us.filter(u=>isShip(s,u)).length===0){ break; }
     if(sus.length){ sus[0].d++; hits--; continue; }
-    const rest=us.filter(u=>!isGround(s,u)||mode==='ground').sort((a,b)=>(stat(s,a.o,a.t).cost||0)/(stat(s,a.o,a.t).per||1)-(stat(s,b.o,b.t).cost||0)/(stat(s,b.o,b.t).per||1));
+    // lose the ship that costs least, counting the Troops a carrier would take down with it (an empty escort goes before a full Dropship)
+    const cargoNow=mode==='space'?cargoIn(s,side,s.combat.hex):0, capNow=mode==='space'?capacityIn(s,side,s.combat.hex):0;
+    const lossOf=u=>{ const st=stat(s,u.o,u.t); let v=(st.cost||0)/(st.per||1); if(mode==='space'&&st.cap){ const extra=Math.max(0,cargoNow-(capNow-st.cap))-Math.max(0,cargoNow-capNow); v+=extra*0.75; } return v; };
+    const rest=us.filter(u=>!isGround(s,u)||mode==='ground').sort((a,b)=>lossOf(a)-lossOf(b));
     if(!rest.length) break; removeUnit(s,rest[0]); dead.push(rest[0]); hits--;
   }
   return dead;
@@ -3311,7 +3316,8 @@ function doTrade(s,p,a){ s.allies=s.allies||[]; s.allyEnd=s.allyEnd||[]; if((a.a
   if(a.pact){ // commodity swap: both sides' commodities become trade goods for the other
     if(P.faction==='nhalvesh'||Q.faction==='nhalvesh') return 'The Nhal\'Vesh cannot form Trade Pacts.';
     if(!P.comm&&!Q.comm) return 'Neither of you has commodities to swap';
-    if(Q.ai){ if(Q.vp>P.vp+2 || (Q.comm>P.comm+1) || rnd(s)<0.15){ log(s,`${Q.name} declines ${P.name}'s trade pact.`,p); return null; } execTrade(s,p,a.to,{pact:true}); return null; }
+    if(Q.ai){ const ez=(!CQ(s)&&+(s.cfg&&s.cfg.ease)>0&&(!P.ai||P.simHuman))?+s.cfg.ease:0; // eased games: AIs are more willing to sign pacts with a human
+      if(Q.vp>P.vp+2 || (Q.comm>P.comm+1+Math.round(2*ez)) || rnd(s)<0.15*(1-ez)){ log(s,`${Q.name} declines ${P.name}'s trade pact.`,p); return null; } execTrade(s,p,a.to,{pact:true}); return null; }
     chooseThen(s,a.to,'tradeAccept',`${P.name} proposes a Trade Pact: you receive ${P.comm} trade goods, they receive ${Q.comm}.`,[{label:'Accept the pact',val:true},{label:'Decline',val:false}],{from:p,offer:{pact:true}}); frontPending(s);
     log(s,`${P.name} proposes a trade pact to ${Q.name}.`,p); return null; }
   const give={tg:Math.max(0,Math.min((a.give&&a.give.tg)||a.tg||0,P.tg)), comm:Math.max(0,Math.min((a.give&&a.give.comm)||a.comm||0,P.comm))};
@@ -3407,7 +3413,15 @@ const WCQ=Object.assign({},W0); // frozen: Conquest AI is tuned separately
 // trained by self-play (Dec 16 2026): beat the original AI 265-135 over 400 four-player TEST-rules games
 // Dec 17: fwd (idle home fleet joins expansions, 325-275) + ffill (ships leaving home carry the Interceptors along)
 const WT=Object.assign({},W0,{"safe":1.35,"tac":2.5,"early":0.501,"legacy":0.45,"seek":0.3,"kill":1.137,"noTake":0.15,"dist":0.15,"prodB":1.5,"prodP":0.398,"lead":3,"homeB":4,"disc":1.5,"unch":5.347,"throneG":4,"throneV":7,"homeV":5,"need":1.383,"gshare":0.15,"carMin":2,"troopHome":4,"tkT":1.027,"tkF":1,"tkS":0.7,"m_crown":2.6,"m_accordx":2.4,"m_vanguardx":1.9,"m_foundryx":2.4,"m_archivex":3.1,"m_edict":1.6,"m_musterx":2,"objCrown":2.5,"pickNoise":1.2,"objGo":3,"objProg":4,"scoreBest":1,"fwd":1,"ffill":1}); // used in standard games (Points mode)
-function wOf(s,p){ if(E.CQ&&E.CQ(s)) return WCQ; const P=p!=null&&p>=0?s.players[p]:null; return (P&&P.aiw)||WT; }
+// ---- ease: in games with a human, s.cfg.ease (0..1, set by the device that started the game from that player's recent results)
+// makes the AIs a little less ruthless so humans win about 25-30% of games vs the AI. 0 = full strength. Conquest is never eased.
+const isHumanP=o=>!!o&&(!o.ai||!!o.simHuman);
+function easeOf(s){ if(E.CQ&&E.CQ(s)) return 0; const e=+(s.cfg&&s.cfg.ease)||0; return e>0&&s.players.some(isHumanP)?Math.min(1,e):0; }
+const EASED={};
+function easedW(W,e){ const k=Math.round(e*20)/20; if(k<=0) return W; const key=(W===WT?'t':'o')+k; if(EASED[key]) return EASED[key];
+  const o=Object.assign({},W); o.pickNoise=W.pickNoise+2.4*k; o.objGo=W.objGo*(1-0.7*k); o.objProg=W.objProg*(1-0.7*k); o.scoreBest=k>=0.5?0:W.scoreBest; o.seek=W.seek*(1-0.6*k); o.kill=W.kill*(1-0.2*k);
+  return (EASED[key]=o); }
+function wOf(s,p){ if(E.CQ&&E.CQ(s)) return WCQ; const P=p!=null&&p>=0?s.players[p]:null; if(P&&P.aiw) return P.aiw; const e=easeOf(s); return e?easedW(WT,e):WT; }
 
 function choose(s,pd){
   const p=pd.p; const P=p>=0?s.players[p]:null; const o=pd.opts;
@@ -3593,7 +3607,8 @@ function evalTarget(s,p,k){
   if(!cq){ const P=s.players[p]; const lead=s.players.filter(o=>o.i!==p&&!(E.isAlly&&E.isAlly(s,p,o.i))).sort((a,b)=>b.vp-a.vp)[0];
     if(lead&&lead.vp>=s.cfg.vpGoal-3&&lead.vp>P.vp){ // the race is nearly over and someone else is winning it
       const theirs=h.planets.filter(pid=>s.planets[pid].owner===lead.i).length; const theirShips=s.units.some(u=>u.o===lead.i&&u.hex===k&&!u.pl);
-      if((theirs&&canTake)||(theirShips&&foe>0)) score += (canTake?W.lead:W.lead/2)+(canTake?theirs*1.5:0)+(h.kind==='throne'?4:0); } } // only when the move can actually take something or fight
+      const ez=isHumanP(lead)?1-easeOf(s):1; // eased games: the AIs don't all pile onto a human who is close to winning
+      if((theirs&&canTake)||(theirShips&&foe>0)) score += ((canTake?W.lead:W.lead/2)+(canTake?theirs*1.5:0)+(h.kind==='throne'?4:0))*ez; } } // only when the move can actually take something or fight
   // Look one move ahead: after this fight, can a neighbour (often the one we just hit) wipe out what we leave here?
   if(cq){ const left=Math.max(0, myE-foe*0.7); const back=counterThreat(s,p,k);
     if(back>0){ const keeps=canTake&&h.planets.some(pid=>s.planets[pid].homeOf!=null&&s.planets[pid].homeOf!==p&&s.planets[pid].owner!==p); // a capital worth the risk
@@ -3780,15 +3795,16 @@ function turn(s){
     // free trade pact between AIs (TEST: offer it to the trailing AI, not always the same partner)
     if(P.comm>0 && !s.laws.includes('embargo')){ let q;
       if(!P.pactTry||P.pactTry.r!==s.round) P.pactTry={r:s.round,to:[]};
-      const okQ=o=>o.i!==p&&o.ai&&!(E.isOut&&E.isOut(s,o.i))&&!P.pactTry.to.includes(o.i)&&o.vp<s.cfg.vpGoal-2; // one offer per partner per round; don't feed a near-winner
+      const okQ=o=>o.i!==p&&o.ai&&!o.simHuman&&!(E.isOut&&E.isOut(s,o.i))&&!P.pactTry.to.includes(o.i)&&o.vp<s.cfg.vpGoal-2; // one offer per partner per round; don't feed a near-winner
       if(E.V2(s)){ const c=s.players.filter(o=>okQ(o)&&o.comm>0); q=c.sort((a,b)=>a.vp-b.vp)[0]||s.players.filter(okQ).sort((a,b)=>a.vp-b.vp)[0]; }
       else q=s.players.find(o=>okQ(o)&&o.comm>0) || s.players.find(okQ);
+      if(q&&easeOf(s)&&E.rnd(s)<0.9*easeOf(s)) q=null; // eased games: fewer AI-to-AI pacts
       if(q){ P.pactTry.to.push(q.i); E.act(s,p,{type:'trade',to:q.i,pact:true}); }
       // offer a pact to a human player too: at most one AI offer to humans per round, only when both sides have commodities,
       // never to someone close to winning or well ahead of this AI
       if(P.faction!=='nhalvesh'&&s.humanPactR!==s.round){ const goal=s.cfg.vpGoal||10;
-        const hs=s.players.filter(o=>o.i!==p&&!o.ai&&o.comm>0&&o.faction!=='nhalvesh'&&!(E.isOut&&E.isOut(s,o.i))&&!P.pactTry.to.includes(o.i)&&o.vp<goal-2&&o.vp<=P.vp+2);
-        if(hs.length&&!s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')&&E.rnd(s)<0.5){ const h=hs.sort((a,b)=>a.vp-b.vp)[0]; s.humanPactR=s.round; P.pactTry.to.push(h.i);
+        const hs=s.players.filter(o=>o.i!==p&&isHumanP(o)&&o.comm>0&&o.faction!=='nhalvesh'&&!(E.isOut&&E.isOut(s,o.i))&&!P.pactTry.to.includes(o.i)&&o.vp<goal-2&&o.vp<=P.vp+2);
+        if(hs.length&&!s.pending.some(pd=>pd.ctx&&pd.ctx.h==='tradeAccept')&&E.rnd(s)<0.5+0.4*easeOf(s)){ const h=hs.sort((a,b)=>a.vp-b.vp)[0]; s.humanPactR=s.round; P.pactTry.to.push(h.i);
           if(!E.act(s,p,{type:'trade',to:h.i,pact:true})) return; } } }
     // TEST: alliances (once per round): break one that now helps a near-winner, or seek one against a runaway leader
     if(E.V2(s) && E.CQ&&E.CQ(s) && cqx(s,p).ally && P.allyTry!==s.round){ P.allyTry=s.round; const al=E.alliesOf(s,p); const me=cqSize(s,p); // Conquest: alliances follow empire size, not renown
@@ -3821,7 +3837,7 @@ function turn(s){
   // unknown — avoid infinite loop
   s.await={p,kind:'done'};
 }
-const api={choose,turn,bestTarget,planMove,planInvade,planProduce,evalTarget,W0,WT,setTrained:o=>Object.assign(WT,o)};
+const api={easeOf,choose,turn,bestTarget,planMove,planInvade,planProduce,evalTarget,W0,WT,setTrained:o=>Object.assign(WT,o)};
 E.setAI(api);
 return api;
 })();
@@ -5163,9 +5179,18 @@ function logStart(mode,players){ try{ players=players||[]; const vid=(localStora
   const hum=players.filter(p=>!p.ai).length, ai=players.length-hum;
   fetch('https://firestore.googleapis.com/v1/projects/aurelion-81d9e/databases/(default)/documents/starts?documentId='+id+'&key=AIzaSyD5JhLzZlpbcJDTZtSr47Cko_66Cf7H7UQ',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
     body:JSON.stringify({fields:{day:{stringValue:day},vid:{stringValue:vid},mode:{stringValue:mode},page:{stringValue:page},humans:{integerValue:String(hum)},ais:{integerValue:String(ai)}}})}).catch(()=>{}); }catch(e){} }
+// ---- AI ease: keeps each player's win rate against the AI around 25-30% (no setting to show; nudged after every finished game vs AI) ----
+const AIEASE=(function(){ const K='nt_aiease', START=0.8, UP=0.05, DOWN=0.13; // after a loss the AI eases a little; after a win it toughens more (settles near 28% wins)
+  const rd=()=>{ try{ const v=JSON.parse(localStorage.getItem(K)||'null'); return v&&typeof v.e==='number'?v:{e:START,n:0}; }catch(e){ return {e:START,n:0}; } };
+  function get(){ return Math.max(0,Math.min(1,rd().e)); }
+  function apply(s){ try{ if(s&&s.players.some(P=>P.ai)&&s.players.some(P=>!P.ai)&&s.cfg.mode!=='conquest') s.cfg.ease=Math.round(get()*100)/100; }catch(e){} }
+  function record(){ try{ const s=G.s; if(!s||s._ease||!s.players.some(P=>P.ai)||s.cfg.mode==='conquest') return; if(G.spectator) return;
+      const p=G.mode==='local'?(s.players.filter(P=>!P.ai).length===1?s.players.findIndex(P=>!P.ai):-1):me(); if(p==null||p<0||s.players[p].ai) return;
+      s._ease=true; const v=rd(); v.e=Math.max(0,Math.min(1,v.e+(s.winner===p?-DOWN:UP))); v.n=(v.n||0)+1; localStorage.setItem(K,JSON.stringify(v)); }catch(e){} }
+  return {get,apply,record}; })();
 function newLocalGame(players,mode){
   drawAIFactions(players); counterNote(players); logStart(mode==='host'?'host':'local',players);
-  const s=NT.newGame({players, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES});
+  const s=NT.newGame({players, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES}); AIEASE.apply(s);
   G.s=s; G.mode=mode; G.seenSeq=0; G.viewer=null; G.evq=[]; centerView(); if(G.has3D) BOARD3D.reset(); show('game'); applyBoardMode(); try{ TEL.warm(); }catch(e){} NT.start(s); afterUpdate(); }
 
 // ---------- SAVE ----------
@@ -5272,7 +5297,7 @@ function sendNow(a){ if(G.real){ toast('Other players are still moving. Tap Skip
   { const L=G.s.log; const i=L.lastIndexOf(mark); const fresh=L.slice(i+1).filter(l=>l.p===seat&&!/takes the|activates/.test(l.t)); fresh.slice(-3).forEach(l=>toast(esc(l.t))); }
   G.mapMode=null; G.mv={}; G.inv={}; G.prod={}; afterUpdate(); return null; }
 if(window.NT_TEST) window.NT_UI={sendNow};
-function afterUpdate(){ const s=G.s; if(!s) return; if(s.phase==='over'&&!G._telFired){ G._telFired=true; try{ TEL.gameOver(); }catch(e){} try{ LB.gameOver(); }catch(e){} } else if(s.phase!=='over') G._telFired=false;
+function afterUpdate(){ const s=G.s; if(!s) return; if(s.phase==='over'&&!G._telFired){ G._telFired=true; try{ TEL.gameOver(); }catch(e){} try{ LB.gameOver(); }catch(e){} try{ AIEASE.record(); }catch(e){} } else if(s.phase!=='over') G._telFired=false;
   if(G.mode==='host'){ NET.host.broadcast(netState()); }
   save();
   const buf=G.evbuf; G.evbuf=[]; const bySeq=new Map(buf.map(x=>[x.e.seq,x]));
@@ -5783,8 +5808,15 @@ function turnWatch(){ const s=G.s; const online=G.mode==='host'||G.mode==='guest
     if(G.wasKey!=null) (G.seenLog=G.seenLog||{})[G.wasKey]=logMark();
     if(key!=null){ const myAction=!s.pending.length&&s.await&&s.await.kind==='action';
       if(online&&!G.playing){ if(G.settings.alerts!=='off'){ try{ navigator.vibrate&&navigator.vibrate([180,90,180]); }catch(e){} chime(); if(document.hidden) flashTitle(); } toast(myAction?'★ Your turn!':'★ Your decision is needed'); }
-      G.recap=myAction?buildRecap(key):null; } }
+      G.recap=myAction?buildRecap(key):null; if(myAction) try{ arkWarn(key); }catch(e){} } }
   G.wasKey=key; }
+// Myrr: a one-time reminder at the start of the game, then a warning on any turn when enemy ships can reach the Worldship
+function arkWarn(p){ const s=G.s; const P=s.players[p]; if(!P||P.ai||!NT.isHomeless||!NT.isHomeless(s,p)) return;
+  const tipKey='nt_arktip_'+(s.rng||0)+'_'+p; let shown=false; try{ shown=!!sessionStorage.getItem(tipKey); }catch(e){}
+  if(!shown&&s.round<=2){ try{ sessionStorage.setItem(tipKey,'1'); }catch(e){} modal(`<h3 style="margin-top:0">Protect the Worldship</h3><p>You play the <b>Myrr</b>. You have no home planet: the Worldship is your home, shipyard and barracks.</p><p style="color:#ff8a8a"><b>Never let it be destroyed in battle.</b> If it is, you lose <b>2 VP</b> and every unit aboard it, and it is gone until the end of the round.</p><p class="small dim">Keep escorts around it, stay out of fights you might lose, and use Homecoming to jump it out of danger.</p><button class="btn gold" data-close>Got it</button>`); return; }
+  const ws=s.units.find(u=>u.o===p&&u.t==='flagship'); if(!ws||G.arkWarnR===s.round+':'+p) return;
+  const threat=s.players.some(o=>o.i!==p&&!(NT.isOut&&NT.isOut(s,o.i))&&!(NT.isAlly&&NT.isAlly(s,p,o.i))&&NT.movableShips(s,o.i,ws.hex).length);
+  if(threat){ G.arkWarnR=s.round+':'+p; toast(`⚠ Enemy ships can reach your Worldship at ${esc(NT.hexLabel(s,ws.hex))}. If it is destroyed you lose 2 VP. Move it to safety or guard it.`); } }
 function logMark(){ const s=G.s; const l=s.log[s.log.length-1]; return l&&l.n?l.n:0; }
 function buildRecap(p){ const s=G.s; const mark=(G.seenLog||{})[p]; if(mark===undefined) return null;
   if(!mark) return null; const fresh=s.log.filter(l=>l.n>mark);
@@ -5905,7 +5937,12 @@ function moveBody(p,k){ const s=G.s; const om=moveModel(p,k); const P=s.players[
   const tgtPl=(s.hexes[k].charted?s.hexes[k].planets:[]).filter(pid=>s.planets[pid].owner!==p);
   const groundSel=ids.filter(id=>{ const u=s.units.find(x=>x.id===id); return u&&NT.isGround(s,u); }).length+NT.groundInSpace(s,p,k).length;
   const noTroops=(!err&&tgtPl.length&&!groundSel)?`<div class="small" style="color:#ffb86b;margin:6px 0">⚠ No Troops or Walkers are coming. Your ships can take the space, but nobody can land on ${tgtPl.map(pid=>esc(s.planets[pid].name)).join(' / ')}. ${Object.keys(om).some(o=>Object.keys(om[o].cargo).some(c=>c==='troop'||c==='walker'))?'Add Troops with the + buttons above.':'None of the ships that can reach here have Troops nearby. (Troops in a system you already activated this round cannot move again.)'}</div>`:'';
-  html+=`${warn}${noTroops}<div class="err">${esc(G.lastErr)}</div>`;
+  // Myrr: flying the Worldship into a fight risks 2 VP and everything aboard
+  let ark='';
+  if(!err&&NT.isHomeless&&NT.isHomeless(s,p)&&ids.some(id=>{ const u=s.units.find(x=>x.id===id); return u&&u.t==='flagship'; })){
+    const foes=s.units.some(u=>u.hex===k&&u.o!==p&&!(NT.isAlly&&NT.isAlly(s,p,u.o))&&(NT.isShip(s,u)||u.t==='bulwark'));
+    if(foes) ark=`<div class="small" style="color:#ff6b6b;margin:6px 0;font-weight:600">⚠ Your Worldship is flying into a battle. If it is destroyed you lose 2 VP and everything aboard it. Only go in with strong escorts, or keep it out of the fight.</div>`; }
+  html+=`${ark}${warn}${noTroops}<div class="err">${esc(G.lastErr)}</div>`;
   return {html,err,n:ids.length}; }
 function renderInvade(p){ const s=G.s; const k=s.await.hex; const P=s.players[p]; const gr=NT.groundInSpace(s,p,k); const tot={}; gr.forEach(u=>tot[u.t]=(tot[u.t]||0)+1);
   const planets=NT.landablePlanets(s,p,k);
@@ -6342,7 +6379,7 @@ async function cloudStart(gid){ const btn=$('#clStart'); if(btn){ btn.disabled=t
   let _started=null;
   try{ await CL.update(gid,async d=>{ if(d.status!=='lobby') return null;
       const players=d.seats.map(x=>({name:x.name,faction:x.faction,ai:!!x.ai,net:null})); _started=players;
-      const s=NT.newGame({players, vpGoal:d.vp, mode:d.mode||'points', seed:(Math.random()*1e9)|0, rules:d.rules||RULES}); NT.start(s);
+      const s=NT.newGame({players, vpGoal:d.vp, mode:d.mode||'points', seed:(Math.random()*1e9)|0, rules:d.rules||RULES}); AIEASE.apply(s); NT.start(s);
       return Object.assign({state:await CL.pack(s),ver:1},CL.meta(d,s)); }); if(_started) logStart('cloud',_started); }
   catch(e){ toast('⚠ Could not start: '+esc(e.message)); if(btn){ btn.disabled=false; btn.textContent='Start game'; } } }
 
@@ -6499,7 +6536,7 @@ function renderLobby(){ sendLobby(); try{ LOBBIES.touch(); LOBBIES.start(); }cat
   if($('#lobbyLocal')) $('#lobbyLocal').onclick=()=>{ G.pendingPlayers.forEach((p,i)=>{ if(p.net&&!NET.host.connected(i)) p.net=false; }); if(G.pendingPlayers.some(p=>p.net)) startHosted(); else { NET.host.close(); G.mode='local'; newLocalGame(G.pendingPlayers,'local'); } };
 }
 function startHosted(){ const pl=G.pendingPlayers; pl.forEach((p,i)=>{ const peer=NET.host.peers[i]; if(p.net&&peer&&peer.name) p.name=peer.name; }); drawAIFactions(pl); counterNote(pl);
-  const s=NT.newGame({players:pl, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES}); G.s=s; G.mode='host'; G.seenSeq=0; centerView(); show('game');
+  const s=NT.newGame({players:pl, vpGoal:setup.vp, mode:CQMODE()?'conquest':'points', seed:(Math.random()*1e9)|0, rules:RULES}); AIEASE.apply(s); G.s=s; G.mode='host'; G.seenSeq=0; centerView(); show('game');
   pl.forEach((p,i)=>{ if(p.net) NET.host.send(i,{t:'start',seat:i}); }); NT.start(s); afterUpdate(); startHeartbeat(); logStart('host',pl); }
 // ---------- NETWORK SYNC ----------
 // Host: every state carries a version number. A heartbeat tells guests the latest version, so a guest that
