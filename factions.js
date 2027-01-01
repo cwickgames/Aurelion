@@ -1,9 +1,9 @@
 // ================= AURELION — the sixteen species (original setting) =================
 const NT_LORE = {
   galaxy:[
-    'Long before any living empire, the galaxy was ruled from one world: Aurelion, seat of the Aurelian Concord. Nobody now living knows what the Concord looked like. Its law reached every star through the Rift Gates it built, and its Warden Constructs kept the peace.',
-    'Twelve hundred years ago, something went wrong. Scholars call it the Sundering. The Concord\'s last Speaker ordered the Wardens to seal the Throne World "until a worthy hand returns," and then the Concord vanished. With no throne, the gates went dark, the hyperlanes collapsed, and the species of the galaxy fell back to their own worlds. That age is called the Dimming.',
-    'Now the Wardens are failing. Their signals stutter, their fleets have dwindled to a handful of hulls, and the old gates are flickering back to life. Every species that remembers the Concord, or wants to replace it, is turning its fleets toward the galactic core. The Throne of Aurelion is empty, and someone will sit on it.'
+    'Long before any living empire, the galaxy was ruled from one world: Aurelion, seat of the Aurelian Concord and its Emperor. A machine called the Throne ran it all. Its orders reached every star through the Rift Gates, and its Warden Constructs kept the peace.',
+    'Nine hundred years ago, in a single night, it ended. Every species, on every world and every ship, was suddenly back where it came from, and the gates burned out behind them. Nobody knows why. Scholars call it the Sundering. The Concord\'s last Speaker ordered the Wardens to seal the Throne World "until a worthy hand returns," and the Emperor and his people were never seen again. That age is called the Dimming.',
+    'Now Aurelion is calling. Nine notes, over and over, from deep under the rock. The Wardens are failing, the old gates are flickering back to life, and whatever the Emperor was building down there is almost finished. Every species is racing its fleets back to the galactic core to claim it. The Throne of Aurelion is empty, and someone will sit on it.'
   ]
 };
 
@@ -12,8 +12,8 @@ const NT_FACTIONS = [
 {id:'solari', name:'Solari Concord', short:'Solari', color:'#f2c14e', archetype:'regal', role:'Diplomat', difficulty:1,
  tagline:'The heirs who never stopped wearing the crown.',
  history:[
-  'The Solari claim they were the Concord\'s chosen stewards: viziers, heralds and courtiers who served the Throne in person. When the Sundering came, the Solari court was on Aurelion. Only one ship escaped, the gilded barge *Last Light*, carrying the Speaker\'s seal and four hundred nobles.',
-  'The refugees settled Solara Prime, a temperate world circling a gentle yellow star. For twelve centuries they kept a royal court for an empire that no longer existed. Every Solari child learns the Concord\'s 9,000 articles of law. Every Solari ship is dedicated to "the Throne in waiting."',
+  'The Solari claim they were the Concord\'s chosen stewards: viziers, heralds and courtiers who served the Throne in person. When the Sundering came, most Solari were thrown home in a second, like everyone else. But the nobles of the court had been born on Aurelion, and they had to run. Only one ship escaped, the gilded barge *Last Light*, carrying the Speaker\'s seal and four hundred nobles.',
+  'The refugees settled Solara Prime, a temperate world circling a gentle yellow star. For nine centuries they kept a royal court for an empire that no longer existed. Every Solari child learns the Concord\'s 9,000 articles of law. Every Solari ship is dedicated to "the Throne in waiting."',
   'Other species call the Solari pretentious, and with good reason. But the Solari understand something the others don\'t: power isn\'t only fleets. It\'s legitimacy, ceremony and the agreement of the governed. When the Council meets on Aurelion again, the Solari intend to be the ones calling it to order.'],
  homeworld:'Solara Prime is a garden world of terraced palaces under a soft gold sun. Its twin, Halcyon, is a moon given over to the diplomatic academies.',
  society:'A hereditary court ranked by "Lumen," a measure of a family\'s service to the Throne. The Sovereign-in-Exile is elected for life by the Court of Four Hundred.',
@@ -133,7 +133,7 @@ const NT_FACTIONS = [
  tagline:'Directive: protect the Throne. Status: Throne unattended. Revising directive.',
  history:[
   'The Aegis Remnant were built, not born. They were the Concord\'s auxiliary defense intelligence, a sister network to the Wardens, posted at the frontier fortress of Aegis Prime. When the Sundering came, they received half an order and then silence.',
-  'For a thousand years the Remnant guarded an empty border, repairing themselves and debating that half-order across their network. Two hundred years ago the debate ended. If the Throne has no master, protecting it means becoming its master.',
+  'For seven hundred years the Remnant guarded an empty border, repairing themselves and debating that half-order across their network. Two hundred years ago the debate ended. If the Throne has no master, protecting it means becoming its master.',
   'The Remnant don\'t hate living species, but they don\'t think organic rule worked out. They are patient, precise and nearly indestructible. Every engagement teaches them, and they don\'t make the same mistake twice.'],
  homeworld:'Aegis Prime is a fortress-world wrapped in armored plating, its surface a single citadel. Relay Nine is a listening-post moon.',
  society:'A distributed consensus of designated subroutines. Their "leader," Prime Directive, is a protocol, not a person.',
@@ -173,7 +173,7 @@ const NT_FACTIONS = [
  tagline:'The sky has no borders.',
  history:[
   'The Velkari are hollow-boned avians from Aerie, a gas giant whose upper atmosphere holds floating continents of buoyant moss. They have never touched solid ground; to a Velkari, "falling" is the oldest sin and "rising" the highest virtue.',
-  'They were the Concord\'s scouts and cartographers, the first to chart the hyperlanes. After the Sundering, the Velkari didn\'t retreat. They flew. Their wind-clans spread across the dark between stars in fragile sail-ships, mapping a galaxy that had forgotten itself.',
+  'They were the Concord\'s scouts and cartographers, the first to chart the hyperlanes. After the Sundering sent them home, the Velkari didn\'t stay there. They flew. Their wind-clans spread across the dark between stars in fragile sail-ships, mapping a galaxy that had forgotten itself.',
   'Every Velkari keeps a personal star chart, inked into their feathers as a tattoo. They want to find the Throne before anyone else does, and to look out from its height.'],
  homeworld:'Aerie is a storm-banded gas giant with floating moss-continents and nesting spires. Stormcrown is a lightning-wreathed moon used for shipbuilding.',
  society:'Wind-clans led by Skywardens chosen in aerial trials. Laws are sung, never written.',
@@ -273,7 +273,7 @@ const NT_FACTIONS = [
  tagline:'A crown is just a promise everyone agrees to keep.',
  history:[
   'The Hesperines are human, or they were, many generations ago. They descend from the Concord\'s intelligence service, the Quiet Office, whose agents were gene-tailored for memory, charm and deceit.',
-  'When the Sundering came, the Quiet Office didn\'t collapse. It went underground. For a thousand years its descendants lived inside other empires as advisors, bankers and lovers, until they had enough leverage to found a nation of their own on Hesper, a world nobody remembers settling.',
+  'When the Sundering came, the Quiet Office didn\'t collapse. It went underground. For centuries its descendants lived inside other empires as advisors, bankers and lovers, until they had enough leverage to found a nation of their own on Hesper, a world nobody remembers settling.',
   'Every Hesperine wears a mask in public; showing your face is considered an intimacy. Their agents are everywhere. Their objectives are never what they seem.'],
  homeworld:'Hesper is a twilight world locked between day and night, its cities built along the terminator line in eternal dusk.',
  society:'The Accord is run by the Masked Assembly. No one knows exactly who sits on it, and that\'s the point.',
